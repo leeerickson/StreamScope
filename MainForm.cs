@@ -54,7 +54,7 @@ public sealed class MainForm : Form
     public MainForm(string startUrl)
     {
         _startUrl = startUrl;
-        Text = "StreamScope";
+        Text = "StreamScope " + Application.ProductVersion.Split('+')[0];
         Width = 1440; Height = 880;
         MinimumSize = new Size(820, 540);
         StartPosition = FormStartPosition.CenterScreen;
@@ -249,7 +249,7 @@ public sealed class MainForm : Form
                 case "ready":
                     bool firstLoad = !_initSent;
                     _webReady = true; _initSent = true;
-                    Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null });
+                    Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null, appVersion = Application.ProductVersion.Split('+')[0], ui = _uiSource });
                     PostFolder();
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");

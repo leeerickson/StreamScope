@@ -53,8 +53,16 @@ function sessionName() { return (st.settings.sessionName || '').trim(); }
 
 function renderRecentSessions() { $('#sessRecent').innerHTML = sess.recent.map(s => `<option value="${esc(s)}">`).join(''); }
 
+// version beside the title: from init (1.7.6+) or from the host's start-up log line ("StreamScope 1.7.5 · interface: …")
+function showVersion(app, ui) {
+  const el = $('#appVer'); if (!el || !app) return;
+  el.textContent = 'v' + app; el.hidden = false;
+  el.title = `StreamScope ${app}${ui ? ' · interface: ' + ui : ''}`;
+}
 if (host) host.addEventListener('message', e => {
   const m = e.data;
+  if (m.type === 'log' && /^StreamScope (\d[\d.]*) · interface: (.*)$/.test(m.msg || '')) { const r = /^StreamScope (\d[\d.]*) · interface: (.*)$/.exec(m.msg); showVersion(r[1], r[2]); }
+  if (m.type === 'init' && m.appVersion) showVersion(m.appVersion, m.ui);
   if (m.type === 'init') {
     $('#sessionName').value = (m.settings && m.settings.sessionName) || '';
     $('#optSessSub').checked = !m.settings || m.settings.sessionSubfolders !== false;

@@ -546,3 +546,4 @@ body.arranging, body.arranging * { cursor: grabbing !important; }
 .toast.out { opacity: 0; transform: translateY(6px); }
 @keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
 .toast.bad { border-left-color: var(--critical); }
+.appver { font-weight: 500; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: -2px; align-self: flex-end; padding-bottom: 2px; cursor: default; }
