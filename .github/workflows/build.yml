@@ -79,3 +79,44 @@ jobs:
             publish/StreamScope.exe
             publish/StreamScope-ui.zip
             README.md
+
+  # macOS: StreamScope.app for Apple Silicon and Intel, ad-hoc signed (not notarized), plus a launch smoke test.
+  build-mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Fetch FFmpeg 7.1 for macOS (both architectures) and Pillow for the icon
+        run: |
+          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          for p in macosx_11_0_arm64 macosx_10_9_x86_64; do
+            python3 -m pip download imageio-ffmpeg==0.7.0 --platform $p --only-binary=:all: --no-deps -d ff_$p
+            mkdir -p ff_$p/x && unzip -q ff_$p/*.whl -d ff_$p/x
+          done
+
+      - name: Build StreamScope.app (Apple Silicon and Intel)
+        run: |
+          tools/make-mac-app.sh osx-arm64 "$(ls ff_macosx_11_0_arm64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
+          tools/make-mac-app.sh osx-x64 "$(ls ff_macosx_10_9_x86_64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
+
+      - name: Smoke test (launch the Apple Silicon app for 20 s)
+        run: |
+          mkdir -p smoke && unzip -q dist/*Apple-Silicon.zip -d smoke
+          codesign --verify --deep --strict smoke/StreamScope.app && echo "signature ok"
+          smoke/StreamScope.app/Contents/Resources/ffmpeg -hide_banner -version | head -1
+          smoke/StreamScope.app/Contents/MacOS/StreamScope & PID=$!
+          sleep 20
+          if kill -0 $PID 2>/dev/null; then echo "still running after 20 s"; kill $PID; else echo "EXITED EARLY"; fi
+          cat ~/Library/Application\ Support/StreamScope/logs/session_*.log 2>/dev/null | tail -40 || true
+          cp ~/Library/Application\ Support/StreamScope/logs/session_*.log smoke/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: StreamScope-mac
+          path: |
+            dist/*mac*.zip
+            smoke/*.log

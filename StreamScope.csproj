@@ -49,6 +49,11 @@
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- the Mac version (mac/) is a separate project -->
+    <Compile Remove="mac/**" />
+    <None Remove="mac/**" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="web\**\*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(LibVlcZip)" LogicalName="libvlc.zip" />
     <EmbeddedResource Include="$(FfmpegZip)" LogicalName="ffmpeg.zip" Condition="Exists('$(FfmpegExe)')" />

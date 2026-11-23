@@ -365,6 +365,10 @@ function isHls(url) { try { const u = new URL(url); return /^https?:$/.test(u.pr
 const isSrt = url => /^srt:\/\//i.test(url || '');
 /** Decide which engine plays a URL: 'whep' (WebRTC), 'hls' (hls.js in the browser) or 'vlc'. */
 function resolveEngine(url) {
+  const e = resolveEngine0(url);
+  return e === 'vlc' && window.SS_MAC ? 'ffmpeg' : e;
+}
+function resolveEngine0(url) {
   if (isWhep(url)) return 'whep';
   const pref = st.settings.engine || 'auto';
   if (pref === 'vlc') return 'vlc';
@@ -406,6 +410,7 @@ function play(isReconnect = false, forceEngine = null) {
   st.url = url; st.userStopped = false; st.paused = false; st.playT0 = performance.now(); st.session = (st.session || 0) + 1;
   // a stream whose audio needed FFmpeg keeps using it (reconnects, replays) while Auto is selected
   st.mode = forceEngine || (st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
+  if (st.mode === 'vlc' && window.SS_MAC) st.mode = 'ffmpeg';   // the Mac version has no VLC engine: FFmpeg plays everything VLC would
   st.vlcState = 'Opening';
   $('#stage').classList.toggle('web', st.mode !== 'vlc');
   $('#stage').classList.toggle('rtc', st.mode === 'whep');

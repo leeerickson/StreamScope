@@ -321,3 +321,12 @@ the server sends CORS headers.
 
 The source zip doesn't include `third_party/ffmpeg/ffmpeg.exe` (105 MB). To build with the FFmpeg engine, place an ffmpeg.exe there.
 Without it, the build still works and SRT falls back to VLC.
+
+## macOS
+
+StreamScope also runs on macOS 12 or newer. There are two builds, `StreamScope-<version>-mac-Apple-Silicon.zip` and `…-mac-Intel.zip`.
+It uses the same interface and engine code, hosted in a native WebKit window ([Photino](https://www.tryphotino.io/)) instead of WebView2.
+The Mac version has no VLC engine: FFmpeg (7.1, bundled inside the app) plays RTSP, RTMP, UDP, HTTP and files. There's no tray, no
+SRT link statistics and no GPU load figure. The app is ad-hoc signed but not notarized, so open it the first time with right-click → Open.
+
+Build it with `tools/make-mac-app.sh osx-arm64|osx-x64 <macOS ffmpeg binary>`; the source is in `mac/`. CI builds both on a macOS runner.

@@ -42,7 +42,7 @@ tr:last-child td{border-bottom:0}
 <div class="wrap">
 <nav aria-label="Contents">
   <div class="h">Start</div>
-  <a href="#start">Getting started</a><a href="#screen">The screen</a><a href="#engines">Playback engines</a>
+  <a href="#start">Getting started</a><a href="#screen">The screen</a><a href="#engines">Playback engines</a><a href="#mac">Mac version</a>
   <div class="h">Reading the data</div>
   <a href="#health">Health score &amp; tiles</a><a href="#connection">Connection</a><a href="#bandwidth">Bandwidth</a><a href="#network">Network path</a>
   <a href="#stream">Stream</a><a href="#ffmpeg">FFmpeg</a><a href="#hls">HLS</a><a href="#playback">Playback health</a><a href="#srt">SRT link</a>
@@ -107,6 +107,18 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>WebRTC (WHEP)</td><td>URLs ending in <code>.whep</code>, containing <code>/whep</code> or starting with <code>whep://</code></td><td>Sub-second latency. No captions; picture analysis is off for WebRTC (it can stop the picture from displaying in WebView2), freezes come from WebRTC's own statistics.</td></tr>
 <tr><td>VLC</td><td>RTSP, RTMP, UDP, files and anything else</td><td>Widest format support. VLC draws the picture itself, so picture checks and thumbnails aren't available; audio meters work through StreamScope's audio tap (including real 5.1).</td></tr></table>
 <p><b>Automatic switches:</b> if the browser engine can't decode a stream's audio (Dolby, DTS) or decodes it to silence, StreamScope switches to FFmpeg; if FFmpeg can't open an HLS link, it switches to the browser engine. The Log always says why.</p>
+
+<h2 id="mac">StreamScope for Mac</h2>
+<p>The Mac version has the same interface, panels, themes, reports, recording, clips, captions, ad-marker detection, multiview and phone status page. There are two downloads: <b>Apple Silicon</b> (M1 and later) and <b>Intel</b>. It needs macOS 12 Monterey or newer.</p>
+<ul>
+  <li><b>Installing:</b> drag StreamScope.app to Applications. It isn't signed with an Apple Developer ID, so the first time, right-click it and choose <i>Open</i>, then <i>Open</i> again. On macOS 15 and newer, use System Settings → Privacy &amp; Security → <i>Open Anyway</i>.</li>
+  <li><b>No VLC engine:</b> FFmpeg plays everything VLC plays on Windows (RTSP, RTMP, UDP, HTTP and files), so those links get the full FFmpeg panel, transport-stream analysis, clips and captions. WebRTC and the browser HLS engine work as on Windows.</li>
+  <li><b>SRT:</b> plays through FFmpeg where its build supports SRT. The SRT link-statistics panel isn't available on Mac yet.</li>
+  <li><b>This PC:</b> CPU, memory and network figures are shown; GPU load isn't available to Mac apps.</li>
+  <li><b>Background monitoring:</b> there's no system tray; keep the window open (it can be minimised). <i>Start StreamScope when you log in</i> adds a login item. Performance mode's <i>keep awake</i> stops the Mac from sleeping while StreamScope runs.</li>
+  <li><b>Updates:</b> download the new version and replace the app; the in-app updater is Windows-only.</li>
+  <li><b>Files:</b> saved to <code>~/Documents/StreamScope</code> unless you choose another folder; settings live in <code>~/.config/StreamScope</code> and logs in <code>~/Library/Application Support/StreamScope/logs</code>.</li>
+</ul>
 
 <h2 id="health">Health score &amp; tiles</h2>
 <p>The <b>Stream health</b> gauge (0–100) starts at 100 and loses points for: dropped frames, stalls/rebuffering, unstable bitrate, packet loss, RTP jitter (WebRTC), corrupted packets and discontinuities, lost audio, audio silence (5 s+), recent clipping, missing captions, VLC timing trouble, and SRT latency set below 4× the round-trip time. Labels: <span class="g">Excellent ≥ 90</span>, <span class="g">Good ≥ 75</span>, <span class="w">Fair ≥ 55</span>, <span class="b">Poor ≥ 35</span>, <span class="b">Bad</span>.</p>

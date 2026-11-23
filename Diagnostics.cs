@@ -1,4 +1,6 @@
+#if !MACOS
 using System.Diagnostics.Eventing.Reader;
+#endif
 using System.Text;
 using System.Text.Json;
 
@@ -11,7 +13,11 @@ namespace StreamScope;
 /// </summary>
 public static class Diagnostics
 {
+#if MACOS
+    public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "StreamScope", "logs");
+#else
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "logs");
+#endif
     private static string MarkerPath => Path.Combine(Dir, "running.json");
     private static readonly object Lock = new();
     private static StreamWriter _log;
@@ -37,7 +43,11 @@ public static class Diagnostics
                 try { old.Delete(); } catch { }
             SessionLogPath = Path.Combine(Dir, $"session_{DateTime.Now:yyyyMMdd_HHmmss}.log");
             _log = new StreamWriter(new FileStream(SessionLogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
+#if MACOS
+            Write($"StreamScope for Mac started, version {MacHost.AppVersion}, {Environment.OSVersion}");
+#else
             Write($"StreamScope started, version {Application.ProductVersion}, {Environment.OSVersion}");
+#endif
         }
         catch { }
     }
@@ -85,6 +95,9 @@ public static class Diagnostics
     /// <summary>Most recent Windows "Application Error" (1000) or ".NET Runtime" (1026) entry for this exe.</summary>
     public static string LastWindowsCrashReport(DateTime since)
     {
+#if MACOS
+        return null;   // no Windows event log on macOS
+#else
         try
         {
             string q = "*[System[(EventID=1000 or EventID=1026) and TimeCreated[timediff(@SystemTime) <= 604800000]]]";
@@ -102,6 +115,7 @@ public static class Diagnostics
         }
         catch { }
         return null;
+#endif
     }
 
     /// <summary>Pulls the faulting module name out of an Application Error entry, if present.</summary>
