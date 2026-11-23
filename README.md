@@ -114,8 +114,35 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **WebRTC / HLS** are measured sample-accurately with a Web Audio AudioWorklet.
 - **VLC streams**: LibVLC doesn't expose audio levels, so StreamScope takes VLC's decoded audio (as 48 kHz stereo), measures it,
   and plays it through Windows audio (WASAPI), aligned to VLC's clock. This can be turned off in *Options → Audio monitoring*.
-  When it's off, VLC plays audio itself with no meters. Surround sources are measured as VLC's stereo downmix.
+  When it's off, VLC plays audio itself with no meters. 5.1 sources are measured as real 5.1 (L R C LFE Ls Rs) and played as a stereo downmix.
 - Silence (below the threshold in Options, default −60 dBFS) for 5 s and clipping are logged, and both lower the health score.
+
+### Audio compliance and analysis (1.6)
+
+- **True peak** (dBTP, ITU-R BS.1770-4 4× oversampling) and **compliance**: PASS/FAIL against EBU R128 (−23 LUFS ±1 LU, −1 dBTP)
+  or ATSC A/85 (−24 LKFS ±2, −2 dBTP), following the loudness target in Options.
+- **Channel checks**: silent channel, dual mono, out-of-phase (polarity), DC offset.
+- **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
+- **Phase scope (goniometer) and spectrum** in the Audio tab.
+
+## Broadcast monitoring (1.6)
+
+- **This PC**: CPU, GPU (3D and video decode), memory, network adapter, link speed and Wi-Fi signal, and a *Bottleneck* verdict
+  that tells "this PC can't keep up" apart from "the network or source is the problem".
+- **Performance mode** (Options → Performance): higher priority, no Windows power throttling (EcoQoS) for StreamScope and FFmpeg,
+  pro-audio scheduling for the audio thread, 1 ms timer while playing, keep the PC awake, and optionally the high-performance GPU.
+  **Lightweight mode** turns off the heavier analysis for older PCs. The embedded browser keeps full speed when the window is covered or minimized.
+- **SRT link** (FFmpeg engine): StreamScope receives SRT itself with libsrt and shows the real link statistics: round trip, link capacity,
+  packets lost and recovered by retransmission, unrecoverable drops, late packets, receive buffer and negotiated latency.
+- **Transport stream analysis** (ETR 290 priority 1 and 2): sync, PAT, continuity, PMT, missing PIDs, transport errors, CRC,
+  PCR repetition and discontinuities, PCR arrival jitter, per-PID bitrates, null-packet share.
+- **Encoding**: codec, profile and level, pixel format, color, HDR, interlacing, keyframe interval (GOP), CBR/VBR, A/V offset in the mux,
+  encoder QP (WebRTC) and resolution/frame-rate changes.
+- **Picture checks** (browser and FFmpeg engines): black picture, frozen picture, blockiness, sharpness, brightness, and frame cadence (judder).
+- **Alerts**: Windows notifications, an alarm sound and an optional webhook (JSON POST). Each alert goes into the **Events** timeline
+  with a thumbnail; with the FFmpeg engine a **clip** of the 30 s before the alert and 10 s after is saved to Documents\StreamScope\events.
+- **Session report**: an HTML report with the summary, audio compliance, transport stream and SRT totals, graphs and all events.
+- **Multiview**: 2–4 streams side by side, each with bitrate, frame rate, drops, an audio meter and alarms (stalled, black, frozen, silent).
 
 ## Interface updates (StreamScope-ui.zip)
 
@@ -242,6 +269,7 @@ the server sends CORS headers.
 - FFmpeg 9.0.2 (Windows x64 build with libsrt and libx264, from the `imageio-ffmpeg` distribution): GPL. It is shipped as a separate
   program (`ffmpeg.exe`) that StreamScope runs. Source code: https://ffmpeg.org/download.html
 - hls.js and mpegts.js: Apache-2.0. NAudio: MIT.
+- libsrt (from the SrtSharp package by Cinegy, `srt_swig_csharp.dll`): MPL-2.0. Used for SRT link statistics; fetched by the build, not committed.
 
 The source zip doesn't include `third_party/ffmpeg/ffmpeg.exe` (105 MB). To build with the FFmpeg engine, place an ffmpeg.exe there.
 Without it, the build still works and SRT falls back to VLC.

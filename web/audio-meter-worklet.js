@@ -19,11 +19,24 @@ function kWeightCoeffs(fs) {
   return [s1, s2];
 }
 
+// BS.1770-4 Annex 2 true-peak interpolation filter (4 phases × 12 taps)
+const TP = [
+  [0.0017089843750, 0.0109863281250, -0.0196533203125, 0.0332031250000, -0.0594482421875, 0.1373291015625, 0.9721679687500, -0.1022949218750, 0.0476074218750, -0.0266113281250, 0.0148925781250, -0.0083007812500],
+  [-0.0291748046875, 0.0292968750000, -0.0517578125000, 0.0891113281250, -0.1665039062500, 0.4650878906250, 0.7797851562500, -0.2003173828125, 0.1015625000000, -0.0582275390625, 0.0330810546875, -0.0189208984375],
+  [-0.0189208984375, 0.0330810546875, -0.0582275390625, 0.1015625000000, -0.2003173828125, 0.7797851562500, 0.4650878906250, -0.1665039062500, 0.0891113281250, -0.0517578125000, 0.0292968750000, -0.0291748046875],
+  [-0.0083007812500, 0.0148925781250, -0.0266113281250, 0.0476074218750, -0.1022949218750, 0.9721679687500, 0.1373291015625, -0.0594482421875, 0.0332031250000, -0.0196533203125, 0.0109863281250, 0.0017089843750]
+];
+const SCOPE = 512;
+
 class MeterProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.coeffs = kWeightCoeffs(sampleRate);
     this.blockLen = Math.round(sampleRate * 0.1);
+    this.light = false; this.blocks = 0;
+    this.port.onmessage = e => { if (e.data && 'light' in e.data) this.light = !!e.data.light; };
+    this.scopeL = new Float32Array(SCOPE); this.scopeR = new Float32Array(SCOPE); this.scopePos = 0;
+    this.minZero = Math.round(sampleRate * 0.005);
     this.reset(0);
   }
   reset(ch) {
@@ -34,7 +47,15 @@ class MeterProcessor extends AudioWorkletProcessor {
     this.kms = new Float64Array(ch);
     this.clip = 0;
     this.lr = 0; this.ll = 0; this.rr = 0;
-    if (!this.state || this.state.length !== ch) this.state = Array.from({ length: ch }, () => new Float64Array(8));
+    if (!this.state || this.state.length !== ch) {
+      this.state = Array.from({ length: ch }, () => new Float64Array(8));
+      this.hist = Array.from({ length: ch }, () => new Float64Array(12));
+      this.dprev = Array.from({ length: ch }, () => Float64Array.of(0, 0, 1));   // x[n-1], x[n-2], ema(|d2|) (starts high: no false clicks at start)
+      this.zero = new Int32Array(ch);
+      this.hpos = new Int32Array(ch);
+    }
+    this.tp = new Float64Array(ch); this.dc = new Float64Array(ch);
+    this.clicks = 0; this.dropouts = 0;
   }
   process(inputs, outputs) {
     const input = inputs[0];
@@ -57,6 +78,11 @@ class MeterProcessor extends AudioWorkletProcessor {
         kms += y2 * y2;
       }
       this.peak[c] = pk; this.ms[c] += ms; this.kms[c] += kms; this.clip += clip;
+      if (!this.light) this.probe(c, x, len);
+    }
+    { // scope window (L/R)
+      const L = input[0], R = input[1] || input[0];
+      for (let i = 0; i < len; i++) { this.scopeL[this.scopePos] = L[i]; this.scopeR[this.scopePos] = R[i]; this.scopePos = (this.scopePos + 1) % SCOPE; }
     }
     if (this.ch >= 2) {
       const L = input[0], R = input[1];
@@ -68,7 +94,9 @@ class MeterProcessor extends AudioWorkletProcessor {
       this.port.postMessage({
         n, rate: sampleRate, ch: this.ch,
         peak: Array.from(this.peak), ms: Array.from(this.ms, v => v / n), kms: Array.from(this.kms, v => v / n),
-        clip: this.clip, corr: this.ll > 0 && this.rr > 0 ? this.lr / Math.sqrt(this.ll * this.rr) : null
+        clip: this.clip, corr: this.ll > 0 && this.rr > 0 ? this.lr / Math.sqrt(this.ll * this.rr) : null,
+        tp: this.light ? null : Array.from(this.tp), dc: Array.from(this.dc, v => v / n), clicks: this.clicks, dropouts: this.dropouts,
+        scope: (++this.blocks % 2 === 0) ? this.scopeCopy() : null
       });
       this.reset(this.ch);
     }
@@ -76,4 +104,32 @@ class MeterProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
+MeterProcessor.prototype.scopeCopy = function () {
+  const l = new Array(SCOPE), r = new Array(SCOPE);
+  for (let i = 0; i < SCOPE; i++) { const j = (this.scopePos + i) % SCOPE; l[i] = this.scopeL[j]; r[i] = this.scopeR[j]; }
+  return { l, r };
+};
+// true peak (4× oversampled), DC, clicks (second-difference outliers), dropouts (≥5 ms of exact zeros inside audio)
+MeterProcessor.prototype.probe = function (c, x, len) {
+  const h = this.hist[c], d = this.dprev[c];
+  let hp = this.hpos[c], tp = this.tp[c], dc = 0, z = this.zero[c];
+  for (let i = 0; i < len; i++) {
+    const v = x[i];
+    h[hp] = v;
+    let a = v < 0 ? -v : v; if (a > tp) tp = a;
+    for (let p = 0; p < 4; p++) {
+      const co = TP[p]; let acc = 0;
+      for (let k = 0; k < 12; k++) acc += co[k] * h[(hp - k + 12) % 12];
+      if (acc < 0) acc = -acc;
+      if (acc > tp) tp = acc;
+    }
+    hp = (hp + 1) % 12;
+    dc += v;
+    const d2 = Math.abs(v - 2 * d[0] + d[1]);
+    if (d2 > 0.3 && d2 > 25 * d[2]) this.clicks++;
+    d[2] = d[2] * 0.999 + d2 * 0.001; d[1] = d[0]; d[0] = v;
+    if (v === 0) z++; else { if (c === 0 && z >= this.minZero && z < sampleRate * 2) this.dropouts++; z = 0; }
+  }
+  this.hpos[c] = hp; this.tp[c] = tp; this.dc[c] += dc; this.zero[c] = z;
+};
 registerProcessor('meter-processor', MeterProcessor);

@@ -21,11 +21,42 @@ public sealed class FfmpegEngine : IDisposable
         public string SrtPassphrase { get; set; }
         public int SrtKeyLength { get; set; }
         public string SrtStreamId { get; set; }
+        /// <summary>Read MPEG-TS from stdin (fed by <see cref="WriteInput"/>, e.g. from the libsrt receiver) instead of the URL.</summary>
+        public bool InputFromStdin { get; set; }
     }
+
+    /// <summary>Stream details from FFmpeg's input report (codec, profile, pixel format/color, resolution, fps).</summary>
+    public sealed class StreamInfo
+    {
+        public string VideoCodec { get; set; }
+        public string VideoProfile { get; set; }
+        public string PixFmt { get; set; }
+        public string ColorRange { get; set; }
+        public string ColorSpace { get; set; }
+        public string ColorPrimaries { get; set; }
+        public string ColorTransfer { get; set; }
+        public string Resolution { get; set; }
+        public double? Fps { get; set; }
+        public bool? Interlaced { get; set; }
+        public string AudioCodec { get; set; }
+        public string AudioLayout { get; set; }
+        public int? AudioRate { get; set; }
+        public string Container { get; set; }
+        public string Hdr { get; set; }
+    }
+    public StreamInfo Info { get; } = new();
+
+    /// <summary>Analyzer and clip buffer on the TS this engine sees (input TS when fed via stdin, else FFmpeg's output).</summary>
+    public TsAnalyzer Analyzer { get; } = new();
+    public TsRing Ring { get; } = new(30);
+    public bool AnalyzesInput => _stdinInput;
+    private bool _stdinInput;
+    private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _inputQueue = new(4096);
 
     public event Action<string, string> Log;                    // message, kind ("", "warn", "err")
     public event Action<int> Exited;                             // exit code
     public int Port { get; private set; }
+    public int ProcessId { get { try { return _proc?.Id ?? 0; } catch { return 0; } } }
     public string StreamUrl => $"http://127.0.0.1:{Port}/live.ts";
     public string Version { get; private set; } = "";
 
@@ -77,11 +108,13 @@ public sealed class FfmpegEngine : IDisposable
     {
         var a = new List<string>
         {
-            "-hide_banner", "-nostdin", "-loglevel", "warning", "-stats_period", "1", "-progress", "pipe:2",
+            "-hide_banner", "-loglevel", "repeat+level+info", "-nostats", "-stats_period", "1", "-progress", "pipe:2",
             "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000",
-            "-i", input,
-            "-map", "0:v:0?", "-map", "0:a:0?",
         };
+        if (o.InputFromStdin) a.AddRange(new[] { "-f", "mpegts" });
+        else a.Add("-nostdin");
+        a.AddRange(new[] { "-i", o.InputFromStdin ? "pipe:0" : input,
+            "-map", "0:v:0?", "-map", "0:a:0?" });
         if (o.TranscodeVideo)
             a.AddRange(new[] { "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-g", "60", "-pix_fmt", "yuv420p" });
         else
@@ -106,7 +139,8 @@ public sealed class FfmpegEngine : IDisposable
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
             CreateNoWindow = true, StandardErrorEncoding = Encoding.UTF8
         };
-        string input = BuildInputUrl(url, o);
+        _stdinInput = o.InputFromStdin;
+        string input = o.InputFromStdin ? url : BuildInputUrl(url, o);
         foreach (var arg in BuildArgs(input, o)) psi.ArgumentList.Add(arg);
         _proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         _proc.Exited += (_, _) =>
@@ -116,9 +150,37 @@ public sealed class FfmpegEngine : IDisposable
             Exited?.Invoke(code);
         };
         _proc.Start();
+        if (_stdinInput) { var t = new Thread(PumpStdin) { IsBackground = true, Name = "ffmpeg stdin" }; t.Start(); }
         Log?.Invoke($"FFmpeg receiving {Redact(input)}", "");
         _ = Task.Run(PumpStdout);
         _ = Task.Run(PumpStderr);
+    }
+
+    /// <summary>Queues TS bytes for FFmpeg's stdin (input mode). Non-blocking; drops if FFmpeg falls far behind.</summary>
+    public void WriteInput(byte[] buf, int len)
+    {
+        if (!_stdinInput) return;
+        var copy = new byte[len];
+        Buffer.BlockCopy(buf, 0, copy, 0, len);
+        Analyzer.Feed(copy, len);
+        Ring.Add(copy, len);
+        if (!_inputQueue.TryAdd(copy)) Interlocked.Increment(ref _inputDrops);
+    }
+    private long _inputDrops;
+    public long InputDrops => Interlocked.Read(ref _inputDrops);
+
+    private void PumpStdin()
+    {
+        try
+        {
+            var st = _proc.StandardInput.BaseStream;
+            foreach (var chunk in _inputQueue.GetConsumingEnumerable(_cts.Token))
+            {
+                st.Write(chunk, 0, chunk.Length);
+                if (_inputQueue.Count == 0) st.Flush();
+            }
+        }
+        catch { }
     }
 
     private static string Redact(string s) => Regex.Replace(s, @"(passphrase=)[^&]*", "$1***");
@@ -135,6 +197,7 @@ public sealed class FfmpegEngine : IDisposable
                 int n = await stream.ReadAsync(buf, 0, buf.Length, _cts.Token);
                 if (n <= 0) break;
                 Interlocked.Add(ref _bytesOut, n);
+                if (!_stdinInput) { Analyzer.Feed(buf, n); Ring.Add(buf, n); }
                 Client[] clients;
                 lock (_clients) clients = _clients.ToArray();
                 foreach (var c in clients)
@@ -235,16 +298,25 @@ public sealed class FfmpegEngine : IDisposable
         catch { }
     }
 
+    private bool _inInputSection;
+
     private void Classify(string line)
     {
         if (string.IsNullOrWhiteSpace(line)) return;
+        // "-loglevel level" prefixes lines with [info] / [warning] / [error]
+        bool isInfo = line.Contains("[info]");
+        if (isInfo || line.Contains("[verbose]") || line.Contains("[debug]"))
+        {
+            if (isInfo) ParseInfo(line);
+            return;
+        }
         lock (_tail) { _tail.Enqueue(line); while (_tail.Count > 6) _tail.Dequeue(); }
         string low = line.ToLowerInvariant();
         if (low.Contains("continuity check failed")) Interlocked.Increment(ref _cc);
         else if (low.Contains("corrupt") || low.Contains("invalid nal") || low.Contains("error while decoding")) Interlocked.Increment(ref _corrupt);
         else if (low.Contains("dts") || low.Contains("pts") || low.Contains("timestamp")) Interlocked.Increment(ref _dts);
         else Interlocked.Increment(ref _other);
-        if (Version == "" && line.StartsWith("ffmpeg version", StringComparison.Ordinal)) Version = line;
+
         // FFmpeg repeats some warnings constantly: log the first and then every 100th.
         string key = Regex.Replace(line, @"0x[0-9a-f]+|[-\d.]+", "#");
         int n;
@@ -252,9 +324,55 @@ public sealed class FfmpegEngine : IDisposable
         if (n == 1 || n % 100 == 0) Log?.Invoke($"ffmpeg: {line}{(n > 1 ? $" (×{n})" : "")}", low.Contains("error") ? "err" : "warn");
     }
 
+    /// <summary>Parses "Input #0 ..." / "Stream #0:0: Video: h264 (High), yuv420p(tv, bt709, progressive), 1920x1080 ..., 29.97 fps".</summary>
+    private void ParseInfo(string line)
+    {
+        string l = Regex.Replace(line, @"^(\[[^\]]+\]\s*)+", "").Trim();
+        if (l.StartsWith("Input #0", StringComparison.Ordinal)) { _inInputSection = true; var m0 = Regex.Match(l, @"Input #0, ([^,]+),"); if (m0.Success) Info.Container = m0.Groups[1].Value; return; }
+        if (l.StartsWith("Output #", StringComparison.Ordinal) || l.StartsWith("Stream mapping", StringComparison.Ordinal)) { _inInputSection = false; return; }
+        if (!_inInputSection || !l.StartsWith("Stream #0:", StringComparison.Ordinal)) return;
+        var mv = Regex.Match(l, @"Video: (\w+)(?: \(([^)]+)\))?[^,]*,\s*(\w+)(?:\(([^)]*)\))?");
+        if (mv.Success)
+        {
+            Info.VideoCodec = mv.Groups[1].Value;
+            Info.VideoProfile = mv.Groups[2].Success ? mv.Groups[2].Value : null;
+            Info.PixFmt = mv.Groups[3].Value;
+            if (mv.Groups[4].Success)
+            {
+                var parts = mv.Groups[4].Value.Split(',').Select(x => x.Trim()).ToArray();
+                foreach (var part in parts)
+                {
+                    if (part is "tv" or "pc") Info.ColorRange = part == "tv" ? "limited" : "full";
+                    else if (part is "progressive") Info.Interlaced = false;
+                    else if (part.Contains("top first") || part.Contains("bottom first") || part is "tt" or "bb" or "tb" or "bt") Info.Interlaced = true;
+                    else if (part.Contains('/'))
+                    {
+                        var cs = part.Split('/');   // colorspace/primaries/transfer
+                        Info.ColorSpace = cs.ElementAtOrDefault(0); Info.ColorPrimaries = cs.ElementAtOrDefault(1); Info.ColorTransfer = cs.ElementAtOrDefault(2);
+                    }
+                    else if (part.StartsWith("bt") || part.StartsWith("smpte") || part.StartsWith("arib")) { Info.ColorSpace ??= part; Info.ColorPrimaries ??= part; Info.ColorTransfer ??= part; }
+                }
+            }
+            var mr = Regex.Match(l, @"(\d{2,5})x(\d{2,5})"); if (mr.Success) Info.Resolution = mr.Value;
+            var mf = Regex.Match(l, @"([\d.]+) fps"); if (mf.Success && double.TryParse(mf.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fps)) Info.Fps = fps;
+            string tr = Info.ColorTransfer ?? "";
+            Info.Hdr = tr.Contains("smpte2084") ? "HDR10 (PQ)" : tr.Contains("arib-std-b67") ? "HLG" : "SDR";
+            return;
+        }
+        var ma = Regex.Match(l, @"Audio: (\w+)[^,]*,\s*(\d+) Hz,\s*([^,]+)");
+        if (ma.Success)
+        {
+            Info.AudioCodec = ma.Groups[1].Value;
+            Info.AudioRate = int.Parse(ma.Groups[2].Value);
+            Info.AudioLayout = ma.Groups[3].Value.Trim();
+        }
+    }
+
     public void Dispose()
     {
         _cts.Cancel();
+        try { _inputQueue.CompleteAdding(); } catch { }
+        Ring.Close();
         try { _listener?.Stop(); } catch { }
         lock (_clients) { foreach (var c in _clients) c.Close(); _clients.Clear(); }
         try

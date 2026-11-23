@@ -11,9 +11,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
@@ -26,6 +26,14 @@ jobs:
           $exe = Get-ChildItem ffwheel/x/imageio_ffmpeg/binaries/*.exe | Select-Object -First 1
           Copy-Item $exe.FullName third_party/ffmpeg/ffmpeg.exe
 
+      - name: Fetch libsrt (SrtSharp, MPL-2.0) for SRT link statistics
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.nuget.org/api/v2/package/SrtSharp/1.5.1.10027 -OutFile srtsharp.zip
+          Expand-Archive srtsharp.zip -DestinationPath srtsharp
+          New-Item -ItemType Directory -Force third_party/srt | Out-Null
+          Copy-Item srtsharp/runtimes/win-x64/native/release/srt_swig_csharp.dll third_party/srt/
+
       - name: Publish (single-file, self-contained, win-x64)
         run: dotnet publish StreamScope.csproj -c Release -o publish
 
@@ -36,7 +44,7 @@ jobs:
       # Signing with Azure Artifact Signing goes here once the identity validation is approved
       # (azure/trusted-signing-action with the account/profile and an Entra app registration in repo secrets).
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: StreamScope-win-x64
           path: |

@@ -595,6 +595,7 @@ async function pollRtc(gen) {
     rtc.noPaint = 0;
   }
   rtc.decodedNoPaint = canCount && d('dec') > 0 && painted === 0;
+  rtc.vStats = v; rtc.vCodec = v && byId.get(v.codecId);
   const connected = pc.connectionState === 'connected';
   const sample = {
     engine: 'whep', dt, connected, state: pc.connectionState,
@@ -871,7 +872,7 @@ function pollFfmpeg(gen) {
   const bytes = d('bytes');
   const info = ffS.info || {};
   const playing = !video.paused && video.readyState >= 2;
-  const probe = h.probe;
+  const probe = h.probe, srt = h.srt;
   const errs = { cc: d('cc'), corrupt: d('corrupt'), dts: d('dts') };
   ffS.win.push(errs); if (ffS.win.length > 60) ffS.win.shift();
   ingest({
@@ -880,16 +881,20 @@ function pollFfmpeg(gen) {
     shown: Math.max(0, dTotal - dDrop), decoded: dTotal, dropped: dDrop,
     fpsShown: Math.max(0, dTotal - dDrop) / dt, fpsDecoded: dTotal / dt, fpsDropped: dDrop / dt,
     corrupt: errs.corrupt, disc: errs.cc,
-    rttMs: probe && probe.last >= 0 ? probe.last : null, rttSource: probe ? probe.method : null,
+    rttMs: srt ? srt.rttMs : probe && probe.last >= 0 ? probe.last : null, rttSource: srt ? 'SRT' : probe ? probe.method : null,
     jitterMs: probe && probe.jitter >= 0 ? probe.jitter : null, jitterSource: 'probe',
-    lossWindowPct: probe && probe.samples > 0 ? probe.loss : null, probeSamples: probe ? probe.samples : 0,
+    lossWindowPct: srt ? null : probe && probe.samples > 0 ? probe.loss : null, probeSamples: probe ? probe.samples : 0,
+    pktsRecv: srt ? srt.pktRecv : 0, pktsLost: srt ? srt.pktDrop : 0,
+    lossPct: srt ? (srt.pktRecv + srt.pktDrop ? 100 * srt.pktDrop / (srt.pktRecv + srt.pktDrop) : 0) : null,   // unrecoverable (after retransmission)
+    availBps: srt && srt.bandwidthMbps > 0 ? srt.bandwidthMbps * 1e6 : null,
+    srt, ts: h.ts || null, ffInfo: h.info || null,
     freezeDelta: waits,
     ff: {
       speed: h.speed != null ? h.speed : null, ahead, latency: ahead, version: h.version || '',
       cc60: ffS.win.reduce((a, e) => a + e.cc, 0), corrupt60: ffS.win.reduce((a, e) => a + e.corrupt, 0), dts60: ffS.win.reduce((a, e) => a + e.dts, 0),
       ccTotal: h.cc || 0, transcode: !!st.settings.ffTranscode, running: h.running !== false
     },
-    route: 'SRT/IP → FFmpeg → browser',
+    route: srt ? 'SRT (libsrt) → FFmpeg → browser' : 'SRT/IP → FFmpeg → browser',
     video: video.videoWidth ? { codec: info.videoCodec || null, w: video.videoWidth, h: video.videoHeight, fps: info.fps || null,
       decoder: 'Browser media pipeline (hardware when available)' } : null,
     audio: info.audioCodec ? { codec: info.audioCodec + ' (re-encoded by FFmpeg)', rate: info.audioSampleRate, ch: info.audioChannelCount } : null
@@ -1189,7 +1194,7 @@ function layoutVideo() {
   const r = { left: b.left + stage.clientLeft, top: b.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight };
   send({
     type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible: st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
+    visible: !document.body.classList.contains('mv') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
   });
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));
@@ -1255,6 +1260,7 @@ function applyVolume() {
 
 // ============================================================ host messages
 function onHost(m) {
+  if (m.id && m.id !== 'main') return;   // multiview tiles (multiview.js)
   switch (m.type) {
     case 'init':
       Object.assign(st.settings, m.settings || {});

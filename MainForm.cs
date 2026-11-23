@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using LibVLCSharp.Shared;
 using LibVLCSharp.WinForms;
@@ -41,7 +42,10 @@ public sealed class MainForm : Form
 
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(15) };
-    private string _whepResource;
+    private readonly Dictionary<string, string> _whepResources = new();
+    private SystemMonitor _sys;
+    private readonly System.Windows.Forms.Timer _sysTimer = new() { Interval = 2000 };
+    private NotifyIcon _tray;
     private StreamWriter _csv;
     private string _csvPath;
     private FormWindowState _prevWindowState;
@@ -91,7 +95,9 @@ public sealed class MainForm : Form
             var opts = new CoreWebView2EnvironmentOptions(
                 // The page is our own bundled UI only (no third-party content is ever loaded into it), so CORS is
                 // disabled to let hls.js read playlists/segments from servers that don't send CORS headers.
-                "--autoplay-policy=no-user-gesture-required --disable-web-security");
+                // Monitoring must not slow down when the window is covered or minimized.
+                "--autoplay-policy=no-user-gesture-required --disable-web-security " +
+                "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
             var env = await CoreWebView2Environment.CreateAsync(null, userData, opts);
             await _web.EnsureCoreWebView2Async(env);
         }
@@ -132,6 +138,7 @@ public sealed class MainForm : Form
             Ui(() => { try { _web.CoreWebView2.Reload(); } catch { } });
         };
         core.Navigate($"https://{HostName}/index.html");
+        StartSystemMonitor();
     }
 
     /// <summary>Copies the embedded web UI to %LOCALAPPDATA% so WebView2 can serve it.</summary>
@@ -247,20 +254,41 @@ public sealed class MainForm : Form
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
                     break;
                 case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
-                case "state": Diagnostics.SetState((string)m["action"], (string)m["engine"], (bool?)m["tap"]); break;
+                case "state":
+                    Diagnostics.SetState((string)m["action"], (string)m["engine"], (bool?)m["tap"]);
+                    Performance.UpdatePlaying((string)m["action"] != "idle" || _ffs.Count > 0);
+                    if (Performance.Enabled) { RefreshWebPids(); Performance.ApplyToProcesses(HelperPids()); }
+                    break;
                 case "saveSettings":
                     var s = m["settings"].Deserialize<AppSettings>(JsonWeb);
                     if (s != null) { _settings.CopyFrom(s); _settings.Save(); }
                     break;
                 case "vlcPlay": _wantCaptions = (bool?)m["captions"] ?? false; _smooth = (bool?)m["smooth"] ?? false; _deint = (bool?)m["deinterlace"] ?? false; VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwMode(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true); break;
-                case "ffPlay": await FfPlay((string)m["url"], m["srt"], (bool?)m["transcodeVideo"] ?? false); break;
-                case "ffStop": FfStop(); break;
+                case "ffPlay": await FfPlay((string)m["id"] ?? "main", (string)m["url"], m["srt"], (bool?)m["transcodeVideo"] ?? false); break;
+                case "ffStop": FfStop((string)m["id"] ?? "main"); break;
+                case "saveClip": SaveClip((string)m["id"], (string)m["reason"]); break;
+                case "perf":
+                    Performance.KeepAwake = (bool?)m["keepAwake"] ?? true;
+                    Performance.SetEnabled((bool?)m["on"] ?? false, HelperPids());
+                    _srtStats = (bool?)m["srtStats"] ?? true;
+                    break;
+                case "gpuPref":
+                {
+                    bool on = (bool?)m["on"] ?? false;
+                    string ff = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "ffmpeg", "9.0.2", "ffmpeg.exe");
+                    Performance.SetHighPerformanceGpu(on, Environment.ProcessPath, ff);
+                    PageLog(on ? "High-performance GPU preference set (takes effect after restarting StreamScope)" : "GPU preference cleared (Windows decides)");
+                    break;
+                }
+                case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
+                case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
+                case "openPath": OpenPath((string)m["path"]); break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcPause": _player.Pause(); break;
                 case "volume": _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
                 case "osd": SetOsd((string)m["text"]); break;
                 case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(force: true); break;
-                case "saveText": SaveText((string)m["prefix"] ?? "text", (string)m["text"] ?? ""); break;
+                case "saveText": SaveText((string)m["prefix"] ?? "text", (string)m["text"] ?? "", (string)m["ext"] ?? "txt", (bool?)m["open"] ?? false); break;
                 case "videoRect": PlaceVideo(m); break;
                 case "fullscreen": SetFullscreen((bool?)m["on"] ?? false); break;
                 case "openFile": OpenFile(); break;
@@ -269,8 +297,8 @@ public sealed class MainForm : Form
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;
                 case "csvRow": CsvRow(m); break;
-                case "whepOffer": await WhepOffer((string)m["url"], (string)m["sdp"]); break;
-                case "whepStop": WhepStop(); break;
+                case "whepOffer": await WhepOffer((string)m["id"] ?? "main", (string)m["url"], (string)m["sdp"]); break;
+                case "whepStop": WhepStop((string)m["id"] ?? "main"); break;
             }
         }
         catch (Exception ex)
@@ -371,7 +399,7 @@ public sealed class MainForm : Form
 
     private void VlcPlay(string url, int caching, string hw, JsonNode srt, bool audioTap)
     {
-        FfStop();
+        FfStop("main");
         VlcStop();
         _stopTask.Wait(5000);   // make sure the previous Stop() finished before playing again
         if (_forceNoTap) audioTap = false;
@@ -523,13 +551,17 @@ public sealed class MainForm : Form
         catch { }
     }
 
-    private void SaveText(string prefix, string text)
+    private void SaveText(string prefix, string text, string ext = "txt", bool open = false)
     {
         string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
         Directory.CreateDirectory(dir);
-        string file = Path.Combine(dir, $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+        ext = ext is "html" or "csv" or "json" ? ext : "txt";
+        prefix = Regex.Replace(prefix, @"[^A-Za-z0-9_-]+", "_");
+        string file = Path.Combine(dir, $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}");
         File.WriteAllText(file, text, new UTF8Encoding(false));
         PageLog($"Saved {file}");
+        Post(new { type = "fileSaved", prefix, file });
+        if (open) try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }); } catch { }
     }
 
     private void SetOsd(string text)
@@ -587,19 +619,27 @@ public sealed class MainForm : Form
         catch { }
     }
 
-    // ================================================================= FFmpeg engine
-    private FfmpegEngine _ff;
-    private NetProbe _ffProbe;
+    // ================================================================= FFmpeg engine (one session per view: "main", "tile1".."tile4")
+    private sealed class FfSession
+    {
+        public string Id;
+        public FfmpegEngine Engine;
+        public SrtReceiver Srt;
+        public NetProbe Probe;
+        public string Url;
+    }
+    private readonly Dictionary<string, FfSession> _ffs = new();
     private readonly System.Windows.Forms.Timer _ffTimer = new() { Interval = 1000 };
     private static string _ffVersion;
+    private bool _srtStats = true;
 
-    private async Task FfPlay(string url, JsonNode srt, bool transcode)
+    private async Task FfPlay(string id, string url, JsonNode srt, bool transcode)
     {
-        FfStop();
-        VlcStop();
-        PageLog("Starting FFmpeg…");
+        FfStop(id);
+        if (id == "main") VlcStop();
+        PageLog(id == "main" ? "Starting FFmpeg…" : $"[{id}] starting FFmpeg…");
         string exe = await Task.Run(EnsureFfmpeg);
-        if (exe == null) { Post(new { type = "ffUnavailable", reason = "ffmpeg.exe is not available" }); return; }
+        if (exe == null) { Post(new { type = "ffUnavailable", id, reason = "ffmpeg.exe is not available" }); return; }
         _ffVersion ??= await Task.Run(() => FfmpegVersion(exe));
         var opts = new FfmpegEngine.Options
         {
@@ -609,46 +649,152 @@ public sealed class MainForm : Form
             SrtKeyLength = (int?)srt?["keyLength"] ?? 0,
             SrtStreamId = (string)srt?["streamId"]
         };
+        var session = new FfSession { Id = id, Url = url };
+
+        // SRT: receive with libsrt ourselves (link statistics + analysis of the original stream), feeding FFmpeg's stdin.
+        // Falls back to FFmpeg's own SRT if the library is missing or the connection can't be made this way.
+        if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase) && _srtStats)
+        {
+            string dllDir = await Task.Run(EnsureSrtLibrary);
+            if (dllDir != null && SrtReceiver.TryLoad(dllDir))
+            {
+                var rx = new SrtReceiver();
+                try
+                {
+                    var so = new SrtReceiver.Options
+                    {
+                        LatencyMs = opts.SrtLatencyMs ?? 1000, Passphrase = opts.SrtPassphrase, KeyLength = opts.SrtKeyLength, StreamId = opts.SrtStreamId
+                    };
+                    await Task.Run(() => rx.Connect(url, so));
+                    session.Srt = rx;
+                    opts.InputFromStdin = true;
+                    PageLog($"{(id == "main" ? "" : $"[{id}] ")}SRT connected (libsrt): link statistics enabled");
+                }
+                catch (Exception ex)
+                {
+                    rx.Dispose();
+                    PageLog($"SRT statistics receiver couldn't connect ({ex.Message}); letting FFmpeg receive SRT instead", "warn");
+                }
+            }
+            else PageLog("SRT library unavailable (" + (SrtReceiver.LoadError ?? "not bundled") + "); FFmpeg receives SRT, without link statistics", "warn");
+        }
+
         var eng = new FfmpegEngine();
-        eng.Log += (msg, kind) => Ui(() => PageLog(msg, kind));
-        eng.Exited += code => Ui(() => { if (_ff == eng) Post(new { type = "ffExit", code }); });
+        eng.Log += (msg, kind) => Ui(() => PageLog(id == "main" ? msg : $"[{id}] {msg}", kind));
+        eng.Exited += code => Ui(() => { if (_ffs.TryGetValue(id, out var cur) && cur.Engine == eng) Post(new { type = "ffExit", id, code }); });
         try { eng.Start(exe, url, opts); }
-        catch (Exception ex) { eng.Dispose(); Post(new { type = "ffUnavailable", reason = ex.Message }); return; }
-        _ff = eng;
-        _ffProbe = NetProbe.TryCreate(url);
-        Diagnostics.SetState("FFmpeg playing " + url, "ffmpeg", false);
-        Post(new { type = "ffReady", streamUrl = eng.StreamUrl, version = _ffVersion });
+        catch (Exception ex) { eng.Dispose(); session.Srt?.Dispose(); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
+        session.Engine = eng;
+        if (session.Srt != null)
+        {
+            session.Srt.Data += (b, n) => eng.WriteInput(b, n);
+            session.Srt.Disconnected += reason => Ui(() =>
+            {
+                if (_ffs.TryGetValue(id, out var cur) && cur.Srt == session.Srt) { PageLog($"SRT {reason}", "err"); Post(new { type = "ffExit", id, code = -1 }); }
+            });
+        }
+        session.Probe = NetProbe.TryCreate(url);
+        _ffs[id] = session;
+        if (id == "main") Diagnostics.SetState("FFmpeg playing " + url, "ffmpeg", false);
+        Performance.UpdatePlaying(true);
+        if (Performance.Enabled) Performance.ApplyToProcesses(HelperPids());
+        Post(new { type = "ffReady", id, streamUrl = eng.StreamUrl, version = _ffVersion, srtStats = session.Srt != null });
         _ffTimer.Tick -= FfTick; _ffTimer.Tick += FfTick;
         _ffTimer.Start();
     }
 
     private void FfTick(object sender, EventArgs e)
     {
-        var eng = _ff;
-        if (eng == null) { _ffTimer.Stop(); return; }
-        var pr = eng.LastProgress;
-        double? speed = null;
-        if (pr.TryGetValue("speed", out var sp) && double.TryParse(sp.TrimEnd('x', ' '), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var spd)) speed = spd;
-        object probe = null;
-        if (_ffProbe != null)
+        if (_ffs.Count == 0) { _ffTimer.Stop(); return; }
+        foreach (var s in _ffs.Values.ToList())
         {
-            var p = _ffProbe.Snapshot();
-            probe = new { last = p.last, avg = p.avg, jitter = p.jitter, loss = p.lossPct, samples = p.samples, method = _ffProbe.Method };
+            var eng = s.Engine;
+            var pr = eng.LastProgress;
+            double? speed = null;
+            if (pr.TryGetValue("speed", out var sp) && double.TryParse(sp.TrimEnd('x', ' '), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var spd)) speed = spd;
+            object probe = null;
+            if (s.Probe != null)
+            {
+                var p = s.Probe.Snapshot();
+                probe = new { last = p.last, avg = p.avg, jitter = p.jitter, loss = p.lossPct, samples = p.samples, method = s.Probe.Method };
+            }
+            Post(new
+            {
+                type = "ffStats", id = s.Id, bytes = eng.BytesOut, cc = eng.ContinityErrors, corrupt = eng.CorruptPackets, dts = eng.TimestampWarnings,
+                speed, client = eng.HasClient, version = _ffVersion, probe,
+                srt = s.Srt?.Poll(), ts = eng.Analyzer.Snapshot(), tsSource = eng.AnalyzesInput ? "input" : "output",
+                info = eng.Info, inputDrops = eng.InputDrops
+            });
         }
-        Post(new
-        {
-            type = "ffStats", bytes = eng.BytesOut, cc = eng.ContinityErrors, corrupt = eng.CorruptPackets, dts = eng.TimestampWarnings,
-            speed, client = eng.HasClient, version = _ffVersion, probe
-        });
     }
 
-    private void FfStop()
+    private void FfStop(string id = null)
     {
-        _ffTimer.Stop();
-        var eng = _ff; _ff = null;
-        _ffProbe?.Dispose(); _ffProbe = null;
-        if (eng != null) { Task.Run(eng.Dispose); Diagnostics.SetState("idle", "", false); }
+        var ids = id == null ? _ffs.Keys.ToList() : new List<string> { id };
+        foreach (var k in ids)
+        {
+            if (!_ffs.Remove(k, out var s)) continue;
+            s.Probe?.Dispose();
+            var srt = s.Srt; var eng = s.Engine;
+            Task.Run(() => { try { srt?.Dispose(); } catch { } try { eng?.Dispose(); } catch { } });
+            if (k == "main") Diagnostics.SetState("idle", "", false);
+        }
+        if (_ffs.Count == 0) _ffTimer.Stop();
+    }
+
+    /// <summary>Saves the last 30 s (+10 s after) of a session's TS as a clip.</summary>
+    private void SaveClip(string id, string reason)
+    {
+        if (!_ffs.TryGetValue(id ?? "main", out var s)) { PageLog("Clips need the FFmpeg engine (SRT and others played via FFmpeg)", "warn"); return; }
+        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope", "events");
+        Directory.CreateDirectory(dir);
+        string safe = Regex.Replace(reason ?? "clip", @"[^A-Za-z0-9_-]+", "_");
+        string file = Path.Combine(dir, $"clip_{DateTime.Now:yyyyMMdd_HHmmss}_{safe}.ts");
+        s.Engine.Ring.SaveClip(file, 10);
+        Post(new { type = "clipSaved", id, file });
+        PageLog("Clip saved (last 30 s + next 10 s): " + file);
+    }
+
+    /// <summary>libsrt (SrtSharp's srt_swig_csharp.dll), embedded and unpacked on first use.</summary>
+    private static string EnsureSrtLibrary()
+    {
+        try
+        {
+            string local = Path.Combine(AppContext.BaseDirectory, "srt_swig_csharp.dll");
+            if (File.Exists(local)) return AppContext.BaseDirectory;
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "srt", "1.5.1");
+            if (File.Exists(Path.Combine(dir, "srt_swig_csharp.dll"))) return dir;
+            using var rs = Assembly.GetExecutingAssembly().GetManifestResourceStream("srt_swig_csharp.dll");
+            if (rs == null) return null;
+            Directory.CreateDirectory(dir);
+            string tmp = Path.Combine(dir, "srt_swig_csharp.dll.tmp");
+            using (var f = File.Create(tmp)) rs.CopyTo(f);
+            File.Move(tmp, Path.Combine(dir, "srt_swig_csharp.dll"), true);
+            return dir;
+        }
+        catch (Exception ex) { Diagnostics.Write("SRT library extraction failed: " + ex.Message); return null; }
+    }
+
+    /// <summary>Process ids of WebView2 and FFmpeg helpers (for Performance mode and CPU stats).</summary>
+    private IEnumerable<int> HelperPids()
+    {
+        var list = new List<int>();
+        foreach (var s in _ffs.Values) { int p = s.Engine?.ProcessId ?? 0; if (p > 0) list.Add(p); }
+        list.AddRange(_webPids);
+        return list;
+    }
+    private volatile int[] _webPids = Array.Empty<int>();
+
+    private void RefreshWebPids()
+    {
+        try
+        {
+            var env = _web.CoreWebView2?.Environment;
+            if (env == null) return;
+            _webPids = env.GetProcessInfos().Select(p => p.ProcessId).ToArray();
+        }
+        catch { }
     }
 
     /// <summary>ffmpeg.exe next to StreamScope.exe wins; otherwise the bundled build, unpacked on first use.</summary>
@@ -688,9 +834,9 @@ public sealed class MainForm : Form
     }
 
     // ================================================================= WHEP signalling
-    private async Task WhepOffer(string url, string sdp)
+    private async Task WhepOffer(string id, string url, string sdp)
     {
-        WhepStop();
+        WhepStop(id);
         try
         {
             var uri = new Uri(url);
@@ -709,16 +855,16 @@ public sealed class MainForm : Form
             if (!resp.IsSuccessStatusCode)
             {
                 string detail = body.Length > 200 ? body[..200] : body;
-                Post(new { type = "whepError", message = $"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase} {detail}".Trim() });
+                Post(new { type = "whepError", id, message = $"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase} {detail}".Trim() });
                 return;
             }
             if (resp.Headers.Location != null)
-                _whepResource = new Uri(uri, resp.Headers.Location).ToString();
-            Post(new { type = "whepAnswer", sdp = body });
+                _whepResources[id] = new Uri(uri, resp.Headers.Location).ToString();
+            Post(new { type = "whepAnswer", id, sdp = body });
         }
         catch (Exception ex)
         {
-            Post(new { type = "whepError", message = ex is TaskCanceledException ? "request timed out" : ex.Message });
+            Post(new { type = "whepError", id, message = ex is TaskCanceledException ? "request timed out" : ex.Message });
         }
     }
 
@@ -731,12 +877,76 @@ public sealed class MainForm : Form
         return Http.SendAsync(req);
     }
 
-    private void WhepStop()
+    private void WhepStop(string id = null)
     {
-        var res = _whepResource;
-        _whepResource = null;
-        if (res != null)
+        var ids = id == null ? _whepResources.Keys.ToList() : new List<string> { id };
+        foreach (var k in ids)
+        {
+            if (!_whepResources.Remove(k, out var res) || res == null) continue;
             _ = Task.Run(async () => { try { await Http.DeleteAsync(res); } catch { } });
+        }
+    }
+
+    // ================================================================= alerts
+    private void Notify(string title, string text, string level)
+    {
+        try
+        {
+            if (_tray == null)
+            {
+                _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "StreamScope", Visible = true };
+                _tray.BalloonTipClicked += (_, _) => { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); };
+                _tray.DoubleClick += (_, _) => { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); };
+            }
+            var icon = level switch { "err" => ToolTipIcon.Error, "warn" => ToolTipIcon.Warning, _ => ToolTipIcon.Info };
+            _tray.ShowBalloonTip(5000, string.IsNullOrEmpty(title) ? "StreamScope" : title, string.IsNullOrEmpty(text) ? " " : text, icon);
+        }
+        catch (Exception ex) { Diagnostics.Write("Notification failed: " + ex.Message); }
+    }
+
+    private async Task Webhook(string url, JsonNode payload)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http")) return;
+        try
+        {
+            using var content = new StringContent(payload?.ToJsonString() ?? "{}", Encoding.UTF8, "application/json");
+            var r = await Http.PostAsync(u, content);
+            if (!r.IsSuccessStatusCode) PageLog($"Webhook returned HTTP {(int)r.StatusCode}", "warn");
+        }
+        catch (Exception ex) { PageLog("Webhook failed: " + ex.Message, "warn"); }
+    }
+
+    /// <summary>Opens a file StreamScope saved (report/clip/snapshot) or its folder. Only paths under Documents/Pictures\StreamScope.</summary>
+    private void OpenPath(string path)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            string full = Path.GetFullPath(path);
+            string docs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
+            string pics = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "StreamScope");
+            if (!full.StartsWith(docs, StringComparison.OrdinalIgnoreCase) && !full.StartsWith(pics, StringComparison.OrdinalIgnoreCase)) return;
+            if (File.Exists(full)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{full}\"") { UseShellExecute = true });
+            else if (Directory.Exists(full)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{full}\"") { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    // ================================================================= This PC
+    private void StartSystemMonitor()
+    {
+        _sys = new SystemMonitor(() => HelperPids());
+        int n = 0;
+        _sysTimer.Tick += (_, _) =>
+        {
+            if (++n % 5 == 1) { RefreshWebPids(); if (Performance.Enabled) Performance.ApplyToProcesses(HelperPids()); }
+            Post(new
+            {
+                type = "sysStats", pc = _sys.Last,
+                perf = new { on = Performance.Enabled, keepAwake = Performance.KeepAwake, gpuPref = Performance.HighPerformanceGpuSet(Environment.ProcessPath) }
+            });
+        };
+        _sysTimer.Start();
     }
 
     // ================================================================= files
@@ -833,6 +1043,10 @@ public sealed class MainForm : Form
     {
         _settings.Save();
         FfStop();
+        _sysTimer.Stop();
+        _sys?.Dispose();
+        Performance.Shutdown();
+        if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         Diagnostics.CleanExit();
         _vlcTimer.Stop();
         CsvStop(silent: true);

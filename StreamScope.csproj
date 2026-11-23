@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>StreamScope</AssemblyName>
     <RootNamespace>StreamScope</RootNamespace>
-    <Version>1.5.4</Version>
-    <FileVersion>1.5.4.0</FileVersion>
-    <AssemblyVersion>1.5.4.0</AssemblyVersion>
+    <Version>1.6.0</Version>
+    <FileVersion>1.6.0.0</FileVersion>
+    <AssemblyVersion>1.6.0.0</AssemblyVersion>
     <Product>StreamScope</Product>
     <AssemblyTitle>StreamScope Stream Player and Analyzer</AssemblyTitle>
     <Description>StreamScope: stream player with live stream, network, audio and caption monitoring</Description>
@@ -46,12 +46,15 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.1" />
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="web\**\*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(LibVlcZip)" LogicalName="libvlc.zip" />
     <EmbeddedResource Include="$(FfmpegZip)" LogicalName="ffmpeg.zip" Condition="Exists('$(FfmpegExe)')" />
     <EmbeddedResource Include="assets\StreamScope.ico" LogicalName="app.ico" />
+    <!-- libsrt from SrtSharp (MPL-2.0), for SRT link statistics; fetched by CI / tools, not committed -->
+    <EmbeddedResource Include="third_party\srt\srt_swig_csharp.dll" LogicalName="srt_swig_csharp.dll" Condition="Exists('third_party\srt\srt_swig_csharp.dll')" />
   </ItemGroup>
 
   <!-- Zip the LibVLC runtime (dlls, plugins, lua, hrtfs) once so it can be embedded in the exe. -->
