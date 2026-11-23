@@ -116,7 +116,12 @@ if (host) host.addEventListener('message', e => {
   switch (m.type) {
     case 'sysStats': pro.pc = m.pc; pro.perfState = m.perf; if (pro.session) pro.session.cpu.push(m.pc.cpuSystem || 0); renderPcMini(m.pc); break;
     case 'clipSaved': clipSaved(m.file); break;
-    case 'fileSaved': if (m.prefix === 'report') addEvent('info', 'Session report saved', { file: m.file }); break;
+    case 'fileSaved':
+      if (m.prefix === 'report') { addEvent('info', 'Session report saved', { file: m.file }); toast('Session report saved', m.file); }
+      else toast(m.prefix === 'snapshot' ? 'Snapshot saved' : m.prefix === 'captions' ? 'Caption transcript saved' : 'File saved', m.file);
+      break;
+    case 'log': if (m.kind === 'err' && /^(saveText|snapshot|saveClip|csvStart|pickFolder|openPath):/.test(m.msg || '')) toast('Could not save: ' + m.msg.replace(/^\w+: /, ''), null, true); break;
+    case 'csvStatus': if (m.file) toast(m.on ? 'Recording stats to CSV' : 'CSV saved', m.file); break;
   }
 });
 
@@ -595,6 +600,7 @@ function addEventOnce(key, ms, sev, text, cat) {
   onceT[key] = now; addEvent(sev, text, { thumb: false });
 }
 function clipSaved(file) {
+  toast('Clip saved (30 s before + 10 s after)', file);
   const dir = file.replace(/[\\/][^\\/]+$/, ''); pro.eventsDir = dir;
   const ev = pro.pendingClip; pro.pendingClip = null;
   if (ev) ev.clip = file; else addEvent('info', 'Clip saved', { file });
@@ -847,6 +853,23 @@ ${pro.pc ? `<h2>This PC</h2><table>${row('CPU (average / peak)', ses.cpu.length 
   send({ type: 'saveText', prefix: 'report', text: html, ext: 'html', open: !!open });
   if (!host) { const wnd = window.open(); if (wnd) wnd.document.write(html); }
 }
+
+// ============================================================ toast: confirms saves, with a button to show the file
+function toast(text, file, bad) {
+  let box = $('#toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.innerHTML = `<span>${esc(text)}</span>${file ? `<button class="btn small">Show</button>` : ''}`;
+  if (file) { t.title = file; t.querySelector('button').onclick = () => send({ type: 'openPath', path: file }); }
+  box.appendChild(t);
+  setTimeout(() => t.classList.add('out'), 4500);
+  setTimeout(() => t.remove(), 5000);
+}
+
+// Control bar "Report": save + open the HTML session report; right-click copies the text summary.
+$('#btnCopy').onclick = () => { saveReport(true); if (!host) toast('Session report opened in a new tab'); };
+$('#btnCopy').oncontextmenu = e => { e.preventDefault(); send({ type: 'clipboard', text: report() }); log('Text report copied to clipboard'); toast('Text summary copied to the clipboard'); };
 
 // ============================================================ start
 buildProCards();

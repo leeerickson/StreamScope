@@ -537,3 +537,12 @@ body.dash #slotCards > .card:hover > h3::after { opacity: .8; }
 body.dash #slotCards > .card.dragging { opacity: .35; outline: 2px dashed var(--text-muted); outline-offset: -2px; }
 body.arranging #slotCards > .card:not(.dragging) { transition: transform .12s; }
 body.arranging, body.arranging * { cursor: grabbing !important; }
+
+/* save confirmations */
+.toasts { position: fixed; right: 14px; bottom: 36px; z-index: 100; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; background: var(--surface-1); color: var(--text); border: 1px solid var(--border);
+  border-left: 3px solid var(--good); border-radius: 8px; padding: 8px 10px 8px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.4); font-size: 13px;
+  animation: toastin .18s ease-out; transition: opacity .4s, transform .4s; max-width: min(420px, calc(100vw - 28px)); }
+.toast.out { opacity: 0; transform: translateY(6px); }
+@keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
+.toast.bad { border-left-color: var(--critical); }
