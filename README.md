@@ -145,6 +145,16 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Session report**: an HTML report with the summary, audio compliance, transport stream and SRT totals, graphs and all events.
 - **Multiview**: 2–4 streams side by side, each with bitrate, frame rate, drops, an audio meter and alarms (stalled, black, frozen, silent).
 
+## Sessions, file locations and panels (1.7)
+
+- **Session name**: type a name in the box next to the StreamScope logo (recent names are suggested). It appears in reports,
+  alerts, webhooks and the events list.
+- **Where files go** (Options → Files & sessions): choose any folder (default Documents\StreamScope). With *Subfolder for each session name*
+  on, files go to `<folder>\<session name>\` (snapshots in `snapshots\`, clips in `clips\`), and file names start with the session name.
+  Reports, CSV files and caption transcripts are saved there too. The Events panel's *Folder* button opens the session's folder.
+- **Collapsible panels**: click any panel's or graph's title to fold it to its title bar; StreamScope remembers it.
+  *Expand all panels* / *Collapse all* are in Options → Appearance.
+
 ## Interface updates (StreamScope-ui.zip)
 
 Most fixes only touch the interface (layout, stats, graphs, the HLS/WebRTC/FFmpeg players). They can ship as

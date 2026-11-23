@@ -21,6 +21,11 @@ public sealed class AppSettings
     public bool FfTranscode { get; set; }
     public string HwDecoder { get; set; } = "auto";
     public string Theme { get; set; } = "standard";
+    /// <summary>Where snapshots, reports, clips, CSV and transcripts go ("" = Documents\StreamScope).</summary>
+    public string OutputFolder { get; set; } = "";
+    /// <summary>Put each session's files in a subfolder named after the session.</summary>
+    public bool SessionSubfolders { get; set; } = true;
+    public string SessionName { get; set; } = "";
     public SrtSettings Srt { get; set; } = new();
 
     public sealed class SrtSettings
@@ -40,6 +45,7 @@ public sealed class AppSettings
         Engine = o.Engine ?? "auto"; HlsEngine = o.HlsEngine ?? "browser"; LoudTarget = o.LoudTarget; SilenceDb = o.SilenceDb;
         VlcAudioMeters = o.VlcAudioMeters; Srt = o.Srt ?? new();
         SrtEngine = o.SrtEngine ?? "ffmpeg"; FfTranscode = o.FfTranscode; HwDecoder = o.HwDecoder ?? "auto"; Theme = o.Theme ?? "standard";
+        OutputFolder = o.OutputFolder ?? ""; SessionSubfolders = o.SessionSubfolders; SessionName = (o.SessionName ?? "").Trim();
     }
 
     public static string Dir => Path.Combine(

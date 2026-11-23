@@ -500,3 +500,31 @@ body.dash .events-card .evlist { max-height: 200px; }
 .card.flash { box-shadow: 0 0 0 2px var(--accent, var(--good)); transition: box-shadow .3s; }
 @media (max-width: 760px) { .statusbar .pcmini { gap: 6px; } }
 #status { flex: 1 1 auto; min-width: 0; }
+
+/* collapsible panels (collapse.js) */
+.card > h3, .chart > .chart-head { cursor: pointer; user-select: none; }
+.card > h3::before, .chart > .chart-head .chart-title::before {
+  content: ''; display: inline-block; width: 0; height: 0; margin-right: 6px; vertical-align: middle;
+  border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: .55; transition: transform .15s; }
+#pane-options .card > h3, #pane-options .card > h3::before { cursor: default; }
+#pane-options .card > h3::before { display: none; }
+.card > h3 { justify-content: flex-start; }
+.card > h3 > .h3tools, .card > h3 > button:last-child { margin-left: auto; }
+.card.collapsed > h3::before, .chart.collapsed .chart-title::before { transform: rotate(-90deg); }
+.card.collapsed > :not(h3) { display: none !important; }
+.card.collapsed > h3 { margin-bottom: 0; }
+.card.collapsed > h3 .h3tools { display: none; }
+.chart.collapsed > :not(.chart-head) { display: none !important; }
+.chart.collapsed > .chart-head { margin-bottom: 0; }
+.dash-charts .chart.collapsed { align-self: start; }
+.card > h3:hover, .chart > .chart-head:hover .chart-title { color: var(--text); }
+.fold-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.fold-tools .hint { flex-basis: 100%; margin: 4px 0 0; }
+
+/* session name box + Files & sessions */
+.sessbox { flex: 0 1 170px; min-width: 110px; }
+.sessbox input { width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
+.sessbox input:focus { outline: none; border-color: var(--accent, #3b82f6); }
+.sessbox input:not(:placeholder-shown) { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); }
+#pane-options .path { font: 11.5px/1.3 var(--mono); color: var(--text-secondary); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; direction: rtl; }
+@media (max-width: 1100px) { .sessbox { flex-basis: 120px; } }

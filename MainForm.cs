@@ -250,6 +250,7 @@ public sealed class MainForm : Form
                     bool firstLoad = !_initSent;
                     _webReady = true; _initSent = true;
                     Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null });
+                    PostFolder();
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
@@ -262,7 +263,14 @@ public sealed class MainForm : Form
                     break;
                 case "saveSettings":
                     var s = m["settings"].Deserialize<AppSettings>(JsonWeb);
-                    if (s != null) { _settings.CopyFrom(s); _settings.Save(); }
+                    if (s != null)
+                    {
+                        // these three are owned by the host (folder dialog / session box); older UIs don't send them
+                        if (m["settings"]?["outputFolder"] == null) s.OutputFolder = _settings.OutputFolder;
+                        if (m["settings"]?["sessionName"] == null) s.SessionName = _settings.SessionName;
+                        if (m["settings"]?["sessionSubfolders"] == null) s.SessionSubfolders = _settings.SessionSubfolders;
+                        _settings.CopyFrom(s); _settings.Save();
+                    }
                     break;
                 case "vlcPlay": _wantCaptions = (bool?)m["captions"] ?? false; _smooth = (bool?)m["smooth"] ?? false; _deint = (bool?)m["deinterlace"] ?? false; VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwMode(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true); break;
                 case "ffPlay": await FfPlay((string)m["id"] ?? "main", (string)m["url"], m["srt"], (bool?)m["transcodeVideo"] ?? false); break;
@@ -287,6 +295,14 @@ public sealed class MainForm : Form
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
+                case "pickFolder": PickFolder(); break;
+                case "resetFolder": _settings.OutputFolder = ""; _settings.Save(); PostFolder(); PageLog("Files will be saved in " + OutRoot); break;
+                case "session":
+                    _settings.SessionName = ((string)m["name"] ?? "").Trim();
+                    if (m["subfolders"] != null) _settings.SessionSubfolders = (bool)m["subfolders"];
+                    _settings.Save();
+                    PostFolder();
+                    break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcPause": _player.Pause(); break;
                 case "volume": _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
@@ -558,11 +574,10 @@ public sealed class MainForm : Form
 
     private void SaveText(string prefix, string text, string ext = "txt", bool open = false)
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
-        Directory.CreateDirectory(dir);
+        string dir = OutDir();
         ext = ext is "html" or "csv" or "json" ? ext : "txt";
         prefix = Regex.Replace(prefix, @"[^A-Za-z0-9_-]+", "_");
-        string file = Path.Combine(dir, $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}");
+        string file = Path.Combine(dir, $"{FilePrefix(prefix)}_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}");
         File.WriteAllText(file, text, new UTF8Encoding(false));
         PageLog($"Saved {file}");
         Post(new { type = "fileSaved", prefix, file });
@@ -752,10 +767,9 @@ public sealed class MainForm : Form
     private void SaveClip(string id, string reason)
     {
         if (!_ffs.TryGetValue(id ?? "main", out var s)) { PageLog("Clips need the FFmpeg engine (SRT and others played via FFmpeg)", "warn"); return; }
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope", "events");
-        Directory.CreateDirectory(dir);
+        string dir = OutDir("clips");
         string safe = Regex.Replace(reason ?? "clip", @"[^A-Za-z0-9_-]+", "_");
-        string file = Path.Combine(dir, $"clip_{DateTime.Now:yyyyMMdd_HHmmss}_{safe}.ts");
+        string file = Path.Combine(dir, $"{FilePrefix("clip")}_{DateTime.Now:yyyyMMdd_HHmmss}_{safe}.ts");
         s.Engine.Ring.SaveClip(file, 10);
         Post(new { type = "clipSaved", id, file });
         PageLog("Clip saved (last 30 s + next 10 s): " + file);
@@ -926,16 +940,66 @@ public sealed class MainForm : Form
     {
         try
         {
-            if (string.IsNullOrEmpty(path)) return;
-            string full = Path.GetFullPath(path);
-            string docs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
-            string pics = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "StreamScope");
-            if (!full.StartsWith(docs, StringComparison.OrdinalIgnoreCase) && !full.StartsWith(pics, StringComparison.OrdinalIgnoreCase)) return;
+            string full = string.IsNullOrEmpty(path) || path == "*" ? "" : Path.GetFullPath(path);
+            if (string.IsNullOrEmpty(path) || path == "*") full = Path.GetFullPath(CurrentOutPath());   // "*" = this session's folder
+            var roots = new[] { DefaultOutRoot, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "StreamScope"), OutRoot };
+            if (!roots.Any(r => full.StartsWith(Path.GetFullPath(r), StringComparison.OrdinalIgnoreCase))) return;
+            if (!File.Exists(full) && !Directory.Exists(full) && full == Path.GetFullPath(CurrentOutPath())) Directory.CreateDirectory(full);
             if (File.Exists(full)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{full}\"") { UseShellExecute = true });
             else if (Directory.Exists(full)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{full}\"") { UseShellExecute = true });
         }
         catch { }
     }
+
+    // ================================================================= output folder / sessions
+    private static string DefaultOutRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
+    private string OutRoot
+    {
+        get
+        {
+            string f = _settings.OutputFolder;
+            try { if (!string.IsNullOrWhiteSpace(f) && Path.IsPathFullyQualified(f)) return f; } catch { }
+            return DefaultOutRoot;
+        }
+    }
+    /// <summary>A session name made safe for a folder or file name ("" when none).</summary>
+    private string SafeSession
+    {
+        get
+        {
+            string n = (_settings.SessionName ?? "").Trim();
+            foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+            n = Regex.Replace(n, @"\s+", " ").Trim(' ', '.');
+            return n.Length > 80 ? n[..80].Trim() : n;
+        }
+    }
+    /// <summary>Folder for this session's files (created if needed), optionally with a subfolder.</summary>
+    private string OutDir(string sub = null)
+    {
+        string dir = OutRoot;
+        if (_settings.SessionSubfolders && SafeSession.Length > 0) dir = Path.Combine(dir, SafeSession);
+        if (!string.IsNullOrEmpty(sub)) dir = Path.Combine(dir, sub);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+    /// <summary>File name prefix: session name (if any) + kind, e.g. "Morning Show_snapshot".</summary>
+    private string FilePrefix(string kind) => SafeSession.Length > 0 ? $"{SafeSession}_{kind}" : kind;
+
+    private void PickFolder()
+    {
+        using var dlg = new FolderBrowserDialog
+        {
+            Description = "Folder for StreamScope snapshots, reports, clips and CSV files",
+            UseDescriptionForTitle = true, ShowNewFolderButton = true, SelectedPath = OutRoot
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        _settings.OutputFolder = dlg.SelectedPath;
+        _settings.Save();
+        PostFolder();
+        PageLog("Files will be saved in " + OutRoot);
+    }
+    private void PostFolder() => Post(new { type = "outFolder", root = OutRoot, isDefault = string.IsNullOrWhiteSpace(_settings.OutputFolder), current = CurrentOutPath() });
+    private string CurrentOutPath() => _settings.SessionSubfolders && SafeSession.Length > 0 ? Path.Combine(OutRoot, SafeSession) : OutRoot;
 
     // ================================================================= This PC
     private void StartSystemMonitor()
@@ -966,9 +1030,8 @@ public sealed class MainForm : Form
 
     private void Snapshot(string dataUrl)
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "StreamScope");
-        Directory.CreateDirectory(dir);
-        string file = Path.Combine(dir, $"snapshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+        string dir = OutDir("snapshots");
+        string file = Path.Combine(dir, $"{FilePrefix("snapshot")}_{DateTime.Now:yyyyMMdd_HHmmss}.png");
         bool ok;
         if (!string.IsNullOrEmpty(dataUrl))
         {
@@ -978,14 +1041,14 @@ public sealed class MainForm : Form
         }
         else ok = _player.TakeSnapshot(0, file, 0, 0);
         PageLog(ok ? $"Snapshot saved: {file}" : "Snapshot failed (no video?)", ok ? "" : "warn");
+        if (ok) Post(new { type = "fileSaved", prefix = "snapshot", file });
     }
 
     private void CsvStart()
     {
         CsvStop(silent: true);
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StreamScope");
-        Directory.CreateDirectory(dir);
-        _csvPath = Path.Combine(dir, $"stats_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+        string dir = OutDir();
+        _csvPath = Path.Combine(dir, $"{FilePrefix("stats")}_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
         _csv = new StreamWriter(_csvPath, false, new UTF8Encoding(false)) { AutoFlush = true };
         Post(new { type = "csvStatus", on = true, file = _csvPath });
     }

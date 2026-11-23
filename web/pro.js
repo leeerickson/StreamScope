@@ -19,6 +19,7 @@ const pro = {
 function proSave() { try { localStorage.setItem('ss-pro', JSON.stringify(pro.cfg)); } catch { } }
 function proSendPerf() { send({ type: 'perf', on: !!pro.cfg.perf, keepAwake: pro.cfg.keepAwake !== false, srtStats: pro.cfg.srtStats !== false, light: !!pro.cfg.light }); }
 
+const sessName = () => ((st.settings && st.settings.sessionName) || '').trim();
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const round = (v, d = 0) => v == null || !isFinite(v) ? null : +v.toFixed(d);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -125,7 +126,7 @@ const _play = play;
 play = function (isReconnect = false, forceEngine = null) {
   if (!isReconnect) proReset();
   _play(isReconnect, forceEngine);
-  if (!isReconnect && st.mode) addEvent('info', `Opened ${hostOf(st.url)} (${engName(st.mode)})`);
+  if (!isReconnect && st.mode) addEvent('info', `Opened ${hostOf(st.url)} (${engName(st.mode)})${sessName() ? ' · session "' + sessName() + '"' : ''}`);
 };
 const _stop = stop;
 stop = function () { const was = !!st.mode; _stop(); if (was) { addEvent('info', 'Stopped'); clearActive(); } };
@@ -535,10 +536,10 @@ function raiseAlert(r) {
   const now = Date.now();
   if (now - (pro.lastNotify[r.id] || 0) > 60000) {
     pro.lastNotify[r.id] = now;
-    if (pro.cfg.notify) send({ type: 'notify', title: `StreamScope: ${r.sev === 'bad' ? 'ALERT' : 'Warning'}`, text: `${text} — ${hostOf(st.url)}`, level: r.sev === 'bad' ? 'err' : 'warn' });
+    if (pro.cfg.notify) send({ type: 'notify', title: `StreamScope: ${r.sev === 'bad' ? 'ALERT' : 'Warning'}`, text: `${text} — ${sessName() ? sessName() + ' · ' : ''}${hostOf(st.url)}`, level: r.sev === 'bad' ? 'err' : 'warn' });
     if (pro.cfg.sound) alarm(r.sev);
     if (pro.cfg.webhook) send({ type: 'webhook', url: pro.cfg.webhook, payload: {
-      app: 'StreamScope', event: 'alert', rule: r.id, severity: r.sev === 'bad' ? 'critical' : 'warning', text,
+      app: 'StreamScope', event: 'alert', session: sessName() || null, rule: r.id, severity: r.sev === 'bad' ? 'critical' : 'warning', text,
       stream: (st.url || '').split('?')[0], engine: st.mode, health: metrics.score, time: new Date().toISOString() } });
     if (pro.cfg.autoClip && st.mode === 'ffmpeg') { pro.pendingClip = ev; send({ type: 'saveClip', id: 'main', reason: r.id }); }
   }
@@ -549,7 +550,7 @@ function clearAlert(r) {
     const secs = Math.round((Date.now() - a.since) / 1000);
     addEvent('good', `Cleared: ${r.text().split(' (')[0]} (lasted ${fmt.dur(secs)})`, { rule: r.id });
     if (pro.cfg.webhook && pro.cfg.rules[r.cat] !== false)
-      send({ type: 'webhook', url: pro.cfg.webhook, payload: { app: 'StreamScope', event: 'cleared', rule: r.id, durationSec: secs, stream: (st.url || '').split('?')[0], time: new Date().toISOString() } });
+      send({ type: 'webhook', url: pro.cfg.webhook, payload: { app: 'StreamScope', event: 'cleared', session: sessName() || null, rule: r.id, durationSec: secs, stream: (st.url || '').split('?')[0], time: new Date().toISOString() } });
   }
   delete pro.active[r.id];
 }
@@ -808,14 +809,15 @@ function saveReport(open) {
   const thumb = thumbnail();
   const evs = pro.events.map(e => `<tr class="${e.sev}"><td>${e.t.toLocaleTimeString('en-GB')}</td><td>${e.thumb ? `<img src="${e.thumb}">` : ''}</td><td>${esc(e.text)}${e.clip ? `<br><small>clip: ${esc(e.clip)}</small>` : ''}</td></tr>`).join('');
   const cls = ok => ok ? 'good' : 'bad';
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>StreamScope report ${new Date(ses.t0).toLocaleString()}</title>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(sessName() || 'StreamScope report')} ${new Date(ses.t0).toLocaleString()}</title>
 <style>body{font:14px/1.45 system-ui,Segoe UI,sans-serif;margin:24px auto;max-width:1100px;color:#1d1d1f;padding:0 16px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top}th{width:260px;color:#555;font-weight:500}
 .good{color:#0a7a2f}.bad{color:#c62828;font-weight:600}.warn{color:#a15c00}tr.bad td{background:#fff1f1}tr.warn td{background:#fff9ec}img{max-width:192px;border-radius:4px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}figure{margin:0}figure img{max-width:100%;border:1px solid #eee}figcaption{color:#666;font-size:12px}.muted{color:#777}
 @media (max-width:700px){.grid{grid-template-columns:1fr}th{width:auto}}</style></head><body>
-<h1>StreamScope session report</h1><div class="muted">${esc(new Date(ses.t0).toLocaleString())} · ${fmt.dur(dur)} · ${esc((ses.url || '').split('?')[0])}</div>
+<h1>${sessName() ? esc(sessName()) + ' — ' : ''}StreamScope session report</h1><div class="muted">${esc(new Date(ses.t0).toLocaleString())} · ${fmt.dur(dur)} · ${esc((ses.url || '').split('?')[0])}</div>
 <div class="grid"><div><h2>Summary</h2><table>
+${sessName() ? row('Session', sessName()) : ''}
 ${row('Engine', engName(st.mode || (m.last && m.last.engine) || '—'))}
 ${row('Health (average / lowest)', hs.length ? `${Math.round(sum(hs) / hs.length)} / ${Math.min(...hs)}` : '—', hs.length ? cls(Math.min(...hs) >= 60) : '')}
 ${row('Bitrate (average / peak)', `${fmt.bps(m.sessionAvg)} / ${fmt.bps(m.peakBps)}`)}
