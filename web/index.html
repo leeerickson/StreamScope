@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="theme-lcars.css">
 <link rel="stylesheet" href="theme-cockpit.css">
-<script>try { var t = localStorage.getItem('ss-theme'); if (t === 'lcars' || t === 'cockpit') document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
+<link rel="stylesheet" href="theme-nasa.css">
+<script>try { var t = localStorage.getItem('ss-theme'); if (t === 'lcars' || t === 'cockpit' || t === 'nasa') document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
 </head>
 <body>
 <header class="topbar">
@@ -154,12 +155,12 @@
       <div class="pane" id="pane-options">
         <section class="card">
           <h3>Appearance</h3>
-          <div class="theme-pick" role="radiogroup" aria-label="Theme">
-            <button id="themeStandard" class="btn" data-theme="standard" role="radio">Standard</button>
-            <button id="themeLcars" class="btn" data-theme="lcars" role="radio">Starship console</button>
-            <button id="themeCockpit" class="btn" data-theme="cockpit" role="radio">Hyperspace cockpit</button>
+          <label class="opt"><span>Theme</span><select id="themeSel" class="optsel" aria-label="Theme">
+            <option value="standard">Standard</option><option value="lcars">Starship console</option>
+            <option value="cockpit">Hyperspace cockpit</option><option value="nasa">NASA</option></select></label>
+          <div class="theme-pick" hidden>
           </div>
-          <p class="hint">Starship console is an LCARS-style look: black panels, rounded elbow frames and colored pill buttons. Hyperspace cockpit is a space-fighter console: a starfield, amber targeting readouts, bracketed panels and chamfered steel buttons.</p>
+          <p class="hint">Starship console is an LCARS-style look: black panels, rounded elbow frames and colored pill buttons. Hyperspace cockpit is a space-fighter console: a starfield, amber targeting readouts, bracketed panels and chamfered steel buttons. NASA is mission-control styling in NASA red, blue and white; while nothing plays, the video area shows NASA's Astronomy Picture of the Day.</p>
         </section>
         <section class="card">
           <h3>Playback</h3>
@@ -243,5 +244,6 @@
 <script src="collapse.js"></script>
 <script src="arrange.js"></script>
 <script src="dataview.js"></script>
+<script src="nasa.js"></script>
 </body>
 </html>

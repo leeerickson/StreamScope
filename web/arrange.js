@@ -77,7 +77,7 @@ document.addEventListener('click', e => { if (arrange.suppressClick) { e.stopImm
   b.onclick = () => { arrange.order = []; try { localStorage.removeItem('ss-order'); } catch { } if (document.body.classList.contains('dash')) applyLayout(); };
   tools.insertBefore(b, tools.querySelector('.hint'));
   const hint = tools.querySelector('.hint');
-  if (hint) hint.textContent = 'Click a panel\'s or graph\'s title to collapse or expand it. In the Data view, drag a panel by its title to move it.';
+  if (hint) hint.textContent = 'Click a panel\'s or graph\'s title to collapse or expand it; settings sections open and close the same way. In the Data view, drag a panel by its title to move it.';
 })();
 
 const _applyLayoutA = applyLayout;

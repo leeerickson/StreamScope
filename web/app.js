@@ -1591,9 +1591,9 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const theme = ['lcars', 'cockpit'].includes(name) ? name : 'standard';
-  document.documentElement.classList.toggle('theme-lcars', theme === 'lcars');
-  document.documentElement.classList.toggle('theme-cockpit', theme === 'cockpit');
+  const theme = ['lcars', 'cockpit', 'nasa'].includes(name) ? name : 'standard';
+  ['lcars', 'cockpit', 'nasa'].forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
+  const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;
   st.settings.theme = theme;
   document.querySelectorAll('.theme-pick .btn').forEach(b => {
     const on = b.dataset.theme === st.settings.theme;
@@ -1603,6 +1603,7 @@ function applyTheme(name, save = true) {
   requestAnimationFrame(() => { sizeDashVideo(); layoutVideo(); Object.values(charts).forEach(c => { c.renderLegend(); c.draw(); }); });
 }
 document.querySelectorAll('.theme-pick .btn').forEach(b => b.onclick = () => applyTheme(b.dataset.theme));
+if (document.getElementById('themeSel')) document.getElementById('themeSel').onchange = e => applyTheme(e.target.value);
 $('#btnLog').onclick = () => openDrawer('log');
 $('#btnOptions').onclick = () => openDrawer('options');
 $('#drawerClose').onclick = () => { document.body.classList.remove('drawer'); $('#btnLog').classList.remove('on'); $('#btnOptions').classList.remove('on'); };

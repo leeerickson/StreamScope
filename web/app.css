@@ -507,8 +507,8 @@ body.dash .events-card .evlist { max-height: 200px; }
 .card > h3::before, .chart > .chart-head .chart-title::before {
   content: ''; display: inline-block; width: 0; height: 0; margin-right: 6px; vertical-align: middle;
   border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: .55; transition: transform .15s; }
-#pane-options .card > h3, #pane-options .card > h3::before { cursor: default; }
-#pane-options .card > h3::before { display: none; }
+#pane-options .card { margin-bottom: 8px; }
+#pane-options .card.collapsed { padding-top: 6px; padding-bottom: 6px; }
 .card > h3 { justify-content: flex-start; }
 .card > h3 > .h3tools, .card > h3 > button:last-child { margin-left: auto; }
 .card.collapsed > h3::before, .chart.collapsed .chart-title::before { transform: rotate(-90deg); }
