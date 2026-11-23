@@ -1,0 +1,156 @@
+/* ============================================================================
+   "Broken" theme: deliberately sloppy and broken-looking, but still usable. Crooked panels held on with tape,
+   clashing fonts and colors, glitchy split-color text, under-construction stripes and misaligned buttons.
+   The video itself is never rotated (VLC's picture would no longer line up). Active when <html> has class "theme-broken".
+   ========================================================================== */
+html.theme-broken {
+  --bk-lime: #b6ff00;
+  --bk-magenta: #ff00aa;
+  --bk-cyan: #00e5ff;
+  --bk-hazard: #ffcc00;
+  --bk-paper: #f2efe6;
+
+  --bg: #3a3a40;
+  --surface-1: #fafafa;
+  --surface-2: #ffffff;
+  --surface-3: #ffe86b;
+  --border: #111;
+  --text-primary: #111;
+  --text: #111;
+  --text-secondary: #333;
+  --text-muted: #666;
+  --accent: var(--bk-magenta);
+  --accent-hover: #ff3dc0;
+  --series-1: var(--bk-magenta);
+  --series-2: #0077ff;
+  --grid: #ddd;
+  --good: #0a9a00;
+  --warning: #d48a00;
+  --critical: #e00000;
+  --radius: 0px;
+  --font: "Times New Roman", Times, serif;
+  --mono: "Courier New", Courier, monospace;
+  color-scheme: light;
+}
+/* concrete wall with a stain */
+html.theme-broken body {
+  background-color: #3a3a40;
+  background-image: radial-gradient(ellipse 40% 30% at 80% 70%, rgba(120,90,40,.35), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 5px), repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 1px, transparent 1px 7px);
+  background-attachment: fixed;
+}
+/* a mess of fonts */
+html.theme-broken .card h3 { font-family: "Comic Sans MS", cursive; font-size: 14px; text-transform: uppercase; letter-spacing: .02em; color: #111; }
+html.theme-broken .chart-title { font-family: Impact, "Arial Black", sans-serif; font-size: 14px; letter-spacing: .04em; color: #111; }
+html.theme-broken .kpi-label, html.theme-broken .health-label { font-family: "Courier New", monospace; text-transform: lowercase; color: #444; }
+html.theme-broken .kpi-value, html.theme-broken .health-verdict, html.theme-broken .gauge-num {
+  font-family: Impact, "Arial Black", sans-serif; color: #111; text-shadow: 2px 0 var(--bk-magenta), -2px 0 var(--bk-cyan);
+}
+html.theme-broken .loud-val { font-family: "Courier New", monospace; font-weight: 700; color: #111; }
+html.theme-broken .rows dt { color: #444; font-family: Georgia, serif; font-style: italic; }
+html.theme-broken .rows dd { color: #111; font-family: "Courier New", monospace; font-weight: 700; }
+html.theme-broken .rows dd.na { color: #999; text-decoration: line-through; }
+html.theme-broken .kpi-sub, html.theme-broken .health-state, html.theme-broken .hint, html.theme-broken .legend { color: #555; }
+/* crooked panels with tape on the corners */
+html.theme-broken .card, html.theme-broken .chart, html.theme-broken .kpi, html.theme-broken .health {
+  background: #fdfdfb; border: 2px solid #111; border-radius: 0; box-shadow: 5px 6px 0 rgba(0,0,0,.45); position: relative;
+}
+html.theme-broken .card:nth-of-type(3n+1), html.theme-broken .kpi:nth-child(odd) { transform: rotate(-.6deg); }
+html.theme-broken .card:nth-of-type(3n+2), html.theme-broken .kpi:nth-child(even) { transform: rotate(.5deg) translateX(3px); }
+html.theme-broken .card:nth-of-type(3n) { transform: rotate(-.25deg) translateY(2px); background: #fffbe0; }
+html.theme-broken .chart:nth-of-type(odd) { transform: rotate(.4deg); }
+html.theme-broken .chart:nth-of-type(even) { transform: rotate(-.5deg); }
+html.theme-broken .card::before, html.theme-broken .chart::before {
+  content: ""; position: absolute; top: -9px; left: 22px; width: 64px; height: 18px; transform: rotate(-6deg); z-index: 2; pointer-events: none;
+  background: rgba(255, 240, 160, .75); box-shadow: 0 1px 2px rgba(0,0,0,.25);
+}
+html.theme-broken .card:nth-of-type(even)::before { left: auto; right: 18px; transform: rotate(5deg); background: rgba(200, 230, 255, .7); }
+html.theme-broken .card > h3 { border-bottom: 3px solid #111; padding-bottom: 3px; }
+html.theme-broken .card[data-sec="Events"] > h3, html.theme-broken .card[data-sec="Playback health"] > h3 {
+  background: repeating-linear-gradient(-45deg, var(--bk-hazard) 0 10px, #111 10px 20px); color: #fff; text-shadow: 1px 1px 0 #111, -1px -1px 0 #111;
+  margin: -8px -12px 6px; padding: 4px 12px;
+}
+html.theme-broken .loud-item { background: #fff; border: 2px dashed #111; border-radius: 0; }
+html.theme-broken .loud-item:nth-child(2) { transform: translateX(5px); }
+html.theme-broken .loud-item:nth-child(3) { transform: translateX(-3px) rotate(-.4deg); }
+html.theme-broken .rows dd[data-k="Diagnosis"] { background: var(--bk-lime); border: 2px solid #111; border-radius: 0; }
+html.theme-broken .caplive { background: #000; color: var(--bk-lime); border: 2px solid #111; border-radius: 0; font-family: "Courier New", monospace; }
+/* top bar: under construction */
+html.theme-broken .topbar { background: repeating-linear-gradient(-45deg, var(--bk-hazard) 0 18px, #1a1a1a 18px 36px); border-bottom: 4px solid #111; }
+html.theme-broken .brand { background: #fff; color: #111; padding: 2px 10px; transform: rotate(-2deg); border: 2px solid #111; font-family: Impact, "Arial Black", sans-serif;
+  font-size: 18px; letter-spacing: .03em; text-shadow: 2px 0 var(--bk-magenta), -2px 0 var(--bk-cyan); animation: bk-glitch 4s steps(1) infinite; }
+@keyframes bk-glitch { 0%, 92%, 100% { transform: rotate(-2deg); } 93% { transform: rotate(-2deg) translate(3px, -1px) skewX(8deg); } 95% { transform: rotate(-2deg) translate(-4px, 1px); } 97% { transform: rotate(1deg); } }
+html.theme-broken .urlbox, html.theme-broken .sessbox input { background: #fff; border: 2px solid #111; border-radius: 0; box-shadow: 3px 3px 0 #111; }
+html.theme-broken .sessbox input { transform: rotate(1deg); }
+html.theme-broken .urlbox input, html.theme-broken .sessbox input { color: #111; font-family: "Courier New", monospace; font-weight: 700; }
+html.theme-broken #engineSel { color: #111; background: var(--bk-lime); border-left: 2px solid #111; font-family: "Comic Sans MS", cursive; }
+html.theme-broken .badge { background: var(--bk-magenta); color: #fff; border-radius: 0; transform: rotate(-4deg); }
+/* buttons that don't match each other */
+html.theme-broken .btn { background: #e8e8e8; color: #111; border: 2px solid #111; border-radius: 0; box-shadow: 3px 3px 0 #111; font-family: Arial, sans-serif; font-weight: 700; }
+html.theme-broken .topbar .btn:nth-of-type(1) { font-family: "Comic Sans MS", cursive; background: var(--bk-cyan); transform: rotate(-2deg); }
+html.theme-broken .topbar .btn:nth-of-type(2) { font-family: "Times New Roman", serif; border-radius: 999px; transform: translateY(2px); }
+html.theme-broken .topbar .btn:nth-of-type(3) { font-family: "Courier New", monospace; background: #fff; transform: rotate(1.5deg); }
+html.theme-broken .topbar .btn:nth-of-type(4) { font-family: Impact, sans-serif; letter-spacing: .05em; background: var(--bk-lime); transform: translateY(-2px); }
+html.theme-broken .topbar .btn:nth-of-type(5) { font-family: Georgia, serif; font-style: italic; border-style: dashed; }
+html.theme-broken .topbar .btn:nth-of-type(6) { background: #ffd1ec; transform: rotate(-1deg); border-radius: 8px 0 14px 0; }
+html.theme-broken .btn:hover { background: var(--bk-lime); }
+html.theme-broken .btn.primary { background: var(--bk-magenta); color: #fff; font-family: Impact, sans-serif; letter-spacing: .06em; transform: rotate(-3deg) !important; }
+html.theme-broken #btnStop { background: #ff2a2a; color: #fff; font-family: "Comic Sans MS", cursive; transform: rotate(2deg) translateY(3px) !important; }
+html.theme-broken .btn.on, html.theme-broken .recbtn.on { background: #ff2a2a; color: #fff; }
+html.theme-broken .controlbar .btn { padding: 0 6px; font-size: 11px; box-shadow: 2px 2px 0 #111; }
+html.theme-broken .controlbar .btn:nth-of-type(3n) { transform: translateY(2px); }
+html.theme-broken .controlbar .btn:nth-of-type(4n) { transform: rotate(-2deg); }
+html.theme-broken .controlbar { gap: 4px; }
+html.theme-broken .controlbar input[type=range] { min-width: 40px; }
+html.theme-broken .dvseg { border: 2px solid #111; border-radius: 0; transform: rotate(2deg); }
+html.theme-broken .dvseg button { background: #fff; color: #111; min-width: 22px; padding: 0 5px; font-family: "Courier New", monospace; font-weight: 700; }
+html.theme-broken .dvseg button.on { background: var(--bk-magenta); color: #fff; }
+html.theme-broken .clipled { border-radius: 0; background: #fff; color: #999; border: 2px dashed #111; }
+html.theme-broken .clipled.on { background: #ff2a2a; color: #fff; }
+html.theme-broken input[type=range], html.theme-broken input[type=checkbox] { accent-color: var(--bk-magenta); }
+/* video: straight, with "fix me" tape across a corner (outside the picture) */
+html.theme-broken .stage { border: 3px solid #111; border-radius: 0; box-shadow: 6px 6px 0 rgba(0,0,0,.6); }
+html.theme-broken .stage-col { position: relative; }
+html.theme-broken .stage-col::after {
+  content: "FIX ME"; position: absolute; top: 2px; right: 0; padding: 2px 16px; transform: rotate(8deg); z-index: 5; pointer-events: none;
+  background: rgba(255, 230, 0, .9); color: #111; font: 700 11px "Courier New", monospace; letter-spacing: .2em; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+html.theme-broken body.fs .stage-col::after { display: none; }
+html.theme-broken body.alarm .stage { box-shadow: 0 0 0 4px #ff2a2a, 6px 6px 0 rgba(0,0,0,.6); }
+html.theme-broken .stage-empty-title { color: var(--bk-lime); font-family: "Courier New", monospace; text-shadow: 2px 0 var(--bk-magenta), -2px 0 var(--bk-cyan); }
+html.theme-broken .stage-empty-title::after { content: " (probably)"; color: #888; font-size: 12px; text-shadow: none; }
+html.theme-broken .gauge-track { stroke: #ddd; }
+/* side panel, inputs, light-theme text fixes */
+html.theme-broken .side { background: var(--bk-paper); border-left: 4px solid #111; }
+html.theme-broken .tabs { border-bottom: 3px dashed #111; }
+html.theme-broken .tab { color: #333; font-family: "Comic Sans MS", cursive; }
+html.theme-broken .tab:nth-child(even) { font-family: "Courier New", monospace; }
+html.theme-broken .tab.active { background: var(--bk-lime); color: #111; }
+html.theme-broken .drawer-close { color: #111; }
+html.theme-broken .dash-bottom { background: transparent; border-top: 4px solid #111; }
+html.theme-broken .log li { color: #111; border-bottom-color: #ccc; font-family: "Courier New", monospace; }
+html.theme-broken .log li time { color: #777; }
+html.theme-broken .log li.err, html.theme-broken .evlist li.bad { color: #c40000; }
+html.theme-broken .log li.warn, html.theme-broken .evlist li.warn { color: #9a5c00; }
+html.theme-broken .evlist li.good { color: #0a7a00; }
+html.theme-broken .evlist li { border-bottom-color: #ccc; color: #111; }
+html.theme-broken .toast { background: #fff; color: #111; border: 2px solid #111; border-radius: 0; box-shadow: 4px 4px 0 #111; transform: rotate(-1deg); }
+html.theme-broken .recent-menu { background: #fff; border: 2px solid #111; border-radius: 0; box-shadow: 5px 5px 0 #111; }
+html.theme-broken .rec, html.theme-broken .rec.recvid { color: #c40000; }
+html.theme-broken .opt input[type=number], html.theme-broken .opt input[type=text], html.theme-broken .opt input[type=time], html.theme-broken .optsel,
+html.theme-broken .srtbar input, html.theme-broken .srtbar select, html.theme-broken .mv-head input { background: #fff; color: #111; border: 2px solid #111; border-radius: 0; font-family: "Courier New", monospace; }
+html.theme-broken .srtbar { background: var(--bk-paper); border-bottom: 3px dashed #111; }
+html.theme-broken .srt-title { background: var(--bk-magenta); color: #fff; border-radius: 0; transform: rotate(-3deg); }
+html.theme-broken .tip { background: #ffffe0; color: #111; border: 1px solid #111; border-radius: 0; font-family: "Comic Sans MS", cursive; }
+html.theme-broken .mv-tile { background: #fdfdfb; border: 2px solid #111; border-radius: 0; box-shadow: 4px 4px 0 rgba(0,0,0,.45); }
+html.theme-broken .mv-tile:nth-child(odd) { transform: rotate(-.3deg); }
+html.theme-broken .mv-stats { color: #111; font-family: "Courier New", monospace; }
+html.theme-broken .multiview { background: #3a3a40; }
+html.theme-broken .help-box { border: 3px solid #111; border-radius: 0; }
+html.theme-broken .statusbar { background: repeating-linear-gradient(-45deg, var(--bk-hazard) 0 14px, #1a1a1a 14px 28px); border-top: 4px solid #111; color: #111; }
+html.theme-broken .statusbar > span:not(.credit), html.theme-broken .statusbar .pcmini { background: #fff; padding: 0 6px; border: 1px solid #111; color: #111; }
+html.theme-broken .statusbar .credit { background: #fff; padding: 0 8px; border: 2px solid #111; color: #111; font-family: "Comic Sans MS", cursive; transform: translateX(-50%) rotate(-2deg); }
+html.theme-broken ::-webkit-scrollbar { width: 14px; height: 14px; }
+html.theme-broken ::-webkit-scrollbar-thumb { background: repeating-linear-gradient(-45deg, var(--bk-hazard) 0 6px, #111 6px 12px); border: 2px solid #111; }
+html.theme-broken ::-webkit-scrollbar-track { background: #ddd; }
+@media (prefers-reduced-motion: reduce) { html.theme-broken .brand { animation: none; } }

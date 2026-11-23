@@ -1,0 +1,152 @@
+/* ============================================================================
+   "Crayon box" theme: an original kid's-drawing look (no brand names, logos or packaging). Paper background,
+   wobbly hand-drawn outlines in waxy crayon colors, scribbled underlines and handwriting-style type.
+   A light theme. Active when <html> has class "theme-crayon". Fonts already on Windows only.
+   ========================================================================== */
+html.theme-crayon {
+  --cr-red: #e63b3b;
+  --cr-orange: #ff8c1a;
+  --cr-yellow: #ffd23f;
+  --cr-green: #3fae49;
+  --cr-blue: #2f6fe0;
+  --cr-purple: #8b4fd1;
+  --cr-pink: #ff6fb1;
+  --cr-brown: #8a5a2b;
+  --cr-graphite: #2b2b2b;
+  --cr-paper: #fffdf6;
+  --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --wobble2: 15px 255px 15px 225px / 225px 15px 255px 15px;
+
+  --bg: #fbf7ea;
+  --surface-1: var(--cr-paper);
+  --surface-2: #ffffff;
+  --surface-3: #fff1c7;
+  --border: var(--cr-graphite);
+  --text-primary: var(--cr-graphite);
+  --text: var(--cr-graphite);
+  --text-secondary: #464646;
+  --text-muted: #6d6a62;
+  --accent: var(--cr-blue);
+  --accent-hover: #4a86f0;
+  --series-1: var(--cr-blue);
+  --series-2: var(--cr-red);
+  --grid: #e9e2cc;
+  --good: var(--cr-green);
+  --warning: var(--cr-orange);
+  --critical: var(--cr-red);
+  --radius: 12px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --hand: "Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+/* paper with faint ruled lines */
+html.theme-crayon body {
+  background-color: #fbf7ea;
+  background-image: linear-gradient(90deg, transparent 54px, rgba(230,59,59,.18) 54px 56px, transparent 56px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(47,111,224,.10) 27px 28px);
+  background-attachment: fixed;
+}
+html.theme-crayon .card h3, html.theme-crayon .chart-title, html.theme-crayon .kpi-label, html.theme-crayon .health-label,
+html.theme-crayon .loud-label, html.theme-crayon .brand, html.theme-crayon .tab, html.theme-crayon .btn, html.theme-crayon .subhead, html.theme-crayon .stage-empty-title {
+  font-family: var(--hand); text-transform: none; letter-spacing: .01em;
+}
+html.theme-crayon .card h3, html.theme-crayon .chart-title { font-size: 13.5px; font-weight: 700; color: var(--cr-graphite); }
+html.theme-crayon .rows dt { color: #5a574f; }
+html.theme-crayon .rows dd { color: var(--cr-graphite); font-weight: 600; }
+html.theme-crayon .rows dd.na { color: #b0aa98; font-weight: 400; }
+html.theme-crayon .kpi-value, html.theme-crayon .loud-val, html.theme-crayon .health-verdict, html.theme-crayon .gauge-num { font-family: var(--hand); color: var(--cr-graphite); font-weight: 700; }
+html.theme-crayon .kpi-sub, html.theme-crayon .health-state, html.theme-crayon .hint, html.theme-crayon .legend { color: #6d6a62; }
+/* wobbly hand-drawn outlines, each panel a different crayon */
+html.theme-crayon .card, html.theme-crayon .chart, html.theme-crayon .kpi, html.theme-crayon .health {
+  --c: var(--cr-blue);
+  background: var(--cr-paper); border: 3px solid var(--c); border-radius: var(--wobble); box-shadow: 2px 3px 0 rgba(43,43,43,.15);
+}
+html.theme-crayon .card:nth-of-type(6n+1), html.theme-crayon .chart:nth-of-type(4n+1), html.theme-crayon .kpi:nth-child(6n+1) { --c: var(--cr-red); }
+html.theme-crayon .card:nth-of-type(6n+2), html.theme-crayon .chart:nth-of-type(4n+2), html.theme-crayon .kpi:nth-child(6n+2) { --c: var(--cr-orange); border-radius: var(--wobble2); }
+html.theme-crayon .card:nth-of-type(6n+3), html.theme-crayon .chart:nth-of-type(4n+3), html.theme-crayon .kpi:nth-child(6n+3) { --c: var(--cr-green); }
+html.theme-crayon .card:nth-of-type(6n+4), html.theme-crayon .chart:nth-of-type(4n+4), html.theme-crayon .kpi:nth-child(6n+4) { --c: var(--cr-blue); border-radius: var(--wobble2); }
+html.theme-crayon .card:nth-of-type(6n+5), html.theme-crayon .kpi:nth-child(6n+5) { --c: var(--cr-purple); }
+html.theme-crayon .card:nth-of-type(6n+6), html.theme-crayon .kpi:nth-child(6n+6) { --c: var(--cr-pink); border-radius: var(--wobble2); }
+html.theme-crayon .health { --c: var(--cr-green); }
+/* scribbled underline: a wavy crayon stroke drawn with an inline SVG background */
+html.theme-crayon .card > h3 {
+  padding-bottom: 8px !important; margin-bottom: 6px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' viewBox='0 0 120 8'%3E%3Cpath d='M1 5 Q10 1 20 5 T40 5 T60 4 T80 5 T100 4 T119 5' fill='none' stroke='%23ffd23f' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / 120px 8px repeat-x;
+}
+html.theme-crayon .card.collapsed > h3 { background: none; padding-bottom: 0 !important; margin-bottom: 0 !important; }
+html.theme-crayon .loud-item { background: #fff; border: 2px solid var(--cr-purple); border-radius: var(--wobble2); }
+html.theme-crayon .loud-item:nth-child(even) { border-color: var(--cr-orange); border-radius: var(--wobble); }
+html.theme-crayon .rows dd[data-k="Diagnosis"] { background: #fff; border: 2px dashed var(--cr-green); border-radius: var(--wobble); }
+html.theme-crayon .caplive { background: #2b2b2b; color: #fff; border: 3px solid var(--cr-graphite); border-radius: var(--wobble); }
+/* top bar: a strip of colored crayon tips */
+html.theme-crayon .topbar { background: var(--cr-paper); border-bottom: 0; position: relative; padding-bottom: 12px; }
+html.theme-crayon .topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; pointer-events: none;
+  background: linear-gradient(90deg, var(--cr-red) 0 14.3%, var(--cr-orange) 14.3% 28.6%, var(--cr-yellow) 28.6% 42.9%, var(--cr-green) 42.9% 57.2%, var(--cr-blue) 57.2% 71.5%, var(--cr-purple) 71.5% 85.8%, var(--cr-pink) 85.8% 100%);
+  border-radius: 0 0 6px 6px;
+}
+html.theme-crayon .brand { font-size: 19px; font-weight: 700;
+  background: linear-gradient(90deg, var(--cr-red), var(--cr-orange), var(--cr-green), var(--cr-blue), var(--cr-purple)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html.theme-crayon .appver { color: #6d6a62; -webkit-text-fill-color: #6d6a62; }
+html.theme-crayon .urlbox, html.theme-crayon .sessbox input { background: #fff; border: 3px solid var(--cr-blue); border-radius: var(--wobble); }
+html.theme-crayon .urlbox input, html.theme-crayon .sessbox input { color: var(--cr-graphite); }
+html.theme-crayon #engineSel { color: var(--cr-graphite); background: transparent; border-left: 2px dashed var(--cr-blue); }
+html.theme-crayon .badge { background: var(--cr-yellow); color: var(--cr-graphite); border: 2px solid var(--cr-graphite); border-radius: var(--wobble); font-family: var(--hand); }
+/* buttons: chunky crayon blobs */
+html.theme-crayon .btn { background: #fff; color: var(--cr-graphite); border: 3px solid var(--cr-blue); border-radius: var(--wobble2); font-weight: 700; font-size: 12.5px; }
+html.theme-crayon .btn:hover { background: #fff6d6; }
+html.theme-crayon .topbar .btn:nth-of-type(6n+1) { border-color: var(--cr-red); }
+html.theme-crayon .topbar .btn:nth-of-type(6n+2) { border-color: var(--cr-orange); }
+html.theme-crayon .topbar .btn:nth-of-type(6n+3) { border-color: var(--cr-green); }
+html.theme-crayon .topbar .btn:nth-of-type(6n+5) { border-color: var(--cr-purple); }
+html.theme-crayon .btn.primary { background: var(--cr-green); color: #fff; border-color: #2b7a33; }
+html.theme-crayon #btnStop { background: var(--cr-red); color: #fff; border-color: #a52424; }
+html.theme-crayon .btn.on, html.theme-crayon .recbtn.on { background: var(--cr-red); color: #fff; border-color: #a52424; }
+html.theme-crayon .dash-btn.on, html.theme-crayon .topbar .btn.on { background: var(--cr-yellow); }
+html.theme-crayon .btn.cc.on-cc { background: var(--cr-yellow); }
+html.theme-crayon .controlbar .btn { padding: 0 6px; font-size: 11.5px; border-width: 2px; }
+html.theme-crayon .controlbar { gap: 4px; }
+html.theme-crayon .controlbar input[type=range] { min-width: 40px; }
+html.theme-crayon .dvseg { border: 2px solid var(--cr-purple); border-radius: var(--wobble); }
+html.theme-crayon .dvseg button { background: #fff; color: var(--cr-graphite); min-width: 22px; padding: 0 6px; font-family: var(--hand); }
+html.theme-crayon .dvseg button.on { background: var(--cr-purple); color: #fff; }
+html.theme-crayon .clipled { border: 2px solid var(--cr-graphite); border-radius: var(--wobble); background: #fff; color: #b0aa98; }
+html.theme-crayon .clipled.on { background: var(--cr-red); color: #fff; }
+html.theme-crayon input[type=range], html.theme-crayon input[type=checkbox] { accent-color: var(--cr-purple); }
+/* video: a thick crayon frame (no tilt, so VLC's picture still lines up) */
+html.theme-crayon .stage { border: 5px solid var(--cr-graphite); border-radius: 16px 6px 18px 8px; box-shadow: 4px 5px 0 var(--cr-yellow); }
+html.theme-crayon body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-crayon body.alarm .stage { box-shadow: 0 0 0 4px var(--cr-red); }
+html.theme-crayon .stage-empty-title { color: #fff; font-size: 22px; }
+html.theme-crayon .gauge-track { stroke: #efe7cf; }
+/* side, inputs, light-theme fixes */
+html.theme-crayon .side { background: var(--cr-paper); border-left: 3px dashed var(--cr-blue); }
+html.theme-crayon .tabs { border-bottom: 3px solid var(--cr-yellow); }
+html.theme-crayon .tab { color: #5a574f; }
+html.theme-crayon .tab.active { color: var(--cr-graphite); box-shadow: inset 0 -4px 0 var(--cr-red); }
+html.theme-crayon .drawer-close { color: var(--cr-graphite); }
+html.theme-crayon .dash-bottom { background: transparent; border-top: 3px dashed var(--cr-orange); }
+html.theme-crayon .log li { color: var(--cr-graphite); border-bottom-color: #ece4cc; }
+html.theme-crayon .log li time { color: #8a857a; }
+html.theme-crayon .log li.err, html.theme-crayon .evlist li.bad { color: #c41c22; }
+html.theme-crayon .log li.warn, html.theme-crayon .evlist li.warn { color: #a35f00; }
+html.theme-crayon .evlist li.good { color: #1d7f1b; }
+html.theme-crayon .evlist li { border-bottom-color: #ece4cc; color: var(--cr-graphite); }
+html.theme-crayon .toast { background: #fff; color: var(--cr-graphite); border: 3px solid var(--cr-green); border-radius: var(--wobble); }
+html.theme-crayon .recent-menu { background: #fff; border: 3px solid var(--cr-blue); border-radius: 14px; box-shadow: 3px 4px 0 rgba(43,43,43,.15); }
+html.theme-crayon .rec, html.theme-crayon .rec.recvid { color: #c41c22; }
+html.theme-crayon .opt input[type=number], html.theme-crayon .opt input[type=text], html.theme-crayon .opt input[type=time], html.theme-crayon .optsel,
+html.theme-crayon .srtbar input, html.theme-crayon .srtbar select, html.theme-crayon .mv-head input { background: #fff; color: var(--cr-graphite); border: 2px solid var(--cr-blue); border-radius: var(--wobble); }
+html.theme-crayon .srtbar { background: #fff8de; border-bottom: 3px dashed var(--cr-orange); }
+html.theme-crayon .srt-title { background: var(--cr-orange); color: #fff; border-radius: var(--wobble); }
+html.theme-crayon .tip { background: #fff; color: var(--cr-graphite); border: 2px solid var(--cr-graphite); border-radius: 10px; }
+html.theme-crayon .mv-tile { background: var(--cr-paper); border: 3px solid var(--cr-blue); border-radius: var(--wobble); }
+html.theme-crayon .multiview { background: #fbf7ea; }
+html.theme-crayon .mv-stats { color: var(--cr-graphite); }
+html.theme-crayon .statusbar { background: var(--cr-paper); border-top: 3px solid var(--cr-graphite); color: var(--cr-graphite); }
+html.theme-crayon .statusbar .credit { font-family: var(--hand); color: var(--cr-purple); font-weight: 700; }
+html.theme-crayon .statusbar .pcmini { color: var(--cr-graphite); }
+html.theme-crayon ::-webkit-scrollbar { width: 12px; height: 12px; }
+html.theme-crayon ::-webkit-scrollbar-thumb { background: var(--cr-yellow); border: 3px solid var(--cr-graphite); border-radius: var(--wobble); }
+html.theme-crayon ::-webkit-scrollbar-track { background: transparent; }
