@@ -106,6 +106,8 @@ Switch with the **Data view / Video view** button at the top right.
 - hls.js gap handling uses its defaults, so it only skips tiny holes in the buffer and you don't see visible jumps.
 - After a network outage it reconnects with back-off and stays on the same engine.
 
+- **HLS through FFmpeg** is read at real-time speed after a 6 s cushion (FFmpeg would otherwise download each segment in a burst,
+  and the player would stall and go silent between segments, worst with 10 s segments).
 - **Dolby / DTS audio**: the built-in browser engine can't decode AC-3, E-AC-3 (Dolby Digital Plus), AC-4 or DTS, so such streams
   would play without sound. StreamScope checks the playlist and the stream itself and, in Auto, switches to the FFmpeg engine,
   which converts the audio to AAC (with meters). If you've picked Browser in the engine menu, the log explains how to get sound.
@@ -285,7 +287,8 @@ the server sends CORS headers.
 - LibVLC and LibVLCSharp: LGPL-2.1
 - FFmpeg 9.0.2 (Windows x64 build with libsrt and libx264, from the `imageio-ffmpeg` distribution): GPL. It is shipped as a separate
   program (`ffmpeg.exe`) that StreamScope runs. Source code: https://ffmpeg.org/download.html
-- hls.js and mpegts.js: Apache-2.0. NAudio: MIT.
+- hls.js and mpegts.js: Apache-2.0. (hls.js is patched to declare AAC-LC audio as AAC-LC instead of HE-AAC in Chromium; WebView2's
+  Windows AAC decoder can otherwise play some AAC-LC streams silently.) NAudio: MIT.
 - libsrt (from the SrtSharp package by Cinegy, `srt_swig_csharp.dll`): MPL-2.0. Used for SRT link statistics; fetched by the build, not committed.
 
 The source zip doesn't include `third_party/ffmpeg/ffmpeg.exe` (105 MB). To build with the FFmpeg engine, place an ffmpeg.exe there.

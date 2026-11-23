@@ -104,6 +104,14 @@ public sealed class FfmpegEngine : IDisposable
         return url + (url.Contains('?') ? "&" : "?") + string.Join("&", parts);
     }
 
+    /// <summary>Inputs fetched over HTTP(S) (HLS, DASH, files) or local files: not paced by a live sender.</summary>
+    public static bool IsPullInput(string input)
+    {
+        if (string.IsNullOrEmpty(input)) return false;
+        if (input.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || input.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return true;
+        return !input.Contains("://") && File.Exists(input);
+    }
+
     public static List<string> BuildArgs(string input, Options o)
     {
         var a = new List<string>
@@ -113,6 +121,11 @@ public sealed class FfmpegEngine : IDisposable
         };
         if (o.InputFromStdin) a.AddRange(new[] { "-f", "mpegts" });
         else a.Add("-nostdin");
+        // HLS / HTTP files are downloaded much faster than real time, a whole segment at once. Unpaced, the player
+        // races to the live edge and then starves until the next segment (stall + silence, worst with long segments).
+        // Read them at real-time speed after a short initial cushion instead. (SRT/UDP/RTMP/RTSP are paced by the sender.)
+        if (!o.InputFromStdin && IsPullInput(input))
+            a.AddRange(new[] { "-readrate", "1", "-readrate_initial_burst", "6" });
         a.AddRange(new[] { "-i", o.InputFromStdin ? "pipe:0" : input,
             "-map", "0:v:0?", "-map", "0:a:0?" });
         if (o.TranscodeVideo)

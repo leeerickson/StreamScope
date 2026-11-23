@@ -979,9 +979,12 @@ function startFfmpeg(url) {
 function ffAttach(streamUrl) {
   if (!ffS.active) return;
   const gen = ffS.gen;
+  // HLS / HTTP sources reach FFmpeg as whole segments and are re-paced by it with a few seconds of cushion:
+  // don't chase the live edge for those (chasing drains the cushion and stalls at every segment).
+  const pulled = /^https?:\/\//i.test(st.url || '') || isLocal(st.url || '');
   const player = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: streamUrl }, {
     enableWorker: false, enableStashBuffer: false, stashInitialSize: 128 * 1024, lazyLoad: false,
-    liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 2.0, liveBufferLatencyMinRemain: 0.6,
+    liveBufferLatencyChasing: !pulled, liveBufferLatencyMaxLatency: pulled ? 12 : 2.0, liveBufferLatencyMinRemain: pulled ? 3 : 0.6,
     autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15
   });
   ffS.player = player;
