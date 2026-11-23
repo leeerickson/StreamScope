@@ -112,7 +112,7 @@ if (host) host.addEventListener('message', e => {
   const m = e.data;
   if (m.id && m.id !== 'main') return;
   switch (m.type) {
-    case 'sysStats': pro.pc = m.pc; pro.perfState = m.perf; if (pro.session) pro.session.cpu.push(m.pc.cpuSystem || 0); break;
+    case 'sysStats': pro.pc = m.pc; pro.perfState = m.perf; if (pro.session) pro.session.cpu.push(m.pc.cpuSystem || 0); renderPcMini(m.pc); break;
     case 'clipSaved': clipSaved(m.file); break;
     case 'fileSaved': if (m.prefix === 'report') addEvent('info', 'Session report saved', { file: m.file }); break;
   }
@@ -763,6 +763,30 @@ function renderPro(s) {
 }
 setInterval(() => { if (!st.mode || st.userStopped) renderPro(null); }, 2000);
 
+// ============================================================ CPU / GPU / RAM readout in the status bar
+function renderPcMini(pc) {
+  const el = $('#pcMini'); if (!el || !pc) return;
+  el.hidden = false;
+  const set = (k, text, v, warn, bad, tip) => {
+    const s = el.querySelector(`[data-k="${k}"]`);
+    if (s.textContent !== text) s.textContent = text;
+    s.className = v == null ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'good';
+    s.title = tip;
+  };
+  set('cpu', `CPU ${Math.round(pc.cpuSystem)}%`, pc.cpuSystem, 70, 90, `CPU: ${Math.round(pc.cpuSystem)}% whole PC · StreamScope ${pc.cpuApp.toFixed(1)}% · ${pc.cores} threads`);
+  const g = pc.gpu3d == null ? null : Math.max(pc.gpu3d, pc.gpuDecode || 0);
+  set('gpu', g == null ? 'GPU —' : `GPU ${Math.round(g)}%`, g, 75, 92,
+    g == null ? 'GPU usage not available (Lightweight mode or no GPU counters)' : `GPU: 3D ${Math.round(pc.gpu3d)}% · video decode ${pc.gpuDecode != null ? Math.round(pc.gpuDecode) + '%' : '—'} · StreamScope ${pc.gpuApp != null ? Math.round(pc.gpuApp) + '%' : '—'}`);
+  const usedGb = pc.memTotalGb * pc.memLoad / 100;
+  set('ram', `RAM ${Math.round(pc.memLoad)}%`, pc.memLoad, 80, 92, `Memory: ${usedGb.toFixed(1)} of ${pc.memTotalGb.toFixed(0)} GB in use · StreamScope ${Math.round(pc.memAppMb)} MB`);
+}
+function showThisPc() {
+  if (!document.body.classList.contains('dash')) document.querySelector('.tab[data-tab="stats"]').click();   // video view: Stats tab
+  else document.body.classList.remove('drawer');                                                              // data view: card is on the wall
+  const c = document.querySelector('.card[data-sec="This PC"]');
+  if (c) { c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1200); }
+}
+
 // ============================================================ session report
 function saveReport(open) {
   const ses = pro.session || { t0: Date.now(), health: [], bps: [], cpu: [], srtTot: {}, alerts: 0, url: st.url };
@@ -813,6 +837,7 @@ ${pro.pc ? `<h2>This PC</h2><table>${row('CPU (average / peak)', ses.cpu.length 
 
 // ============================================================ start
 buildProCards();
+$('#pcMini').onclick = () => { if (typeof mv !== 'undefined' && mv.open) mvToggle(false); showThisPc(); };
 buildProOptions();
 applyLight();
 if (document.body.classList.contains('dash')) applyLayout();

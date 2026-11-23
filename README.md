@@ -127,6 +127,7 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 
 ## Broadcast monitoring (1.6)
 
+- **CPU / GPU / RAM readout** at the bottom right of the window (always visible, colored by load; hover for details, click for the This PC panel).
 - **This PC**: CPU, GPU (3D and video decode), memory, network adapter, link speed and Wi-Fi signal, and a *Bottleneck* verdict
   that tells "this PC can't keep up" apart from "the network or source is the problem".
 - **Performance mode** (Options → Performance): higher priority, no Windows power throttling (EcoQoS) for StreamScope and FFmpeg,

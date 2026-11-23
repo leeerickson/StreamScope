@@ -485,3 +485,18 @@ body.dash .events-card .evlist { max-height: 200px; }
 @media (max-width: 760px) { .mv-grid, .mv-grid[data-n="2"] { grid-template-columns: 1fr; } .mv-grid[data-n="3"] .mv-tile:first-child { grid-row: auto; } }
 .events-card h3 { flex-wrap: wrap; }
 .events-card .h3tools { flex-wrap: wrap; }
+
+/* CPU / GPU / RAM readout (status bar) */
+.statusbar .pcmini { margin-left: 12px; flex: none; display: inline-flex; gap: 10px; background: none; border: 0; padding: 0 2px; cursor: pointer;
+  color: var(--text-secondary); font: 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.statusbar .pcmini[hidden] { display: none; }
+.statusbar .pcmini span { overflow: visible; display: inline-flex; align-items: center; gap: 4px; }
+.statusbar .pcmini span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.statusbar .pcmini .good::before { background: var(--good); }
+.statusbar .pcmini .warn::before { background: var(--warning); }
+.statusbar .pcmini .bad { color: #ff9b9b; }
+.statusbar .pcmini .bad::before { background: var(--critical); }
+.statusbar .pcmini:hover { color: var(--text); }
+.card.flash { box-shadow: 0 0 0 2px var(--accent, var(--good)); transition: box-shadow .3s; }
+@media (max-width: 760px) { .statusbar .pcmini { gap: 6px; } }
+#status { flex: 1 1 auto; min-width: 0; }
