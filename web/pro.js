@@ -38,6 +38,7 @@ function buildProCards() {
   for (const [t, rows] of PRO_SECTIONS) {
     const sec = document.createElement('section');
     sec.className = 'card'; sec.dataset.sec = t;
+    if (t === 'SRT link' || t === 'Transport stream') sec.hidden = true;   // shown only while such a stream plays
     sec.innerHTML = `<h3>${t}</h3><dl class="rows">${rows.map(r => `<dt data-k="${r}">${r}</dt><dd data-k="${r}"><span class="dot"></span><span class="v">—</span></dd>`).join('')}</dl>`;
     if (t === 'Audio compliance') $('#pane-audio').insertBefore(sec, $('#audioRows').closest('.card'));
     else pane.appendChild(sec);

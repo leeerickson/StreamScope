@@ -154,6 +154,8 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   Reports, CSV files and caption transcripts are saved there too. The Events panel's *Folder* button opens the session's folder.
 - **Collapsible panels**: click any panel's or graph's title to fold it to its title bar; StreamScope remembers it.
   *Expand all panels* / *Collapse all* are in Options → Appearance.
+- **Rearrange panels**: in the Data view, drag a panel in the bottom-right area by its title to move it (graphs stay put).
+  The order is remembered; *Reset panel order* is in Options → Appearance.
 
 ## Interface updates (StreamScope-ui.zip)
 
