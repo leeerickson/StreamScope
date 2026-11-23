@@ -315,6 +315,10 @@ function buildStats() {
       `<dt data-k="${r}">${r}</dt><dd data-k="${r}"><span class="dot"></span><span class="v">—</span></dd>`).join('')}</dl></section>`).join('');
   pane.querySelectorAll('dd').forEach(dd => rowEls[dd.dataset.k] = dd);
 }
+function kpiLevel(sel, lvl) {
+  const box = $(sel) && $(sel).closest('.kpi, .health'); if (!box) return;
+  if (box.dataset.lvl !== lvl) { box.dataset.lvl = lvl; box.classList.toggle('issue-warn', lvl === 'warn'); box.classList.toggle('issue-bad', lvl === 'bad'); }
+}
 function setRow(k, text, lvl = '', title) {
   const dd = rowEls[k]; if (!dd) return;
   const v = dd.lastElementChild;
@@ -1258,6 +1262,15 @@ function render() {
   }
   $('#kDrop').textContent = s && v ? fmt.pct(m.dropPct, 2) : '—';
   $('#kDropSub').textContent = s && v ? `${fmt.num(m.dropped)} frames` : ' ';
+  // issue levels for the tiles (outlined in amber/red when "Highlight panels with an issue" is on)
+  const lv = (x, w, b) => x == null || !isFinite(x) ? '' : x >= b ? 'bad' : x >= w ? 'warn' : '';
+  const nomFps = v && +v.fps;
+  kpiLevel('#kBitrate', active && m.inStall ? 'bad' : '');
+  kpiLevel('#kFps', s && v && nomFps && s.fpsShown > 0 ? lv(1 - s.fpsShown / nomFps, .15, .4) : '');
+  kpiLevel('#kRtt', !s ? '' : s.engine === 'hls' ? lv(s.hls.loadMs, 1500, 4000) : lv(s.rttMs, 300, 800));
+  kpiLevel('#kLoss', !s ? '' : s.engine === 'ffmpeg' ? (s.ff.cc60 ? 'bad' : '') : s.engine === 'hls' ? (s.hls.errors ? 'warn' : '') : lv(loss, 1, 5));
+  kpiLevel('#kDrop', s && v ? lv(m.dropPct, 1, 5) : '');
+  kpiLevel('#scoreLabel', !active ? '' : m.inStall ? 'bad' : m.score < 55 ? 'bad' : m.score < 75 ? 'warn' : '');
 
   // HLS-specific
   const h = s && s.hls;
@@ -1566,6 +1579,9 @@ $('#url').addEventListener('input', updateBadge);
 $('#stage').addEventListener('dblclick', () => setFullscreen(!st.fs));
 $('#btnClearLog').onclick = () => { $('#log').innerHTML = ''; };
 $('#optReconnect').onchange = e => { st.settings.autoReconnect = e.target.checked; saveSettings(); };
+{ let on = true; try { on = localStorage.getItem('ss-issue-hl') !== '0'; } catch { }
+  $('#optIssueHl').checked = on; document.body.classList.toggle('no-issue-hl', !on);
+  $('#optIssueHl').onchange = e => { document.body.classList.toggle('no-issue-hl', !e.target.checked); try { localStorage.setItem('ss-issue-hl', e.target.checked ? '1' : '0'); } catch { } }; }
 $('#optOsd').onchange = e => { st.settings.showOsd = e.target.checked; if (!e.target.checked) { $('#osd').hidden = true; send({ type: 'osd', text: null }); } saveSettings(); render(); };
 $('#optCache').onchange = e => { st.settings.networkCachingMs = Math.max(0, Math.min(60000, +e.target.value || 0)); saveSettings(); };
 $('#optHw').onchange = e => { st.settings.hardwareDecoding = e.target.checked; saveSettings(); };

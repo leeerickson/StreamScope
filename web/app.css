@@ -650,3 +650,13 @@ html.theme-nasa .recent-btn { color: #0b3d91; }
 html.theme-lcars .recent-menu, html.theme-cockpit .recent-menu { background: #05070a; }
 /* the top bar (and its recent-streams menu) stays above the panels below it */
 .topbar { position: relative; z-index: 120; }
+
+/* ---------- issue highlight: a panel with an amber/red row, or a tile out of range, gets an outline ---------- */
+body:not(.no-issue-hl) .card:has(dd.warn), body:not(.no-issue-hl) .kpi.issue-warn, body:not(.no-issue-hl) .health.issue-warn {
+  outline: 2px solid var(--warning); outline-offset: 1px;
+}
+body:not(.no-issue-hl) .card:has(dd.bad), body:not(.no-issue-hl) .kpi.issue-bad, body:not(.no-issue-hl) .health.issue-bad {
+  outline: 2px solid var(--critical); outline-offset: 1px;
+  background-image: linear-gradient(color-mix(in srgb, var(--critical) 9%, transparent), color-mix(in srgb, var(--critical) 9%, transparent));
+}
+body:not(.no-issue-hl) .card:has(dd.bad) > h3 { color: var(--critical); }
