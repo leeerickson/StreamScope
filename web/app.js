@@ -396,7 +396,8 @@ function play(isReconnect = false, forceEngine = null) {
     log(`Reconnecting (attempt ${st.reconnectAttempt})…`, 'warn');
   }
   st.url = url; st.userStopped = false; st.paused = false; st.playT0 = performance.now(); st.session = (st.session || 0) + 1;
-  st.mode = forceEngine || resolveEngine(url);
+  // a stream whose audio needed FFmpeg keeps using it (reconnects, replays) while Auto is selected
+  st.mode = forceEngine || (st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
   st.vlcState = 'Opening';
   $('#stage').classList.toggle('web', st.mode !== 'vlc');
   $('#stage').classList.toggle('rtc', st.mode === 'whep');
@@ -678,6 +679,68 @@ video.addEventListener('loadeddata', () => {
 // ============================================================ HLS (hls.js in the browser)
 function tokenParam(url) { try { return new URL(url).searchParams.get('token'); } catch { return null; } }
 
+// Audio the browser's media pipeline can't decode (Dolby AC-3 / E-AC-3 / AC-4, DTS…). hls.js then plays the picture
+// with no sound. The FFmpeg engine re-encodes audio to AAC, so StreamScope switches to it.
+function audioCodecUnsupported(codec) {
+  if (!codec) return false;
+  const c = String(codec).split(',').map(x => x.trim()).find(x => /^(ac-3|ec-3|ac-4|mp4a\.a[56]|dts|dtsc|dtse|dtsh|dtsl|opus|flac|mp4a\.40\.34)/i.test(x) || /^(ac-3|ec-3)$/i.test(x));
+  if (!c) return false;
+  try { return !(window.MediaSource && MediaSource.isTypeSupported(`audio/mp4; codecs="${c}"`)); } catch { return true; }
+}
+const dolbyName = c => /ec-3|mp4a\.a6/i.test(c) ? 'Dolby Digital Plus (E-AC-3)' : /ac-3|mp4a\.a5/i.test(c) ? 'Dolby Digital (AC-3)' : /ac-4/i.test(c) ? 'Dolby AC-4' : /dts/i.test(c) ? 'DTS' : c;
+function hlsAudioFallback(gen, codec, why) {
+  if (gen !== hlsS.gen || hlsS.audioFallback || st.userStopped) return;
+  hlsS.audioFallback = true;
+  const name = codec ? dolbyName(codec) : 'an audio format the browser engine can\'t decode';
+  if ((st.settings.engine || 'auto') !== 'auto') {
+    log(`This stream's audio is ${name}, which the browser engine can't decode, so there is no sound. Choose FFmpeg (or VLC) in the engine menu to hear it.`, 'err');
+    showStageMsg(null);
+    return;
+  }
+  if (st.ffAvailable === false) { log(`Audio is ${name}: the browser engine can't decode it; switching to VLC`, 'warn'); play(true, 'vlc'); return; }
+  log(`Audio is ${name}${why ? ' (' + why + ')' : ''}: the browser engine can't decode it, so switching to the FFmpeg engine (converts the audio to AAC)`, 'warn');
+  hlsS.dead = true;
+  st.ffForUrl = st.url;
+  play(true, 'ffmpeg');
+}
+
+/** Audio formats announced in an MPEG-TS segment's PMT that browsers can't decode (null if none). */
+function tsUndecodableAudio(buf) {
+  try {
+    const b = new Uint8Array(buf);
+    let pmtPid = -1;
+    for (let o = 0; o + 188 <= b.length && o < 188 * 400; o += 188) {
+      if (b[o] !== 0x47) { const n = b.indexOf(0x47, o + 1); if (n < 0) break; o = n - 188; continue; }
+      const pid = ((b[o + 1] & 0x1f) << 8) | b[o + 2], pusi = b[o + 1] & 0x40, afc = (b[o + 3] >> 4) & 3;
+      if (!pusi || !(afc & 1)) continue;
+      let p = o + 4 + (afc & 2 ? b[o + 4] + 1 : 0);
+      p += b[p] + 1;                                   // pointer field
+      if (pid === 0 && b[p] === 0x00) { pmtPid = ((b[p + 10] & 0x1f) << 8) | b[p + 11]; continue; }
+      if (pid === pmtPid && b[p] === 0x02) {
+        const end = p + 3 + (((b[p + 1] & 0x0f) << 8) | b[p + 2]) - 4;
+        let q = p + 12 + (((b[p + 10] & 0x0f) << 8) | b[p + 11]);
+        while (q + 5 <= end) {
+          const type = b[q], esLen = ((b[q + 3] & 0x0f) << 8) | b[q + 4];
+          if (type === 0x81) return 'ac-3';
+          if (type === 0x87) return 'ec-3';
+          if (type === 0x82 || type === 0x85 || type === 0x86 || type === 0x8a) return 'dts';
+          if (type === 0x06) {                          // DVB: private data, identified by descriptor
+            for (let d = q + 5; d + 2 <= q + 5 + esLen; d += 2 + b[d + 1]) {
+              if (b[d] === 0x6a) return 'ac-3';
+              if (b[d] === 0x7a) return 'ec-3';
+              if (b[d] === 0x7b) return 'dts';
+              if (b[d] === 0x7f && b[d + 2] === 0x15) return 'ac-4';
+            }
+          }
+          q += 5 + esLen;
+        }
+        return null;
+      }
+    }
+  } catch { }
+  return null;
+}
+
 function startHls(url) {
   if (!window.Hls || !Hls.isSupported()) { log('hls.js not supported here; using VLC', 'warn'); play(true, 'vlc'); return; }
   const gen = ++hlsS.gen;
@@ -686,9 +749,27 @@ function startHls(url) {
   hlsS.acc = { fragBytes: 0, plBytes: 0, frags: 0, loadMs: 0, ttfbMs: 0, segDur: 0 };
   hlsS.prevQ = null; hlsS.waiting = 0; hlsS.ring = []; hlsS.fatalRetries = 0; hlsS.framesSeen = false;
   hlsS.last = { switches: 0, errors: 0, segDur: null, loadMs: null, ttfbMs: null };
-  hlsS.dead = false;
+  hlsS.dead = false; hlsS.audioFallback = false; hlsS.tsChecked = false; hlsS.declaredAudio = null; hlsS.bufAudio = null; clearTimeout(hlsS.audioCheck);
   hlsS.url = url; hlsS.lastCT = -1; hlsS.frozen = 0; hlsS.playlist = null; hlsS.recoveries = 0;
+  // Segment loader that peeks at the first media segment's program table before hls.js consumes it
+  // (hls.js silently drops audio it can't play, e.g. Dolby AC-3 in TS with no CODECS in the playlist).
+  const BaseLoader = Hls.DefaultConfig.loader;
+  class SniffLoader extends BaseLoader {
+    load(context, config, callbacks) {
+      const ok = callbacks.onSuccess;
+      callbacks.onSuccess = (resp, stats, ctx, nd) => {
+        if (!hlsS.tsChecked && gen === hlsS.gen && resp && resp.data instanceof ArrayBuffer && resp.data.byteLength > 188) {
+          hlsS.tsChecked = true;
+          const bad = tsUndecodableAudio(resp.data);
+          if (bad && audioCodecUnsupported(bad)) setTimeout(() => hlsAudioFallback(gen, bad, 'found in the stream'), 0);
+        }
+        ok(resp, stats, ctx, nd);
+      };
+      super.load(context, config, callbacks);
+    }
+  }
   const hls = new Hls({
+    fLoader: SniffLoader,
     lowLatencyMode: !!st.settings.hlsLowLatency,   // LL-HLS at the live edge stalls on some servers; opt-in
     liveSyncDurationCount: 3,
     backBufferLength: 30,
@@ -710,6 +791,10 @@ function startHls(url) {
   const E = Hls.Events;
   hls.on(E.MANIFEST_PARSED, (_, d) => {
     if (gen !== hlsS.gen) return;
+    const ac = [...d.levels.map(l => l.audioCodec), ...((d.audioTracks || []).map(t => t.audioCodec || (t.attrs && t.attrs.CODECS)))].filter(Boolean);
+    hlsS.declaredAudio = ac[0] || ((d.audioTracks || []).length ? 'declared' : null);
+    const bad = ac.find(audioCodecUnsupported);
+    if (bad) { hlsAudioFallback(gen, bad, 'from the playlist'); return; }
     log(`HLS manifest: ${d.levels.length} quality level(s)${d.levels.some(l => l.height || l.bitrate) ? ' — ' + d.levels.map(l => (l.height ? l.height + 'p' : '') + (l.bitrate ? ' ' + fmt.bps(l.bitrate) : '')).join(', ') : ''}`);
     safePlay();
   });
@@ -748,12 +833,31 @@ function startHls(url) {
     const l = hls.levels[d.level];
     if (hlsS.last.switches > 1) log(`Quality switch → ${l ? (l.height ? l.height + 'p ' : '') + fmt.bps(l.bitrate) : 'level ' + d.level}`);
   });
+  hls.on(E.BUFFER_CODECS, (_, d) => {
+    if (gen !== hlsS.gen) return;
+    if (d.audio) { hlsS.bufAudio = d.audio.codec; if (audioCodecUnsupported(d.audio.codec)) hlsAudioFallback(gen, d.audio.codec, 'found in the segments'); }
+  });
   hls.on(E.ERROR, (_, d) => {
     if (gen !== hlsS.gen) return;
+    if ((d.details === 'bufferAddCodecError' || d.details === 'bufferIncompatibleCodecsError') && (!d.sourceBufferName || d.sourceBufferName === 'audio' || d.sourceBufferName === 'audiovideo')) {
+      hlsAudioFallback(gen, (d.mimeType || '').replace(/.*codecs="?([^"]+)"?.*/, '$1') || hlsS.bufAudio || hlsS.declaredAudio, 'the browser rejected the audio');
+      if (!d.fatal) return;
+    }
     hlsS.last.errors++;
     const code = d.response && d.response.code ? ` (HTTP ${d.response.code})` : '';
     if (!d.fatal) { if (hlsS.last.errors <= 20) log(`HLS ${d.details}${code}`, 'warn'); return; }
     if (hlsS.dead) return;                       // this session is already being recovered
+    if (d.details === 'manifestIncompatibleCodecsError') {
+      // hls.js refused every quality level: see whether the playlist's audio codec is the reason
+      hlsS.dead = true;
+      fetch(url).then(r => r.text()).then(txt => {
+        const codecs = [...txt.matchAll(/CODECS="([^"]+)"/gi)].flatMap(m => m[1].split(','));
+        const bad = codecs.find(audioCodecUnsupported);
+        if (bad) hlsAudioFallback(gen, bad, 'from the playlist');
+        else { log('Browser HLS could not play this stream (unsupported codecs); trying VLC…', 'warn'); play(true, 'vlc'); }
+      }).catch(() => play(true, 'vlc'));
+      return;
+    }
     log(`HLS fatal: ${d.type} / ${d.details}${code}`, 'err');
     if (d.type === Hls.ErrorTypes.MEDIA_ERROR && hlsS.fatalRetries++ < 2) { log('Recovering media error…', 'warn'); hls.recoverMediaError(); return; }
     if (d.type === Hls.ErrorTypes.NETWORK_ERROR && hlsS.fatalRetries++ < 2 && hlsS.framesSeen) { hls.startLoad(); return; }
@@ -767,6 +871,14 @@ function startHls(url) {
     showStageMsg('HLS error: ' + d.details + code);
     maybeReconnect('HLS ' + d.details);
   });
+  // Safety net: picture is playing but the browser has decoded no audio at all for 8 s although the stream has audio.
+  hlsS.audioCheck = setTimeout(function check() {
+    if (gen !== hlsS.gen || hlsS.audioFallback || st.userStopped) return;
+    if (!hlsS.framesSeen || video.paused) { hlsS.audioCheck = setTimeout(check, 2000); return; }
+    const decoded = video.webkitAudioDecodedByteCount;
+    const hasAudio = hlsS.bufAudio || (hlsS.declaredAudio && hlsS.declaredAudio !== 'declared') || (hls.audioTracks && hls.audioTracks.length);
+    if (decoded === 0 && hasAudio) hlsAudioFallback(gen, hlsS.bufAudio || hlsS.declaredAudio, 'no audio decoded');
+  }, 8000);
   hls.loadSource(url);
   hls.attachMedia(video);
   hlsS.timer = setInterval(() => pollHls(gen), 1000);

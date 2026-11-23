@@ -106,6 +106,10 @@ Switch with the **Data view / Video view** button at the top right.
 - hls.js gap handling uses its defaults, so it only skips tiny holes in the buffer and you don't see visible jumps.
 - After a network outage it reconnects with back-off and stays on the same engine.
 
+- **Dolby / DTS audio**: the built-in browser engine can't decode AC-3, E-AC-3 (Dolby Digital Plus), AC-4 or DTS, so such streams
+  would play without sound. StreamScope checks the playlist and the stream itself and, in Auto, switches to the FFmpeg engine,
+  which converts the audio to AAC (with meters). If you've picked Browser in the engine menu, the log explains how to get sound.
+
 ## Audio monitoring
 
 There's a compact stereo meter and clip light under the video, and an **Audio** tab with full meters, loudness readouts and a loudness graph.
