@@ -13,7 +13,7 @@ public sealed class AppSettings
     public bool Muted { get; set; }
     public string Stun { get; set; } = "stun:stun.l.google.com:19302";
     public string Engine { get; set; } = "auto";
-    public string HlsEngine { get; set; } = "browser";
+    public string HlsEngine { get; set; } = "ffmpeg";
     public int LoudTarget { get; set; } = -23;
     public int SilenceDb { get; set; } = -60;
     public bool VlcAudioMeters { get; set; } = true;
@@ -42,7 +42,7 @@ public sealed class AppSettings
         NetworkCachingMs = Math.Clamp(o.NetworkCachingMs, 0, 60000);
         AutoReconnect = o.AutoReconnect; ShowOsd = o.ShowOsd; HardwareDecoding = o.HardwareDecoding;
         Volume = Math.Clamp(o.Volume, 0, 100); Muted = o.Muted; Stun = o.Stun ?? "";
-        Engine = o.Engine ?? "auto"; HlsEngine = o.HlsEngine ?? "browser"; LoudTarget = o.LoudTarget; SilenceDb = o.SilenceDb;
+        Engine = o.Engine ?? "auto"; HlsEngine = o.HlsEngine ?? "ffmpeg"; LoudTarget = o.LoudTarget; SilenceDb = o.SilenceDb;
         VlcAudioMeters = o.VlcAudioMeters; Srt = o.Srt ?? new();
         SrtEngine = o.SrtEngine ?? "ffmpeg"; FfTranscode = o.FfTranscode; HwDecoder = o.HwDecoder ?? "auto"; Theme = o.Theme ?? "standard";
         OutputFolder = o.OutputFolder ?? ""; SessionSubfolders = o.SessionSubfolders; SessionName = (o.SessionName ?? "").Trim();

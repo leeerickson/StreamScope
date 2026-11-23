@@ -283,7 +283,7 @@ class Metrics {
 const st = {
   mode: null, url: null, userStopped: true, playT0: 0, paused: false, fs: false,
   settings: { recentUrls: [], networkCachingMs: 1000, autoReconnect: true, showOsd: false, hardwareDecoding: true, volume: 80, muted: false, stun: 'stun:stun.l.google.com:19302',
-    engine: 'auto', hlsEngine: 'browser', loudTarget: -23, silenceDb: -60, vlcAudioMeters: true,
+    engine: 'auto', hlsEngine: 'ffmpeg', loudTarget: -23, silenceDb: -60, vlcAudioMeters: true,
     hlsLowLatency: false, srtEngine: 'ffmpeg', ffTranscode: false, hwDecoder: 'auto', vlcSmooth: false, vlcDeinterlace: false, showCaptions: false, captionGapS: 30, layout: 'data', browserMeters: true, srt: { latency: null, passphrase: '', keyLength: 0, streamId: '' } },
   recording: false, reconnectTimer: null, reconnectAttempt: 0, vlcState: 'Idle', logUnread: 0
 };
@@ -366,8 +366,11 @@ function resolveEngine(url) {
   if (pref === 'vlc') return 'vlc';
   if (pref === 'ffmpeg' && !isLocal(url)) return 'ffmpeg';
   if (isSrt(url) && st.settings.srtEngine !== 'vlc' && st.ffAvailable !== false) return 'ffmpeg';
-  if (isHls(url) && pref !== 'browser' && st.settings.hlsEngine === 'ffmpeg' && st.ffAvailable !== false) return 'ffmpeg';
-  if (isHls(url) && (pref === 'browser' || st.settings.hlsEngine !== 'vlc')) return 'hls';
+  if (isHls(url)) {
+    if (pref === 'browser' || st.settings.hlsEngine === 'browser' || st.hlsBrowserForUrl === url) return 'hls';
+    if (st.settings.hlsEngine === 'vlc') return 'vlc';
+    return st.ffAvailable !== false ? 'ffmpeg' : 'hls';   // default: FFmpeg (reliable audio, captions, steady pacing)
+  }
   return 'vlc';
 }
 function updateBadge() {
@@ -1020,6 +1023,18 @@ function ffCaptionsReset() {
   if (t) [...(t.cues || [])].forEach(c => { try { t.removeCue(c); } catch { } });
 }
 
+/** An HLS link that never played through FFmpeg (e.g. tokenised links that need the token on every request):
+ *  switch to the browser engine for this URL. Returns true if it switched. */
+function hlsViaBrowserInstead(why) {
+  if (!isHls(st.url) || ffS.framesSeen || metrics.startup != null || (st.settings.engine || 'auto') === 'ffmpeg') return false;
+  if (st.ffForUrl === st.url) return false;      // FFmpeg was chosen because the browser engine had no audio
+  log(`HLS through FFmpeg didn't start (${why}); playing it with the browser engine instead`, 'warn');
+  st.hlsBrowserForUrl = st.url;
+  ffS.active = false;
+  play(true, 'hls');
+  return true;
+}
+
 function ffAttach(streamUrl) {
   if (!ffS.active) return;
   const gen = ffS.gen;
@@ -1039,6 +1054,7 @@ function ffAttach(streamUrl) {
   });
   player.on(mpegts.Events.ERROR, (type, detail, info) => {
     if (gen !== ffS.gen) return;
+    if (hlsViaBrowserInstead('the player could not read FFmpeg\'s output')) return;
     log(`Player error: ${type} / ${detail}${info && info.msg ? ' — ' + info.msg : ''}`, 'err');
     showStageMsg('Stream interrupted');
     maybeReconnect('player ' + detail);
@@ -1408,6 +1424,12 @@ function setFullscreen(on) {
 // ============================================================ settings / recent
 function applySettingsToUi() {
   const s = st.settings;
+  try {
+    if (!localStorage.getItem('ss-hls-ffmpeg') ) {
+      localStorage.setItem('ss-hls-ffmpeg', '1');
+      if (s.hlsEngine !== 'vlc') { s.hlsEngine = 'ffmpeg'; setTimeout(saveSettings, 0); }
+    }
+  } catch { }
   $('#optReconnect').checked = s.autoReconnect;
   $('#optOsd').checked = s.showOsd;
   $('#optCache').value = s.networkCachingMs;
@@ -1429,7 +1451,7 @@ function applySettingsToUi() {
   $('#optCapGap').value = s.captionGapS || 30;
   $('#btnCC').classList.toggle('on-cc', !!s.showCaptions);
   applyLayout();
-  $('#optHlsEngine').value = s.hlsEngine || 'browser';
+  $('#optHlsEngine').value = s.hlsEngine || 'ffmpeg';
   const srt = s.srt || (s.srt = { latency: null, passphrase: '', keyLength: 0, streamId: '' });
   $('#srtLatency').value = srt.latency || '';
   $('#srtPass').value = srt.passphrase || '';
@@ -1480,10 +1502,13 @@ function onHost(m) {
     case 'ffReady': if (st.mode === 'ffmpeg' && ffS.active) { log(`FFmpeg relay ready (${m.version || 'ffmpeg'})`); ffAttach(m.streamUrl); } break;
     case 'ffStats': if (st.mode === 'ffmpeg' && ffS.active) { ffS.host = m; ffCaptions(m); } break;
     case 'ffExit':
+      if (st.mode === 'ffmpeg' && ffS.active && !st.userStopped && hlsViaBrowserInstead('FFmpeg could not open it')) break;
       if (st.mode === 'ffmpeg' && ffS.active && !st.userStopped) { log(`FFmpeg stopped (exit code ${m.code})`, 'err'); showStageMsg('Stream lost'); maybeReconnect('FFmpeg exited'); }
       break;
     case 'ffUnavailable':
-      st.ffAvailable = false; log('FFmpeg engine unavailable: ' + (m.reason || '') + ' — using VLC', 'warn');
+      st.ffAvailable = false;
+      if (st.mode === 'ffmpeg' && !st.userStopped && isHls(st.url)) { log('FFmpeg engine unavailable: ' + (m.reason || '') + ' — using the browser engine', 'warn'); play(true, 'hls'); updateBadge(); break; }
+      log('FFmpeg engine unavailable: ' + (m.reason || '') + ' — using VLC', 'warn');
       if (st.mode === 'ffmpeg' && !st.userStopped) play(true, 'vlc');
       updateBadge();
       break;

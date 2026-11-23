@@ -106,6 +106,9 @@ Switch with the **Data view / Video view** button at the top right.
 - hls.js gap handling uses its defaults, so it only skips tiny holes in the buffer and you don't see visible jumps.
 - After a network outage it reconnects with back-off and stays on the same engine.
 
+- **HLS plays through FFmpeg by default** (1.7.7): reliable audio (any codec is converted to AAC), captions, steady pacing and
+  transport-stream analysis. Links FFmpeg can't open (some tokenised links) automatically play with the browser engine instead.
+  Options → Playback → *Play HLS with* can be set back to the browser engine or VLC.
 - **HLS through FFmpeg** is read at real-time speed after a 6 s cushion (FFmpeg would otherwise download each segment in a burst,
   and the player would stall and go silent between segments, worst with 10 s segments).
 - **Captions with the FFmpeg engine**: StreamScope decodes CEA-608 captions embedded in the video (ATSC A/53 in H.264/HEVC)
