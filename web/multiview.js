@@ -218,11 +218,14 @@ function mvPoll(t, gen) {
   t.noFrame = live && dTot === 0 ? t.noFrame + 1 : 0;
 
   // black / frozen picture
-  if (live && v.videoWidth) {
-    try {
+  if (live && v.videoWidth && !t.busy) {
+    t.busy = true;
+    createImageBitmap(v, { resizeWidth: 64, resizeHeight: 36, resizeQuality: 'low' }).then(bm => {
+      t.busy = false;
+      if (gen !== t.gen) { bm.close(); return; }
       mv.cv = mv.cv || Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
       const x = mv.cvx || (mv.cvx = mv.cv.getContext('2d', { willReadFrequently: true }));
-      x.drawImage(v, 0, 0, 64, 36);
+      x.drawImage(bm, 0, 0); bm.close();
       const d = x.getImageData(0, 0, 64, 36).data, Y = new Float32Array(64 * 36);
       let s = 0, s2 = 0;
       for (let i = 0, j = 0; i < Y.length; i++, j += 4) { const y = 0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]; Y[i] = y; s += y; s2 += y * y; }
@@ -231,7 +234,7 @@ function mvPoll(t, gen) {
       t.prevLuma = Y;
       t.black = mean < 18 && sd < 6 ? t.black + 1 : 0;
       t.frozen = diff < 0.25 && dTot > 0 && !(mean < 18 && sd < 6) ? t.frozen + 1 : 0;
-    } catch { }
+    }).catch(() => { t.busy = false; });
   }
   const lv = mvLevels(t), peak = Math.max(...lv);
   t.silent = live && t.an && peak < Math.pow(10, (st.settings.silenceDb ?? -60) / 20) ? t.silent + 1 : 0;

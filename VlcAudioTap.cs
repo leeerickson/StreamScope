@@ -52,6 +52,8 @@ public sealed class VlcAudioTap : IDisposable
     private AudioProbe _probe = new(2, Rate);
     private float[] _st = Array.Empty<float>();
     private int _blocks;
+    /// <summary>Lightweight mode: no true peak / click analysis, fewer scope updates.</summary>
+    public bool Light { get; set; }
     private double _lr, _ll, _rr;
     private int _clip, _n;
 
@@ -209,7 +211,7 @@ public sealed class VlcAudioTap : IDisposable
             {
                 double v = x[o + (ch == 6 ? Map51[c] : c)];
                 Accumulate(c, v);
-                _probe.Sample(c, v);
+                if (!Light) _probe.Sample(c, v);
             }
             double l = x[o], r = x[o + 1];
             _probe.EndFrame(l, r);
@@ -233,7 +235,7 @@ public sealed class VlcAudioTap : IDisposable
         int n = _n;
         var (tp, dc, clicks, dropouts) = _probe.Take(n);
         object scope = null;
-        if (++_blocks % 2 == 0) { var (sl, sr) = _probe.Scope(); scope = new { l = sl, r = sr }; }
+        if (!Light && ++_blocks % 3 == 0) { var (sl, sr) = _probe.Scope(); scope = new { l = sl, r = sr }; }
         var block = new
         {
             type = "audioBlock",
@@ -244,7 +246,7 @@ public sealed class VlcAudioTap : IDisposable
             peak = _peak.Take(ch).ToArray(),
             ms = _ms.Take(ch).Select(v => v / n).ToArray(),
             kms = _kms.Take(ch).Select(v => v / n).ToArray(),
-            tp, dc = dc.Select(v => Math.Round(v, 5)).ToArray(), clicks, dropouts, scope,
+            tp = Light ? null : tp, dc = dc.Select(v => Math.Round(v, 5)).ToArray(), clicks, dropouts, scope,
             clip = _clip,
             corr = _ll > 0 && _rr > 0 ? _lr / Math.Sqrt(_ll * _rr) : (double?)null,
             sync = new { errMs = Math.Round(_sync.ErrorMs), speedPct = Math.Round((_sync.Ratio - 1) * 100, 2), queuedMs = Math.Round(_lastBuffered),

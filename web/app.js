@@ -32,6 +32,44 @@ const fmt = {
 };
 const level = (v, good, warn) => v == null ? '' : v <= good ? 'good' : v <= warn ? 'warn' : 'bad';
 
+// Theme colors, cached. Reading a CSS variable with getComputedStyle forces a full style recalculation of the
+// page whenever anything changed since the last read; charts and meters asked many times per frame, which
+// cost a large share of the UI thread and made playback uneven. The cache is cleared when the theme changes.
+const _cssv = new Map();
+function cssv(name) {
+  let v = _cssv.get(name);
+  if (v === undefined) { v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); _cssv.set(name, v); }
+  return v;
+}
+new MutationObserver(() => { _cssv.clear(); _cssColors = null; }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+// Element sizes, cached and kept current by a ResizeObserver: measuring with getBoundingClientRect every
+// animation frame forces a layout of the whole page each time.
+const _sizes = new WeakMap();
+const _sizeObs = new ResizeObserver(es => es.forEach(e => {
+  const b = e.borderBoxSize && e.borderBoxSize[0];
+  _sizes.set(e.target, b ? { w: b.inlineSize, h: b.blockSize } : { w: e.contentRect.width, h: e.contentRect.height });
+}));
+// Setting ctx.font makes Chromium bring the page's styles up to date first; only set it when it changes
+// (the context forgets it when the canvas is resized).
+function setFont(x, f) { if (x.__font !== f || x.canvas.__w !== x.canvas.width) { x.font = f; x.__font = f; x.canvas.__w = x.canvas.width; } }
+// Static parts of a meter (scale labels, grid) drawn once into an offscreen canvas and reused every frame:
+// drawing text is the most expensive canvas operation.
+const _layers = new Map();
+function layer(id, w, h, key, draw) {
+  const dpr = window.devicePixelRatio || 1, k = `${w}x${h}@${dpr}|${key}|${_cssColors ? 1 : 0}`;
+  let L = _layers.get(id);
+  if (!L || L.k !== k || !_cssColors) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); draw(x);
+    L = { k, c }; _layers.set(id, L);
+  }
+  return L.c;
+}
+function sizeOf(el) {
+  let s = _sizes.get(el);
+  if (!s) { const r = el.getBoundingClientRect(); s = { w: r.width, h: r.height }; _sizes.set(el, s); _sizeObs.observe(el); }
+  return s;
+}
 // ============================================================ chart
 class Chart {
   constructor(el, { title, unit, series, decimals = 1, fixedMax = 0, fixedMin = 0, minMax = 1, fmtVal }) {
@@ -50,7 +88,7 @@ class Chart {
     new ResizeObserver(() => this.draw()).observe(this.canvas);
     this.renderLegend();
   }
-  color(i) { return getComputedStyle(document.documentElement).getPropertyValue(this.series[i].color).trim(); }
+  color(i) { return cssv(this.series[i].color); }
   push(values) {
     values.forEach((v, i) => {
       const d = this.data[i];
@@ -58,14 +96,15 @@ class Chart {
       if (d.length > this.cap) d.shift();
     });
     this.renderLegend();
-    if (this.el.offsetParent) this.draw();
+    if (sizeOf(this.canvas).w > 0) this.draw();
   }
   clear() { this.data = this.series.map(() => []); this.renderLegend(); this.draw(); }
   renderLegend() {
-    this.legend.innerHTML = this.series.map((s, i) => {
+    const html = this.series.map((s, i) => {
       const d = this.data[i], last = d.length ? d[d.length - 1] : null;
       return `<span><i style="background:${this.color(i)}"></i>${s.name} ${last == null ? '—' : this.fmtVal(last)}</span>`;
     }).join('');
+    if (html !== this._legend) { this._legend = html; this.legend.innerHTML = html; }
   }
   scaleMax() {
     if (this.fixedMax || this.fixedMin) return this.fixedMax;
@@ -76,8 +115,8 @@ class Chart {
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
   }
   geom() {
-    const r = this.canvas.getBoundingClientRect();
-    return { w: r.width, h: r.height, l: 34, rt: 4, t: 6, b: 16 };
+    const r = sizeOf(this.canvas);
+    return { w: r.w, h: r.h, l: 34, rt: 4, t: 6, b: 16 };
   }
   draw() {
     const c = this.canvas, dpr = window.devicePixelRatio || 1, g = this.geom();
@@ -88,10 +127,10 @@ class Chart {
     const x = c.getContext('2d');
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.clearRect(0, 0, g.w, g.h);
-    const css = getComputedStyle(document.documentElement);
+    const css = { getPropertyValue: cssv };
     const pw = g.w - g.l - g.rt, ph = g.h - g.t - g.b, max = this.scaleMax(), min = this.fixedMin;
     // grid + y labels
-    x.font = '10px ' + css.getPropertyValue('--font');
+    setFont(x, '10px ' + css.getPropertyValue('--font'));
     x.fillStyle = css.getPropertyValue('--text-muted');
     x.strokeStyle = css.getPropertyValue('--grid');
     x.lineWidth = 1;
@@ -1559,9 +1598,11 @@ video.addEventListener('playing', () => { if (st.mode !== 'vlc' && aud.ctx) atta
 function meterColor(db, css) {
   return db > -6 ? css.critical : db > -18 ? css.warning : css.good;
 }
+let _cssColors = null;
 function cssColors() {
-  const c = getComputedStyle(document.documentElement), g = k => c.getPropertyValue(k).trim();
-  return { good: g('--good'), warning: g('--warning'), critical: g('--critical'), muted: g('--text-muted'), grid: g('--grid'), bg: g('--bg'), text: g('--text-secondary'), font: g('--font') };
+  if (_cssColors) return _cssColors;
+  const g = cssv;
+  return _cssColors = { good: g('--good'), warning: g('--warning'), critical: g('--critical'), muted: g('--text-muted'), grid: g('--grid'), bg: g('--bg'), text: g('--text-secondary'), font: g('--font') };
 }
 const DB_MIN = -60;
 const pos = db => Math.max(0, Math.min(1, (Math.max(DB_MIN, db) - DB_MIN) / -DB_MIN));
@@ -1583,7 +1624,7 @@ function drawBar(x, horizontal, X, Y, W, H, lv, holdLv, css) {
 }
 
 function fitCanvas(c) {
-  const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const s = sizeOf(c), r = { width: s.w, height: s.h }, dpr = window.devicePixelRatio || 1;
   if (r.width < 2) return null;
   if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
@@ -1591,7 +1632,10 @@ function fitCanvas(c) {
 }
 
 let lastMeterT = performance.now();
-function animateMeters() {
+function animateMeters(t) {
+  requestAnimationFrame(animateMeters);
+  if (t - (animateMeters.last || 0) < 30) return;   // ~30 fps is smooth for meters and halves their cost
+  animateMeters.last = t;
   const now = performance.now(), dt = (now - lastMeterT) / 1000; lastMeterT = now;
   const a = audioStats, live = a.active() && st.mode && !st.userStopped;
   // ballistics: fall back 24 dB/s toward the latest block peak
@@ -1613,27 +1657,26 @@ function animateMeters() {
   $('#clipLed').classList.toggle('on', now - a.lastClipT < 3000);
 
   // big meter (Audio tab)
-  if ($('#bigMeter').offsetParent) {
+  if (sizeOf($('#bigMeter')).w > 0) {
     const b = fitCanvas($('#bigMeter'));
     if (b) {
       const top = 8, bottom = 20, left = 30, H = b.h - top - bottom, gap = 4;
       const bw = Math.min(30, (b.w - left - 4 - gap * (chans - 1)) / chans);
-      b.x.font = '10px ' + css.font; b.x.fillStyle = css.muted; b.x.textAlign = 'right'; b.x.textBaseline = 'middle';
-      [0, -6, -12, -18, -24, -36, -48, -60].forEach(d => {
-        const y = top + H - pos(d) * H;
-        b.x.fillText(d === 0 ? '0' : '−' + (-d), left - 6, y);
-        b.x.fillStyle = css.grid; b.x.fillRect(left, Math.round(y), bw * chans + gap * (chans - 1), 1); b.x.fillStyle = css.muted;
-      });
       const names = chans === 2 ? ['L', 'R'] : chans === 6 ? ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] : Array.from({ length: chans }, (_, i) => String(i + 1));
-      b.x.textAlign = 'center'; b.x.textBaseline = 'alphabetic';
-      for (let c = 0; c < chans; c++) {
-        const X = left + c * (bw + gap);
-        drawBar(b.x, false, X, top, bw, H, pos(dB(a.disp[c] || 0)), pos(dB(a.hold[c] || 0)), css);
-        b.x.fillStyle = css.muted; b.x.fillText(names[c] || '', X + bw / 2, b.h - 5);
-      }
+      b.x.drawImage(layer('bigMeter', b.w, b.h, chans, x => {
+        x.font = '10px ' + css.font; x.fillStyle = css.muted; x.textAlign = 'right'; x.textBaseline = 'middle';
+        [0, -6, -12, -18, -24, -36, -48, -60].forEach(d => {
+          const y = top + H - pos(d) * H;
+          x.fillText(d === 0 ? '0' : '−' + (-d), left - 6, y);
+          x.fillStyle = css.grid; x.fillRect(left, Math.round(y), bw * chans + gap * (chans - 1), 1); x.fillStyle = css.muted;
+        });
+        x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+        for (let c = 0; c < chans; c++) x.fillText(names[c] || '', left + c * (bw + gap) + bw / 2, b.h - 5);
+      }), 0, 0, b.w, b.h);
+      for (let c = 0; c < chans; c++)
+        drawBar(b.x, false, left + c * (bw + gap), top, bw, H, pos(dB(a.disp[c] || 0)), pos(dB(a.hold[c] || 0)), css);
     }
   }
-  requestAnimationFrame(animateMeters);
 }
 
 const AUDIO_ROWS = ['VLC audio sync', 'Sample peak (max)', 'Peak now', 'RMS', 'Balance (L−R)', 'Phase correlation', 'Clipping', 'Silence', 'Format', 'Measured by'];

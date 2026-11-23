@@ -40,8 +40,11 @@ public sealed class SystemMonitor : IDisposable
     public SystemMonitor(Func<IEnumerable<int>> extraPids)
     {
         _pids = extraPids;
-        _ = Task.Run(Loop);
+        // Its own low-priority thread: sampling must never compete with decoding and drawing.
+        new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "This PC monitor" }.Start();
     }
+    /// <summary>Lightweight mode: skip the GPU counters (the most expensive part).</summary>
+    public bool SkipGpu { get; set; }
 
     // ---------------- CPU / memory ----------------
     [DllImport("kernel32.dll")] private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
@@ -54,15 +57,20 @@ public sealed class SystemMonitor : IDisposable
     private DateTime _pTime = DateTime.UtcNow;
 
     // ---------------- GPU (performance counters) ----------------
-    private List<(string inst, PerformanceCounter ctr)> _gpu = new();
-    private DateTime _gpuRefreshed = DateTime.MinValue;
+    // One ReadCategory() snapshot per sample. (A PerformanceCounter per engine instance re-reads the whole
+    // category for every instance: hundreds of reads every 2 s, which caused CPU spikes and uneven playback.)
+    private PerformanceCounterCategory _gpuCat;
+    private bool _gpuUnavailable;
+    private readonly Dictionary<string, CounterSample> _gpuPrev = new();
+    private int _tick;
+    private double? _g3d, _gDec, _gApp;
 
-    private async Task Loop()
+    private void Loop()
     {
         while (!_cts.IsCancellationRequested)
         {
             try { _last = Sample(); } catch { }
-            try { await Task.Delay(2000, _cts.Token); } catch { }
+            if (_cts.Token.WaitHandle.WaitOne(2000)) break;
         }
     }
 
@@ -113,28 +121,32 @@ public sealed class SystemMonitor : IDisposable
 
     private void SampleGpu(Snapshot s, HashSet<int> pids)
     {
+        s.Gpu3d = _g3d; s.GpuDecode = _gDec; s.GpuApp = _gApp;
+        if (SkipGpu || _gpuUnavailable || _tick++ % 2 != 0) return;   // every 4 s
         try
         {
-            if ((DateTime.UtcNow - _gpuRefreshed).TotalSeconds > 15)
+            if (_gpuCat == null)
             {
-                foreach (var g in _gpu) g.ctr.Dispose();
-                _gpu = new();
-                if (!PerformanceCounterCategory.Exists("GPU Engine")) return;
-                var cat = new PerformanceCounterCategory("GPU Engine");
-                foreach (var inst in cat.GetInstanceNames())
-                    if (inst.Contains("engtype_3D") || inst.Contains("engtype_VideoDecode"))
-                        _gpu.Add((inst, new PerformanceCounter("GPU Engine", "Utilization Percentage", inst, true)));
-                _gpuRefreshed = DateTime.UtcNow;
-                foreach (var g in _gpu) { try { g.ctr.NextValue(); } catch { } }   // first read primes the counter
-                return;
+                if (!PerformanceCounterCategory.Exists("GPU Engine")) { _gpuUnavailable = true; return; }
+                _gpuCat = new PerformanceCounterCategory("GPU Engine");
             }
+            var col = _gpuCat.ReadCategory()["Utilization Percentage"];
+            if (col == null) return;
             var engine3d = new Dictionary<string, double>();
             var decode = new Dictionary<string, double>();
             double app = 0;
-            foreach (var (inst, ctr) in _gpu)
+            var seen = new HashSet<string>();
+            foreach (InstanceData d in col.Values)
             {
+                string inst = d.InstanceName;
+                if (!inst.Contains("engtype_3D") && !inst.Contains("engtype_VideoDecode")) continue;
+                seen.Add(inst);
+                var cur = d.Sample;
+                bool had = _gpuPrev.TryGetValue(inst, out var prev);
+                _gpuPrev[inst] = cur;
+                if (!had) continue;
                 float v;
-                try { v = ctr.NextValue(); } catch { continue; }
+                try { v = CounterSample.Calculate(prev, cur); } catch { continue; }
                 // instance: pid_1234_luid_0x..._phys_0_eng_3_engtype_3D
                 string engKey = inst[(inst.IndexOf("_luid_", StringComparison.Ordinal) + 1)..];
                 var map = inst.Contains("engtype_3D") ? engine3d : decode;
@@ -142,11 +154,13 @@ public sealed class SystemMonitor : IDisposable
                 int p1 = inst.IndexOf("pid_", StringComparison.Ordinal);
                 if (p1 >= 0 && int.TryParse(inst[(p1 + 4)..].Split('_')[0], out int pid) && pids.Contains(pid)) app += v;
             }
-            s.Gpu3d = engine3d.Count > 0 ? Math.Min(100, engine3d.Values.Max()) : null;
-            s.GpuDecode = decode.Count > 0 ? Math.Min(100, decode.Values.Max()) : null;
-            s.GpuApp = Math.Min(100, app);
+            foreach (var gone in _gpuPrev.Keys.Where(k => !seen.Contains(k)).ToList()) _gpuPrev.Remove(gone);
+            if (engine3d.Count + decode.Count == 0) return;
+            s.Gpu3d = _g3d = engine3d.Count > 0 ? Math.Min(100, engine3d.Values.Max()) : null;
+            s.GpuDecode = _gDec = decode.Count > 0 ? Math.Min(100, decode.Values.Max()) : null;
+            s.GpuApp = _gApp = Math.Min(100, app);
         }
-        catch { }
+        catch { _gpuUnavailable = true; }
     }
 
     private long _pNicRx; private string _pNicId;
@@ -233,6 +247,5 @@ public sealed class SystemMonitor : IDisposable
     {
         _cts.Cancel();
         try { if (_wlan != IntPtr.Zero) WlanCloseHandle(_wlan, IntPtr.Zero); } catch { }
-        foreach (var g in _gpu) { try { g.ctr.Dispose(); } catch { } }
     }
 }

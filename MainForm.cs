@@ -46,6 +46,7 @@ public sealed class MainForm : Form
     private SystemMonitor _sys;
     private readonly System.Windows.Forms.Timer _sysTimer = new() { Interval = 2000 };
     private NotifyIcon _tray;
+    private bool _light;
     private StreamWriter _csv;
     private string _csvPath;
     private FormWindowState _prevWindowState;
@@ -271,6 +272,9 @@ public sealed class MainForm : Form
                     Performance.KeepAwake = (bool?)m["keepAwake"] ?? true;
                     Performance.SetEnabled((bool?)m["on"] ?? false, HelperPids());
                     _srtStats = (bool?)m["srtStats"] ?? true;
+                    if (_sys != null) _sys.SkipGpu = (bool?)m["light"] ?? false;
+                    if (_tap != null) _tap.Light = (bool?)m["light"] ?? false;
+                    _light = (bool?)m["light"] ?? false;
                     break;
                 case "gpuPref":
                 {
@@ -371,6 +375,7 @@ public sealed class MainForm : Form
                     _tapFailed = true; _forceNoTap = true;
                     Post(new { type = "vlcEvent", ev = "restart" });
                 }));
+                _tap.Light = _light;
                 _tap.Attach(_player);
                 _playerHasTap = true;
             }
@@ -935,7 +940,7 @@ public sealed class MainForm : Form
     // ================================================================= This PC
     private void StartSystemMonitor()
     {
-        _sys = new SystemMonitor(() => HelperPids());
+        _sys = new SystemMonitor(() => HelperPids()) { SkipGpu = _light };
         int n = 0;
         _sysTimer.Tick += (_, _) =>
         {

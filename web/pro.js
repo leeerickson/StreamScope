@@ -17,7 +17,7 @@ const pro = {
   session: null, events: [], active: {}, lastNotify: {}
 };
 function proSave() { try { localStorage.setItem('ss-pro', JSON.stringify(pro.cfg)); } catch { } }
-function proSendPerf() { send({ type: 'perf', on: !!pro.cfg.perf, keepAwake: pro.cfg.keepAwake !== false, srtStats: pro.cfg.srtStats !== false }); }
+function proSendPerf() { send({ type: 'perf', on: !!pro.cfg.perf, keepAwake: pro.cfg.keepAwake !== false, srtStats: pro.cfg.srtStats !== false, light: !!pro.cfg.light }); }
 
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const round = (v, d = 0) => v == null || !isFinite(v) ? null : +v.toFixed(d);
@@ -93,7 +93,7 @@ function buildProOptions() {
   bind('#optPerf', 'perf', proSendPerf);
   bind('#optKeepAwake', 'keepAwake', proSendPerf);
   bind('#optGpuPref', 'gpuPref', () => send({ type: 'gpuPref', on: c.gpuPref }));
-  bind('#optLight', 'light', applyLight);
+  bind('#optLight', 'light', () => { applyLight(); proSendPerf(); });
   bind('#optSrtStats', 'srtStats', proSendPerf);
   bind('#optPicture', 'picture');
   bind('#optNotify', 'notify'); bind('#optSound', 'sound'); bind('#optAutoClip', 'autoClip');
@@ -266,10 +266,22 @@ function picReset() {
   Object.assign(pic, { prev: null, blackSec: 0, frozenSec: 0, blackEvents: 0, frozenEvents: 0, blocky: null, sharp: null, mean: null, std: null, lastT: performance.now() });
   pic.rvfc = { gen: pic.rvfc.gen + 1, dts: [], skipped: 0, frames: 0, last: null, el: null };
 }
-function picSample() {
+// Frames are fetched with createImageBitmap, scaled down on the GPU and delivered asynchronously, so the
+// UI thread never waits for a full-size frame to be copied back from the video decoder.
+async function picSample() {
   const el = st.mode && !st.userStopped && st.mode !== 'vlc' ? curVideo() : null;
   pic.enabled = !!el && pro.cfg.picture !== false && !pro.cfg.light;
-  if (!pic.enabled || !el.videoWidth || el.readyState < 2 || el.paused) { pic.lastT = performance.now(); return; }
+  if (!pic.enabled || !el.videoWidth || el.readyState < 2 || el.paused || pic.busy) { pic.lastT = performance.now(); return; }
+  pic.busy = true;
+  let small, crop;
+  try {
+    const sx = Math.max(0, Math.floor((el.videoWidth / 2 - 64) / 16) * 16), sy = Math.max(0, Math.floor((el.videoHeight / 2 - 64) / 16) * 16);
+    [small, crop] = await Promise.all([
+      createImageBitmap(el, { resizeWidth: 160, resizeHeight: 90, resizeQuality: 'low' }),
+      createImageBitmap(el, sx, sy, Math.min(128, el.videoWidth), Math.min(128, el.videoHeight))
+    ]);
+  } catch { pic.busy = false; return; }
+  pic.busy = false;
   if (!pic.c) {
     pic.c = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
     pic.x = pic.c.getContext('2d', { willReadFrequently: true });
@@ -278,7 +290,7 @@ function picSample() {
   }
   const now = performance.now(), dt = Math.min(3, (now - pic.lastT) / 1000); pic.lastT = now;
   let d;
-  try { pic.x.drawImage(el, 0, 0, 160, 90); d = pic.x.getImageData(0, 0, 160, 90).data; } catch { return; }
+  try { pic.x.drawImage(small, 0, 0); d = pic.x.getImageData(0, 0, 160, 90).data; } catch { return; } finally { small.close(); }
   const n = 160 * 90, Y = new Float32Array(n);
   let s = 0, s2 = 0;
   for (let i = 0, j = 0; i < n; i++, j += 4) { const y = 0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]; Y[i] = y; s += y; s2 += y * y; }
@@ -289,13 +301,13 @@ function picSample() {
   const black = mean < 18 && std < 6;
   pic.blackSec = black ? pic.blackSec + dt : 0;
   const decoding = (metrics.last && metrics.last.fpsDecoded > 1);
-  const frozen = diff != null && diff < 0.25 && decoding && !black;
+  const frozen = diff != null && diff < 0.25 && decoding && !black && !(pic.lastMediaT != null && el.currentTime === pic.lastMediaT);
+  pic.lastMediaT = el.currentTime;
   pic.frozenSec = frozen ? pic.frozenSec + dt : 0;
 
   // blockiness + sharpness on a 128×128 crop at native resolution, aligned to the 16-px macroblock grid
   try {
-    const sx = Math.max(0, Math.floor((el.videoWidth / 2 - 64) / 16) * 16), sy = Math.max(0, Math.floor((el.videoHeight / 2 - 64) / 16) * 16);
-    pic.cx.drawImage(el, sx, sy, 128, 128, 0, 0, 128, 128);
+    pic.cx.drawImage(crop, 0, 0);
     const c = pic.cx.getImageData(0, 0, 128, 128).data, W = 128, L = new Float32Array(W * W);
     for (let i = 0, j = 0; i < W * W; i++, j += 4) L[i] = 0.2126 * c[j] + 0.7152 * c[j + 1] + 0.0722 * c[j + 2];
     let edge = 0, edgeN = 0, inner = 0, innerN = 0, lap = 0, lap2 = 0, lapN = 0;
@@ -314,9 +326,9 @@ function picSample() {
     }
     const lv = lap2 / lapN - (lap / lapN) ** 2;
     pic.sharp = pic.sharp == null ? lv : pic.sharp * 0.8 + lv * 0.2;
-  } catch { }
+  } catch { } finally { crop.close(); }
 }
-setInterval(() => picSample(), 500);
+setInterval(() => picSample(), 1000);
 
 // frame cadence: presentation intervals from requestVideoFrameCallback
 function rvfcLoop() {
@@ -417,19 +429,24 @@ function fftMag(x) {
   return Array.from({ length: n / 2 }, (_, k) => Math.hypot(re[k], im[k]) / (n / 4));
 }
 let specSmooth = null;
-function drawScope() {
+let scopeT = 0;
+function drawScope(now) {
   requestAnimationFrame(drawScope);
+  if (now - scopeT < 50) return;   // 20 fps is plenty for a scope
+  scopeT = now;
   const gc = $('#gonio');
-  if (!gc || !gc.offsetParent || pro.cfg.light) return;
+  if (!gc || pro.cfg.light || document.hidden || sizeOf(gc).w === 0) return;
   const sc = pa.scope, live = audioStats.active() && st.mode && !st.userStopped, css = cssColors();
   const g = fitCanvas(gc);
   if (g) {
     const { x, w, h } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 6;
-    x.strokeStyle = css.grid; x.lineWidth = 1;
-    x.beginPath(); x.moveTo(cx, cy - R); x.lineTo(cx, cy + R); x.moveTo(cx - R, cy); x.lineTo(cx + R, cy);
-    x.moveTo(cx - R * 0.7, cy - R * 0.7); x.lineTo(cx + R * 0.7, cy + R * 0.7); x.moveTo(cx + R * 0.7, cy - R * 0.7); x.lineTo(cx - R * 0.7, cy + R * 0.7); x.stroke();
-    x.fillStyle = css.muted; x.font = '10px ' + css.font; x.textAlign = 'center';
-    x.fillText('M', cx, cy - R + 10); x.fillText('S', cx + R - 6, cy - 4); x.fillText('L', cx - R * 0.7 - 6, cy - R * 0.7 + 4); x.fillText('R', cx + R * 0.7 + 6, cy - R * 0.7 + 4);
+    x.drawImage(layer('gonio', w, h, '', y => {
+      y.strokeStyle = css.grid; y.lineWidth = 1;
+      y.beginPath(); y.moveTo(cx, cy - R); y.lineTo(cx, cy + R); y.moveTo(cx - R, cy); y.lineTo(cx + R, cy);
+      y.moveTo(cx - R * 0.7, cy - R * 0.7); y.lineTo(cx + R * 0.7, cy + R * 0.7); y.moveTo(cx + R * 0.7, cy - R * 0.7); y.lineTo(cx - R * 0.7, cy + R * 0.7); y.stroke();
+      y.fillStyle = css.muted; y.font = '10px ' + css.font; y.textAlign = 'center';
+      y.fillText('M', cx, cy - R + 10); y.fillText('S', cx + R - 6, cy - 4); y.fillText('L', cx - R * 0.7 - 6, cy - R * 0.7 + 4); y.fillText('R', cx + R * 0.7 + 6, cy - R * 0.7 + 4);
+    }), 0, 0, w, h);
     if (sc && live) {
       x.fillStyle = css.good; x.globalAlpha = 0.55;
       for (let i = 0; i < sc.l.length; i++) {
@@ -439,10 +456,7 @@ function drawScope() {
       }
       x.globalAlpha = 1;
     }
-    if (audioStats.corr != null && live) {
-      const c = audioStats.corr; x.fillStyle = c < 0 ? css.critical : css.text; x.textAlign = 'left';
-      x.fillText(`corr ${c.toFixed(2)}`, 4, h - 4);
-    }
+
   }
   const sp = fitCanvas($('#spectrum'));
   if (sp && sc && live) {
@@ -452,8 +466,10 @@ function drawScope() {
     if (!specSmooth || specSmooth.length !== mag.length) specSmooth = mag.map(() => 0);
     const bars = Math.max(16, Math.min(64, Math.floor(w / 6))), fMin = 20, fMax = Math.min(20000, rate / 2);
     const top = 4, bottom = 14, H = h - top - bottom;
-    x.fillStyle = css.muted; x.font = '9px ' + css.font; x.textAlign = 'center';
-    [100, 1000, 10000].forEach(f => { const px = Math.log(f / fMin) / Math.log(fMax / fMin) * w; x.fillText(f >= 1000 ? f / 1000 + 'k' : f, px, h - 3); });
+    x.drawImage(layer('spectrum', w, h, fMax, y => {
+      y.fillStyle = css.muted; y.font = '9px ' + css.font; y.textAlign = 'center';
+      [100, 1000, 10000].forEach(f => { const px = Math.log(f / fMin) / Math.log(fMax / fMin) * w; y.fillText(f >= 1000 ? f / 1000 + 'k' : f, px, h - 3); });
+    }), 0, 0, w, h);
     for (let b = 0; b < bars; b++) {
       const f1 = fMin * Math.pow(fMax / fMin, b / bars), f2 = fMin * Math.pow(fMax / fMin, (b + 1) / bars);
       const k1 = Math.max(1, Math.floor(f1 / rate * FFT_N)), k2 = Math.max(k1, Math.ceil(f2 / rate * FFT_N));
