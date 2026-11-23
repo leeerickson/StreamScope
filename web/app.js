@@ -1440,7 +1440,7 @@ function applySettingsToUi() {
   $('#optSilence').value = s.silenceDb ?? -60;
   $('#optVlcMeters').checked = s.vlcAudioMeters !== false;
   let savedTheme = s.theme; try { savedTheme = localStorage.getItem('ss-theme') || s.theme; } catch { }
-  applyTheme(savedTheme === 'lcars' ? 'lcars' : 'standard', false);
+  applyTheme(savedTheme, false);
   $('#optLowLat').checked = !!s.hlsLowLatency;
   $('#optBrowserMeters').checked = s.browserMeters !== false;
   $('#optSmooth').checked = !!s.vlcSmooth;
@@ -1591,9 +1591,10 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const lcars = name === 'lcars';
-  document.documentElement.classList.toggle('theme-lcars', lcars);
-  st.settings.theme = lcars ? 'lcars' : 'standard';
+  const theme = ['lcars', 'cockpit'].includes(name) ? name : 'standard';
+  document.documentElement.classList.toggle('theme-lcars', theme === 'lcars');
+  document.documentElement.classList.toggle('theme-cockpit', theme === 'cockpit');
+  st.settings.theme = theme;
   document.querySelectorAll('.theme-pick .btn').forEach(b => {
     const on = b.dataset.theme === st.settings.theme;
     b.classList.toggle('sel', on); b.classList.toggle('primary', on); b.setAttribute('aria-checked', on);
