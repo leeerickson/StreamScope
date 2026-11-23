@@ -1,0 +1,128 @@
+/* ============================================================================
+   "Fairytale" theme: an original storybook look (no characters, castles, logos or lettering from any studio).
+   A midnight-blue to violet sky with gold sparkles, gold-trimmed rounded panels, rose accents and elegant
+   serif storybook type. Active when <html> has class "theme-fairytale". Fonts already on Windows only.
+   ========================================================================== */
+html.theme-fairytale {
+  --ft-gold: #f4cf6b;
+  --ft-gold-2: #ffe9a8;
+  --ft-gold-dim: #9c7a2c;
+  --ft-rose: #f59ac0;
+  --ft-violet: #8b6fe0;
+  --ft-night: #120d33;
+  --ft-panel: rgba(26, 19, 70, .82);
+  --ft-ivory: #fff6e3;
+
+  --bg: #120d33;
+  --surface-1: var(--ft-panel);
+  --surface-2: rgba(34, 25, 88, .86);
+  --surface-3: #2e2470;
+  --border: #4b3d93;
+  --text-primary: var(--ft-ivory);
+  --text: var(--ft-ivory);
+  --text-secondary: #e6dcff;
+  --text-muted: #b2a6e0;
+  --accent: var(--ft-gold);
+  --accent-hover: var(--ft-gold-2);
+  --series-1: var(--ft-gold);
+  --series-2: var(--ft-rose);
+  --grid: #2b2266;
+  --good: #7fe0a8;
+  --warning: var(--ft-gold);
+  --critical: #ff6b8b;
+  --radius: 16px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --story: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+/* night sky with gold sparkles (static) */
+html.theme-fairytale body {
+  background-color: #120d33;
+  background-image:
+    radial-gradient(1.5px 1.5px at 8% 12%, #fff3c4 50%, transparent 51%), radial-gradient(2px 2px at 27% 64%, #ffe39a 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 46% 22%, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 71% 41%, #ffe9a8 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 88% 78%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 62% 88%, #ffd6ea 50%, transparent 51%),
+    radial-gradient(1px 1px at 17% 86%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 93% 9%, #fff 50%, transparent 51%),
+    radial-gradient(ellipse 80% 60% at 80% 0%, rgba(245,154,192,.18), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 10% 100%, rgba(139,111,224,.28), transparent 60%),
+    linear-gradient(180deg, #0d0a2a 0%, #1d1452 55%, #2d1a63 100%);
+  background-size: 360px 360px, 420px 420px, 300px 300px, 520px 520px, 460px 460px, 390px 390px, 280px 280px, 340px 340px, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+/* storybook type */
+html.theme-fairytale .card h3, html.theme-fairytale .chart-title, html.theme-fairytale .kpi-label, html.theme-fairytale .health-label,
+html.theme-fairytale .loud-label, html.theme-fairytale .brand, html.theme-fairytale .tab, html.theme-fairytale .subhead, html.theme-fairytale .stage-empty-title {
+  font-family: var(--story); letter-spacing: .04em; text-transform: none;
+}
+html.theme-fairytale .card h3, html.theme-fairytale .chart-title { color: var(--ft-gold); font-size: 14px; font-style: italic; font-weight: 600; }
+html.theme-fairytale .rows dt { color: #c6bbf0; }
+html.theme-fairytale .rows dd { color: var(--ft-ivory); }
+html.theme-fairytale .rows dd.na { color: #6f63a8; }
+html.theme-fairytale .kpi-value, html.theme-fairytale .loud-val, html.theme-fairytale .health-verdict, html.theme-fairytale .gauge-num {
+  font-family: var(--story); color: var(--ft-gold-2); text-shadow: 0 0 10px rgba(244,207,107,.45);
+}
+html.theme-fairytale .kpi-sub, html.theme-fairytale .health-state, html.theme-fairytale .hint, html.theme-fairytale .legend { color: #b2a6e0; }
+/* gold-trimmed panels */
+html.theme-fairytale .card, html.theme-fairytale .chart, html.theme-fairytale .kpi, html.theme-fairytale .health {
+  background: var(--ft-panel); border: 1px solid var(--ft-gold-dim); border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(244,207,107,.12) inset, 0 8px 24px rgba(5,2,25,.45);
+}
+html.theme-fairytale .card > h3 { padding-bottom: 6px; border-bottom: 1px solid rgba(244,207,107,.35); }
+html.theme-fairytale .card > h3::after { content: "✦"; color: var(--ft-gold); font-style: normal; margin-left: 6px; font-size: 11px; }
+html.theme-fairytale body.dash #slotCards > .card > h3::after { content: "✦"; opacity: 1; margin-left: 6px; padding-left: 0; letter-spacing: 0; color: var(--ft-gold); }
+html.theme-fairytale .card.collapsed > h3 { border-bottom: 0; padding-bottom: 0; }
+html.theme-fairytale .kpi:nth-child(odd) { border-color: rgba(245,154,192,.6); }
+html.theme-fairytale .loud-item { background: rgba(18,13,51,.7); border: 1px solid #4b3d93; border-radius: 12px; }
+html.theme-fairytale .rows dd[data-k="Diagnosis"] { background: rgba(18,13,51,.7); border: 1px solid #4b3d93; border-radius: 10px; }
+html.theme-fairytale .caplive { background: #0b0822; border: 1px solid var(--ft-gold-dim); border-radius: 12px; font-family: var(--story); }
+/* top bar */
+html.theme-fairytale .topbar { background: linear-gradient(90deg, rgba(13,10,42,.95), rgba(45,26,99,.95)); border-bottom: 1px solid var(--ft-gold-dim); }
+html.theme-fairytale .brand { color: var(--ft-gold); font-size: 18px; font-style: italic; font-weight: 700; text-shadow: 0 0 12px rgba(244,207,107,.5); }
+html.theme-fairytale .urlbox, html.theme-fairytale .sessbox input { background: rgba(10,7,32,.8); border: 1px solid #5a4aa8; border-radius: 999px; }
+html.theme-fairytale .urlbox:focus-within, html.theme-fairytale .sessbox input:focus { border-color: var(--ft-gold); box-shadow: 0 0 10px rgba(244,207,107,.35); }
+html.theme-fairytale .urlbox input, html.theme-fairytale .sessbox input { color: var(--ft-ivory); }
+html.theme-fairytale .badge { background: linear-gradient(135deg, var(--ft-gold), #e0a93a); color: #2a1a00; border-radius: 999px; }
+/* buttons: soft pills with gold edges */
+html.theme-fairytale .btn { background: rgba(43,32,105,.9); color: var(--ft-ivory); border: 1px solid #6a58c0; border-radius: 999px; }
+html.theme-fairytale .btn:hover { border-color: var(--ft-gold); box-shadow: 0 0 10px rgba(244,207,107,.3); }
+html.theme-fairytale .btn.primary { background: linear-gradient(135deg, var(--ft-gold-2), var(--ft-gold) 60%, #d79a2b); color: #2a1a00; border-color: var(--ft-gold); font-weight: 700; }
+html.theme-fairytale #btnStop, html.theme-fairytale .btn.on, html.theme-fairytale .recbtn.on { background: linear-gradient(135deg, #ff9ab8, #e4577f); color: #fff; border-color: #ffb3c9; }
+html.theme-fairytale .dash-btn.on, html.theme-fairytale .topbar .btn.on { border-color: var(--ft-gold); color: var(--ft-gold); }
+html.theme-fairytale .btn.cc.on-cc { border-color: var(--ft-gold); color: var(--ft-gold); }
+html.theme-fairytale .controlbar .btn { padding: 0 6px; font-size: 11.5px; }
+html.theme-fairytale .controlbar input[type=range] { min-width: 40px; }
+html.theme-fairytale .controlbar { gap: 4px; }
+html.theme-fairytale .dvseg { border-color: #6a58c0; border-radius: 999px; }
+html.theme-fairytale .dvseg button { background: rgba(43,32,105,.9); color: var(--ft-ivory); min-width: 22px; padding: 0 6px; }
+html.theme-fairytale .dvseg button.on { background: var(--ft-gold); color: #2a1a00; }
+html.theme-fairytale .clipled { border-radius: 999px; }
+html.theme-fairytale .clipled.on { background: #ff6b8b; color: #fff; }
+html.theme-fairytale input[type=range], html.theme-fairytale input[type=checkbox] { accent-color: var(--ft-gold); }
+/* video in a gilded frame */
+html.theme-fairytale .stage { border: 2px solid var(--ft-gold-dim); border-radius: 18px; box-shadow: 0 0 0 4px rgba(244,207,107,.12), 0 10px 30px rgba(5,2,25,.6); }
+html.theme-fairytale body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-fairytale body.alarm .stage { box-shadow: 0 0 0 3px #ff6b8b; }
+html.theme-fairytale .stage-empty-title { color: var(--ft-gold); font-style: italic; font-size: 22px; }
+html.theme-fairytale .gauge-track { stroke: #2b2266; }
+/* side, inputs, misc */
+html.theme-fairytale .side { background: rgba(16,11,46,.97); border-left: 1px solid var(--ft-gold-dim); }
+html.theme-fairytale .tabs { border-bottom: 1px solid #3c3080; }
+html.theme-fairytale .tab { color: #b2a6e0; font-style: italic; }
+html.theme-fairytale .tab.active { color: var(--ft-gold); box-shadow: inset 0 -2px 0 var(--ft-gold); }
+html.theme-fairytale .dash-bottom { background: transparent; border-top: 1px solid #3c3080; }
+html.theme-fairytale .log li { color: var(--ft-ivory); border-bottom-color: #2b2266; }
+html.theme-fairytale .log li time { color: var(--ft-gold-dim); }
+html.theme-fairytale .opt input[type=number], html.theme-fairytale .opt input[type=text], html.theme-fairytale .opt input[type=time], html.theme-fairytale .optsel,
+html.theme-fairytale .srtbar input, html.theme-fairytale .srtbar select, html.theme-fairytale .mv-head input { background: rgba(10,7,32,.8); color: var(--ft-ivory); border: 1px solid #5a4aa8; border-radius: 10px; }
+html.theme-fairytale .srtbar { background: rgba(16,11,46,.9); border-bottom: 1px solid #3c3080; }
+html.theme-fairytale .srt-title { background: var(--ft-gold); color: #2a1a00; border-radius: 999px; }
+html.theme-fairytale .tip, html.theme-fairytale .toast, html.theme-fairytale .recent-menu { background: #160f3e; border: 1px solid var(--ft-gold-dim); border-radius: 12px; color: var(--ft-ivory); }
+html.theme-fairytale .toast { border-left: 4px solid var(--ft-gold); }
+html.theme-fairytale .mv-tile { background: var(--ft-panel); border-color: var(--ft-gold-dim); border-radius: 16px; }
+html.theme-fairytale .multiview { background: #120d33; }
+html.theme-fairytale .help-box { border-radius: 16px; border-color: var(--ft-gold-dim); }
+html.theme-fairytale .statusbar { background: rgba(10,7,32,.95); border-top: 1px solid var(--ft-gold-dim); color: #e6dcff; }
+html.theme-fairytale .statusbar .credit { color: var(--ft-gold); font-family: var(--story); font-style: italic; letter-spacing: .08em; }
+html.theme-fairytale ::-webkit-scrollbar { width: 9px; height: 9px; }
+html.theme-fairytale ::-webkit-scrollbar-thumb { background: #4b3d93; border-radius: 999px; }
+html.theme-fairytale ::-webkit-scrollbar-track { background: transparent; }

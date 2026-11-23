@@ -1,0 +1,108 @@
+/* ============================================================================
+   "Digital rain" theme: an original hacker-terminal look (no film names, logos or assets). Black field, phosphor-green
+   monospace text with a soft glow, and faint columns of green code characters in the background (drawn once by
+   themes.js; no animation cost). Active when <html> has class "theme-rain".
+   ========================================================================== */
+html.theme-rain {
+  --mx-green: #39ff6a;
+  --mx-green-2: #00d84a;
+  --mx-dim: #0f6b2a;
+  --mx-faint: #0a3a17;
+  --mx-white: #d9ffe3;
+
+  --bg: #000;
+  --surface-1: rgba(0, 8, 2, .9);
+  --surface-2: rgba(0, 12, 4, .92);
+  --surface-3: #04200d;
+  --border: #0f4a1f;
+  --text-primary: var(--mx-white);
+  --text: var(--mx-white);
+  --text-secondary: #9be8ae;
+  --text-muted: #3fa45c;
+  --accent: var(--mx-green);
+  --accent-hover: #7dff9c;
+  --series-1: var(--mx-green);
+  --series-2: #b7ffca;
+  --grid: #06240e;
+  --good: var(--mx-green);
+  --warning: #e6ff3d;
+  --critical: #ff3b3b;
+  --radius: 0px;
+  --font: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+  --mono: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+}
+html.theme-rain body { background-color: #000; background-image: var(--rain-bg, none); background-repeat: repeat; background-attachment: fixed; }
+html.theme-rain * { text-shadow: 0 0 4px rgba(57,255,106,.25); }
+html.theme-rain .card h3, html.theme-rain .chart-title, html.theme-rain .kpi-label, html.theme-rain .health-label, html.theme-rain .loud-label,
+html.theme-rain .tab, html.theme-rain .btn, html.theme-rain .badge, html.theme-rain .brand, html.theme-rain .subhead { text-transform: uppercase; letter-spacing: .1em; }
+html.theme-rain .card h3, html.theme-rain .chart-title { color: var(--mx-green); }
+html.theme-rain .card > h3::before { color: var(--mx-green); }
+html.theme-rain .card > h3 > span:first-child, html.theme-rain .card > h3 { font-weight: 600; }
+html.theme-rain .rows dt { color: #4fbf6c; }
+html.theme-rain .rows dd { color: var(--mx-white); }
+html.theme-rain .rows dd.na { color: #1f6b35; }
+html.theme-rain .kpi-value, html.theme-rain .loud-val, html.theme-rain .health-verdict, html.theme-rain .gauge-num { color: var(--mx-green); text-shadow: 0 0 8px rgba(57,255,106,.6); }
+html.theme-rain .kpi-sub, html.theme-rain .health-state, html.theme-rain .hint, html.theme-rain .legend { color: #3fa45c; }
+/* panels: terminal windows */
+html.theme-rain .card, html.theme-rain .chart, html.theme-rain .kpi, html.theme-rain .health {
+  background: rgba(0, 10, 3, .88); border: 1px solid var(--mx-dim); border-radius: 0; box-shadow: 0 0 12px rgba(0, 216, 74, .08), inset 0 0 18px rgba(0, 216, 74, .04);
+}
+html.theme-rain .card > h3 { border-bottom: 1px dashed var(--mx-dim); padding-bottom: 4px; }
+html.theme-rain .card h3::after { content: "_"; margin-left: 4px; animation: mx-cursor 1.1s steps(2) infinite; color: var(--mx-green); }
+html.theme-rain body.dash #slotCards > .card > h3::after { content: "_"; opacity: 1; margin-left: 4px; padding-left: 0; letter-spacing: 0; }
+@keyframes mx-cursor { 50% { opacity: 0; } }
+html.theme-rain .loud-item { background: #000; border: 1px solid var(--mx-dim); border-radius: 0; }
+html.theme-rain .rows dd[data-k="Diagnosis"] { background: #000; border: 1px solid var(--mx-dim); border-radius: 0; }
+html.theme-rain .caplive { background: #000; border: 1px solid var(--mx-dim); color: var(--mx-green); border-radius: 0; }
+/* top bar */
+html.theme-rain .topbar { background: rgba(0,0,0,.92); border-bottom: 1px solid var(--mx-dim); }
+html.theme-rain .brand { color: var(--mx-green); font-weight: 700; }
+html.theme-rain .brand-mark { filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(6) brightness(.9); }
+html.theme-rain .urlbox, html.theme-rain .sessbox input { background: #000; border: 1px solid var(--mx-dim); border-radius: 0; }
+html.theme-rain .urlbox:focus-within, html.theme-rain .sessbox input:focus { border-color: var(--mx-green); box-shadow: 0 0 8px rgba(57,255,106,.35); }
+html.theme-rain .urlbox input, html.theme-rain .sessbox input { color: var(--mx-green); }
+html.theme-rain .badge { background: transparent; color: var(--mx-green); border: 1px solid var(--mx-green); border-radius: 0; }
+/* buttons */
+html.theme-rain .btn { background: #000; color: var(--mx-green); border: 1px solid var(--mx-dim); border-radius: 0; font-size: 11.5px; }
+html.theme-rain .btn:hover { background: #04200d; border-color: var(--mx-green); }
+html.theme-rain .btn.primary { background: var(--mx-green-2); color: #000; border-color: var(--mx-green); text-shadow: none; }
+html.theme-rain #btnStop, html.theme-rain .btn.on, html.theme-rain .recbtn.on { background: #2a0000; color: #ff6b6b; border-color: #ff3b3b; }
+html.theme-rain .dash-btn.on, html.theme-rain .topbar .btn.on { background: #04200d; color: var(--mx-green); border-color: var(--mx-green); }
+html.theme-rain .btn.cc.on-cc { background: #04200d; border-color: var(--mx-green); }
+html.theme-rain .controlbar .btn { padding: 0 6px; letter-spacing: .03em; font-size: 10.5px; }
+html.theme-rain .controlbar { gap: 4px; }
+html.theme-rain .controlbar input[type=range] { min-width: 40px; }
+html.theme-rain .dvseg { border-color: var(--mx-dim); border-radius: 0; }
+html.theme-rain .dvseg button { background: #000; color: var(--mx-green); min-width: 22px; padding: 0 5px; }
+html.theme-rain .dvseg button.on { background: var(--mx-green-2); color: #000; text-shadow: none; }
+html.theme-rain .clipled { border-radius: 0; background: #000; color: #1f6b35; border-color: var(--mx-dim); }
+html.theme-rain .clipled.on { background: #ff3b3b; color: #000; }
+html.theme-rain input[type=range], html.theme-rain input[type=checkbox] { accent-color: var(--mx-green-2); }
+/* video */
+html.theme-rain .stage { border: 1px solid var(--mx-dim); border-radius: 0; box-shadow: 0 0 16px rgba(0,216,74,.12); }
+html.theme-rain body.alarm .stage { box-shadow: 0 0 0 2px #ff3b3b; }
+html.theme-rain .stage-empty-title { color: var(--mx-green); }
+html.theme-rain .gauge-track { stroke: #052a10; }
+/* side, inputs, misc */
+html.theme-rain .side { background: rgba(0,6,2,.96); border-left: 1px solid var(--mx-dim); }
+html.theme-rain .tabs { border-bottom: 1px solid var(--mx-dim); }
+html.theme-rain .tab { color: #3fa45c; }
+html.theme-rain .tab.active { color: var(--mx-green); box-shadow: inset 0 -2px 0 var(--mx-green); }
+html.theme-rain .dash-bottom { background: transparent; border-top: 1px solid var(--mx-dim); }
+html.theme-rain .log li { color: var(--mx-white); border-bottom-color: #06240e; }
+html.theme-rain .log li time { color: #2f8a49; }
+html.theme-rain .opt input[type=number], html.theme-rain .opt input[type=text], html.theme-rain .opt input[type=time], html.theme-rain .optsel,
+html.theme-rain .srtbar input, html.theme-rain .srtbar select, html.theme-rain .mv-head input { background: #000; color: var(--mx-green); border: 1px solid var(--mx-dim); border-radius: 0; }
+html.theme-rain .srtbar { background: rgba(0,0,0,.92); border-bottom: 1px solid var(--mx-dim); }
+html.theme-rain .srt-title { background: transparent; color: var(--mx-green); border: 1px solid var(--mx-green); border-radius: 0; }
+html.theme-rain .tip, html.theme-rain .toast, html.theme-rain .recent-menu, html.theme-rain .help-box { background: #000; border-color: var(--mx-dim); border-radius: 0; color: var(--mx-white); }
+html.theme-rain .toast { border-left-color: var(--mx-green); }
+html.theme-rain .ev-pill { border-radius: 0; }
+html.theme-rain .mv-tile { border-radius: 0; background: rgba(0,10,3,.9); border-color: var(--mx-dim); }
+html.theme-rain .multiview { background: #000; }
+html.theme-rain .statusbar { background: #000; border-top: 1px solid var(--mx-dim); color: var(--mx-green); }
+html.theme-rain .statusbar .credit { color: var(--mx-green-2); letter-spacing: .2em; text-transform: uppercase; }
+html.theme-rain ::-webkit-scrollbar { width: 9px; height: 9px; }
+html.theme-rain ::-webkit-scrollbar-thumb { background: var(--mx-dim); }
+html.theme-rain ::-webkit-scrollbar-track { background: #000; }
+@media (prefers-reduced-motion: reduce) { html.theme-rain .card h3::after { animation: none; } html.theme-rain * { text-shadow: none !important; } }

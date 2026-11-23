@@ -1,0 +1,118 @@
+/* ============================================================================
+   "Orbital" theme: a very clean, light sci-fi interface. Near-white panels, hair-thin lines, one ice-blue accent,
+   light widely-tracked uppercase labels and generous space. Active when <html> has class "theme-orbital".
+   ========================================================================== */
+html.theme-orbital {
+  --or-ice: #0a9bff;
+  --or-ice-2: #63c3ff;
+  --or-ink: #14202b;
+  --or-line: #dbe4ec;
+  --or-soft: #f4f7fa;
+
+  --bg: #eef2f6;
+  --surface-1: rgba(255,255,255,.92);
+  --surface-2: #ffffff;
+  --surface-3: #eaf3fb;
+  --border: var(--or-line);
+  --text-primary: var(--or-ink);
+  --text: var(--or-ink);
+  --text-secondary: #3b4a58;
+  --text-muted: #7a8894;
+  --accent: var(--or-ice);
+  --accent-hover: #2eaaff;
+  --series-1: var(--or-ice);
+  --series-2: #ff7a59;
+  --grid: #e7edf2;
+  --good: #15a86a;
+  --warning: #e58e00;
+  --critical: #e5384a;
+  --radius: 10px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --thin: "Segoe UI Light", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+html.theme-orbital body { background: radial-gradient(ellipse 90% 60% at 50% -10%, #ffffff, #eef2f6 60%) fixed; }
+html.theme-orbital .card h3, html.theme-orbital .chart-title, html.theme-orbital .kpi-label, html.theme-orbital .health-label, html.theme-orbital .loud-label,
+html.theme-orbital .tab, html.theme-orbital .btn, html.theme-orbital .badge, html.theme-orbital .subhead { text-transform: uppercase; letter-spacing: .16em; font-weight: 600; }
+html.theme-orbital .card h3, html.theme-orbital .chart-title { color: #5c6b78; font-size: 10.5px; }
+html.theme-orbital .rows dt { color: #6b7987; }
+html.theme-orbital .rows dd { color: var(--or-ink); }
+html.theme-orbital .rows dd.na { color: #b3bec8; }
+html.theme-orbital .kpi-value, html.theme-orbital .loud-val, html.theme-orbital .health-verdict, html.theme-orbital .gauge-num { color: var(--or-ink); font-family: var(--thin); font-weight: 300; }
+html.theme-orbital .kpi-value { font-size: clamp(16px, 1.4vw, 26px); }
+html.theme-orbital .kpi-sub, html.theme-orbital .health-state, html.theme-orbital .hint, html.theme-orbital .legend { color: #7a8894; }
+/* panels: clean white cards with hairlines and a soft lift */
+html.theme-orbital .card, html.theme-orbital .chart, html.theme-orbital .kpi, html.theme-orbital .health {
+  background: rgba(255,255,255,.94); border: 1px solid var(--or-line); border-radius: 10px; box-shadow: 0 1px 2px rgba(20,32,43,.04), 0 6px 18px rgba(20,32,43,.05);
+}
+html.theme-orbital .kpi, html.theme-orbital .health { position: relative; }
+html.theme-orbital .kpi::before, html.theme-orbital .health::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; background: linear-gradient(90deg, var(--or-ice), transparent); border-radius: 2px; }
+html.theme-orbital .loud-item { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbital .rows dd[data-k="Diagnosis"] { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbital .caplive { background: #0f1720; color: #fff; border-radius: 8px; border: 0; }
+html.theme-orbital .chart canvas { background: transparent; }
+/* top bar */
+html.theme-orbital .topbar { background: rgba(255,255,255,.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--or-line); }
+html.theme-orbital .brand { color: var(--or-ink); font-family: var(--thin); font-weight: 300; letter-spacing: .3em; text-transform: uppercase; font-size: 15px; }
+html.theme-orbital .appver { color: #8b98a5; letter-spacing: 0; text-transform: none; }
+html.theme-orbital .urlbox, html.theme-orbital .sessbox input { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 999px; }
+html.theme-orbital .urlbox:focus-within, html.theme-orbital .sessbox input:focus { border-color: var(--or-ice); box-shadow: 0 0 0 3px rgba(10,155,255,.15); }
+html.theme-orbital .urlbox input, html.theme-orbital .sessbox input { color: var(--or-ink); }
+html.theme-orbital #engineSel { color: var(--or-ink); background: transparent; border-left-color: var(--or-line); }
+html.theme-orbital .badge { background: transparent; color: var(--or-ice); border: 1px solid var(--or-ice); border-radius: 999px; }
+/* buttons: quiet outlined pills; one blue primary */
+html.theme-orbital .btn { background: #fff; color: #2c3a47; border: 1px solid var(--or-line); border-radius: 999px; font-size: 11px; box-shadow: 0 1px 2px rgba(20,32,43,.05); }
+html.theme-orbital .btn:hover { border-color: var(--or-ice-2); color: var(--or-ice); background: #fff; }
+html.theme-orbital .btn.primary { background: var(--or-ice); color: #fff; border-color: var(--or-ice); box-shadow: 0 4px 12px rgba(10,155,255,.3); }
+html.theme-orbital #btnStop { color: var(--critical); }
+html.theme-orbital .btn.on, html.theme-orbital .recbtn.on { background: var(--critical); color: #fff; border-color: var(--critical); }
+html.theme-orbital .dash-btn.on, html.theme-orbital .topbar .btn.on { color: var(--or-ice); border-color: var(--or-ice); background: #f2f9ff; }
+html.theme-orbital .btn.cc.on-cc { color: var(--or-ice); border-color: var(--or-ice); }
+html.theme-orbital .controlbar .btn { padding: 0 5px; letter-spacing: .04em; font-size: 10px; }
+html.theme-orbital .controlbar { gap: 4px; }
+html.theme-orbital .controlbar input[type=range] { min-width: 40px; }
+html.theme-orbital .dvseg { border-color: var(--or-line); border-radius: 999px; }
+html.theme-orbital .dvseg button { background: #fff; color: #5c6b78; min-width: 22px; padding: 0 6px; }
+html.theme-orbital .dvseg button.on { background: var(--or-ice); color: #fff; }
+html.theme-orbital .clipled { border-radius: 999px; background: #fff; color: #b3bec8; border-color: var(--or-line); }
+html.theme-orbital .clipled.on { background: var(--critical); color: #fff; }
+html.theme-orbital input[type=range], html.theme-orbital input[type=checkbox] { accent-color: var(--or-ice); }
+/* video */
+html.theme-orbital .stage { border: 1px solid var(--or-line); border-radius: 12px; box-shadow: 0 10px 30px rgba(20,32,43,.12); }
+html.theme-orbital body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-orbital body.alarm .stage { box-shadow: 0 0 0 3px var(--critical); }
+html.theme-orbital .stage-empty-title { color: #e8eef4; font-family: var(--thin); font-weight: 300; letter-spacing: .2em; text-transform: uppercase; }
+html.theme-orbital .gauge-track { stroke: #e3eaf1; }
+/* side panel, inputs */
+html.theme-orbital .side { background: rgba(255,255,255,.97); border-left: 1px solid var(--or-line); }
+html.theme-orbital .tabs { border-bottom: 1px solid var(--or-line); }
+html.theme-orbital .tab { color: #7a8894; }
+html.theme-orbital .tab.active { color: var(--or-ice); box-shadow: inset 0 -2px 0 var(--or-ice); }
+html.theme-orbital .drawer-close { color: #5c6b78; }
+html.theme-orbital body.dash.drawer .side { box-shadow: -10px 0 30px rgba(20,32,43,.12); }
+html.theme-orbital .dash-bottom { background: transparent; border-top: 1px solid var(--or-line); }
+html.theme-orbital .opt input[type=number], html.theme-orbital .opt input[type=text], html.theme-orbital .opt input[type=time], html.theme-orbital .optsel,
+html.theme-orbital .srtbar input, html.theme-orbital .srtbar select, html.theme-orbital .mv-head input { background: #fff; color: var(--or-ink); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbital .srtbar { background: rgba(255,255,255,.9); border-bottom: 1px solid var(--or-line); }
+html.theme-orbital .srt-title { background: transparent; color: var(--or-ice); border: 1px solid var(--or-ice); border-radius: 999px; }
+html.theme-orbital .tip { background: #fff; color: var(--or-ink); border: 1px solid var(--or-line); border-radius: 8px; box-shadow: 0 6px 18px rgba(20,32,43,.12); }
+/* light-theme fixes for colors tuned for dark themes */
+html.theme-orbital .log li { color: var(--or-ink); border-bottom-color: var(--or-line); }
+html.theme-orbital .log li time { color: #8b98a5; }
+html.theme-orbital .log li.err, html.theme-orbital .evlist li.bad { color: #c62835; }
+html.theme-orbital .log li.warn, html.theme-orbital .evlist li.warn { color: #a86400; }
+html.theme-orbital .evlist li.good { color: #0f7d4f; }
+html.theme-orbital .evlist li { border-bottom-color: var(--or-line); color: var(--or-ink); }
+html.theme-orbital .toast { background: #fff; color: var(--or-ink); border: 1px solid var(--or-line); border-left: 3px solid var(--or-ice); border-radius: 10px; box-shadow: 0 10px 30px rgba(20,32,43,.15); }
+html.theme-orbital .recent-menu { background: #fff; border: 1px solid var(--or-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,32,43,.15); }
+html.theme-orbital .rec, html.theme-orbital .rec.recvid { color: #d0172c; }
+html.theme-orbital .mv-tile { background: #fff; border-color: var(--or-line); border-radius: 12px; }
+html.theme-orbital .multiview { background: #eef2f6; }
+html.theme-orbital .mv-stats { color: #3b4a58; }
+html.theme-orbital .statusbar { background: rgba(255,255,255,.9); border-top: 1px solid var(--or-line); color: #5c6b78; }
+html.theme-orbital .statusbar .credit { color: #8b98a5; letter-spacing: .3em; text-transform: uppercase; font-size: 10.5px; }
+html.theme-orbital .statusbar .pcmini { color: #3b4a58; }
+html.theme-orbital ::-webkit-scrollbar { width: 8px; height: 8px; }
+html.theme-orbital ::-webkit-scrollbar-thumb { background: #cfd9e2; border-radius: 999px; }
+html.theme-orbital ::-webkit-scrollbar-track { background: transparent; }
