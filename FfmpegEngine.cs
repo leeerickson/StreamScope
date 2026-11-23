@@ -51,6 +51,10 @@ public sealed class FfmpegEngine : IDisposable
     public TsRing Ring { get; } = new(30);
     /// <summary>CEA-608 captions from FFmpeg's output (the timeline the page's player uses).</summary>
     public CcExtractor Captions { get; } = new();
+    /// <summary>SCTE-35 / ID3 from the original stream (fed with SRT input, or by the HLS relay).</summary>
+    public MetadataParser Metadata { get; } = new();
+    /// <summary>While set, FFmpeg's output is also written to this recording.</summary>
+    public volatile TsRecorder Recorder;
     public bool AnalyzesInput => _stdinInput;
     private bool _stdinInput;
     private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _inputQueue = new(4096);
@@ -179,6 +183,7 @@ public sealed class FfmpegEngine : IDisposable
         Buffer.BlockCopy(buf, 0, copy, 0, len);
         Analyzer.Feed(copy, len);
         Ring.Add(copy, len);
+        Metadata.Feed(copy, len);
         if (!_inputQueue.TryAdd(copy)) Interlocked.Increment(ref _inputDrops);
     }
     private long _inputDrops;
@@ -214,6 +219,7 @@ public sealed class FfmpegEngine : IDisposable
                 Interlocked.Add(ref _bytesOut, n);
                 if (!_stdinInput) { Analyzer.Feed(buf, n); Ring.Add(buf, n); }
                 Captions.Feed(buf, n);
+                Recorder?.Feed(buf, n);
                 Client[] clients;
                 lock (_clients) clients = _clients.ToArray();
                 foreach (var c in clients)

@@ -1,7 +1,8 @@
 'use strict';
-// Multiview: watch 2–4 streams side by side, each with live bitrate / fps / drops, an audio meter and
-// alarms (stalled, black, frozen, silent). Tiles use the browser engines: HLS → hls.js, WebRTC → WHEP,
-// everything else (SRT, RTMP, UDP, RTSP…) → FFmpeg relay → mpegts.js. The main player keeps running underneath.
+// Multiview: watch up to 9 streams side by side, each with live bitrate / fps / drops, an audio meter, loudness and
+// alarms (no signal, stalled, black, frozen, silent) that also go to notifications / alarm sound / webhook.
+// Tiles use FFmpeg (as the main player does), WebRTC uses WHEP; HLS falls back to hls.js if FFmpeg can't open it.
+// Tiles reconnect by themselves. Layouts (tile count + streams) can be saved by name. The main player keeps running underneath.
 
 const mv = { open: false, tiles: [], ctx: null, listen: -1, count: 4,
   urls: (() => { try { return JSON.parse(localStorage.getItem('ss-mv') || '[]'); } catch { return []; } })() };
@@ -9,26 +10,58 @@ const mvSave = () => { try { localStorage.setItem('ss-mv', JSON.stringify(mv.til
 
 function mvBuild() {
   const btn = document.createElement('button');
-  btn.id = 'btnMulti'; btn.className = 'btn ghost'; btn.textContent = 'Multiview'; btn.title = 'Watch 2–4 streams side by side';
+  btn.id = 'btnMulti'; btn.className = 'btn ghost'; btn.textContent = 'Multiview'; btn.title = 'Watch up to 9 streams side by side';
   $('#btnLayout').before(btn);
   btn.onclick = () => mvToggle();
 
   const wrap = document.createElement('section');
   wrap.id = 'multiview'; wrap.className = 'multiview'; wrap.hidden = true;
   wrap.innerHTML = `<div class="mv-bar"><span class="mv-title">Multiview</span>
-      <label>Tiles <select id="mvCount" class="optsel small"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Tiles <select id="mvCount" class="optsel small"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="9">9</option></select></label>
+      <label>Layout <select id="mvLayoutSel" class="optsel small"><option value="">—</option></select></label>
+      <button id="mvSaveLayout" class="btn ghost small" title="Save the tile count and streams under a name">Save as…</button>
+      <button id="mvDelLayout" class="btn ghost small" title="Delete the selected layout">Delete</button>
       <button id="mvPlayAll" class="btn small">Play all</button><button id="mvStopAll" class="btn ghost small">Stop all</button>
       <span class="spacer"></span><span class="muted mv-hint">Click 🔈 to listen to a tile · ⤢ opens it in the main player</span>
       <button id="mvClose" class="btn ghost small">Close</button></div>
     <div id="mvGrid" class="mv-grid"></div>`;
   document.querySelector('.layout').after(wrap);
-  for (let i = 0; i < 4; i++) mv.tiles.push(mvTile(i));
-  $('#mvCount').value = String(mv.count = Math.min(4, Math.max(2, +(localStorage.getItem('ss-mv-n') || 4) || 4)));
+  for (let i = 0; i < 9; i++) mv.tiles.push(mvTile(i));
+  { let n = 4; try { n = +(localStorage.getItem('ss-mv-n') || 4) || 4; } catch { } mv.count = [2, 3, 4, 6, 9].includes(n) ? n : 4; $('#mvCount').value = String(mv.count); }
   $('#mvCount').onchange = () => { mv.count = +$('#mvCount').value; try { localStorage.setItem('ss-mv-n', mv.count); } catch { } mvLayout(); };
   $('#mvPlayAll').onclick = () => mv.tiles.slice(0, mv.count).forEach(t => t.input.value.trim() && mvPlay(t));
   $('#mvStopAll').onclick = () => mv.tiles.forEach(mvStop);
   $('#mvClose').onclick = () => mvToggle(false);
+  $('#mvLayoutSel').onchange = () => mvLoadLayout($('#mvLayoutSel').value);
+  $('#mvSaveLayout').onclick = () => {
+    const name = (prompt('Name for this layout:', $('#mvLayoutSel').value || '') || '').trim();
+    if (!name) return;
+    const L = mvLayouts(); L[name] = { count: mv.count, urls: mv.tiles.map(t => t.input.value.trim()) };
+    try { localStorage.setItem('ss-mv-layouts', JSON.stringify(L)); } catch { }
+    mvRenderLayouts(name); toast && toast(`Layout "${name}" saved`);
+  };
+  $('#mvDelLayout').onclick = () => {
+    const name = $('#mvLayoutSel').value; if (!name) return;
+    const L = mvLayouts(); delete L[name];
+    try { localStorage.setItem('ss-mv-layouts', JSON.stringify(L)); } catch { }
+    mvRenderLayouts('');
+  };
+  mvRenderLayouts('');
   mvLayout();
+}
+function mvLayouts() { try { return JSON.parse(localStorage.getItem('ss-mv-layouts') || '{}'); } catch { return {}; } }
+function mvRenderLayouts(sel) {
+  const L = mvLayouts();
+  $('#mvLayoutSel').innerHTML = '<option value="">—</option>' + Object.keys(L).sort().map(n => `<option ${n === sel ? 'selected' : ''} value="${esc(n)}">${esc(n)}</option>`).join('');
+}
+function mvLoadLayout(name) {
+  const l = mvLayouts()[name]; if (!l) return;
+  mv.tiles.forEach(mvStop);
+  mv.tiles.forEach((t, i) => { t.input.value = (l.urls && l.urls[i]) || ''; });
+  mv.count = [2, 3, 4, 6, 9].includes(l.count) ? l.count : 4; $('#mvCount').value = String(mv.count);
+  try { localStorage.setItem('ss-mv-n', mv.count); } catch { }
+  mvSave(); mvLayout();
+  mv.tiles.slice(0, mv.count).forEach(t => t.input.value.trim() && mvPlay(t));
 }
 
 function mvTile(i) {
@@ -39,7 +72,7 @@ function mvTile(i) {
     <div class="mv-stage"><video playsinline muted></video><div class="mv-msg">Empty</div>
       <canvas class="mv-meter"></canvas>
       <div class="mv-tools"><button class="btn icon mv-listen" title="Listen to this tile">🔈</button><button class="btn icon mv-main" title="Open in the main player">⤢</button></div></div>
-    <div class="mv-stats"><span class="mv-eng">—</span><span class="mv-br">—</span><span class="mv-fps">—</span><span class="mv-drop">—</span><span class="mv-alert"></span></div>`;
+    <div class="mv-stats"><span class="mv-eng">—</span><span class="mv-br">—</span><span class="mv-fps">—</span><span class="mv-drop">—</span><span class="mv-lufs" title="Short-term loudness (3 s, LUFS)">—</span><span class="mv-alert"></span></div>`;
   $('#mvGrid').appendChild(el);
   const t = { i, id: 'tile' + (i + 1), el, input: el.querySelector('input'), video: el.querySelector('video'), msg: el.querySelector('.mv-msg'),
     meter: el.querySelector('.mv-meter'), mode: null, gen: 0, hls: null, player: null, pc: null, stream: null, timer: null,
@@ -49,7 +82,7 @@ function mvTile(i) {
   t.input.addEventListener('keydown', e => { if (e.key === 'Enter') mvPlay(t); });
   t.input.addEventListener('change', mvSave);
   el.querySelector('.mv-play').onclick = () => mvPlay(t);
-  el.querySelector('.mv-stop').onclick = () => mvStop(t);
+  el.querySelector('.mv-stop').onclick = () => { t.want = false; mvStop(t); };
   el.querySelector('.mv-listen').onclick = () => mvListen(mv.listen === i ? -1 : i);
   el.querySelector('.mv-main').onclick = () => { const u = t.input.value.trim(); if (!u) return; mvToggle(false); $('#url').value = u; updateBadge(); play(); };
   t.video.addEventListener('playing', () => { t.msg.hidden = true; mvAttachAudio(t); });
@@ -74,19 +107,42 @@ function mvToggle(on = !mv.open) {
   if (on && st.mode && !st.userStopped && !video.muted && mv.listen < 0) log('Multiview open: the main stream keeps playing underneath');
 }
 
-function mvEngine(url) {
+function mvEngine(url, t) {
   if (isWhep(url)) return 'whep';
-  if (isHls(url)) return 'hls';
+  if (isHls(url) && (st.settings.hlsEngine === 'browser' || (t && t.hlsBrowser === url) || st.ffAvailable === false)) return 'hls';
   return 'ffmpeg';
 }
+// reconnect a tile that lost its stream (5, 10, 20, 30 s… between attempts)
+function mvRetry(t, why) {
+  if (!t.want || t.retryTimer) return;
+  t.retries = (t.retries || 0) + 1;
+  const delay = Math.min(30, 5 * Math.pow(2, Math.min(3, t.retries - 1))) * 1000;
+  t.msg.hidden = false; t.msg.textContent = `${why} — reconnecting in ${delay / 1000} s`;
+  t.retryTimer = setTimeout(() => { t.retryTimer = null; if (t.want) mvPlay(t, true); }, delay);
+}
+// tile alarms reach the same outputs as the main alerts (throttled per tile)
+function mvAlert(t, alarm) {
+  const cat = alarm === 'SILENT' ? 'audio' : 'video';
+  if (pro.cfg.rules && pro.cfg.rules[cat] === false) return;
+  const text = `Multiview tile ${t.i + 1}: ${alarm} (${hostOf(t.input.value)})`;
+  addEvent('bad', text, { thumb: false });
+  const now = Date.now(); if (now - (t.lastNotify || 0) < 60000) return; t.lastNotify = now;
+  if (pro.cfg.notify) send({ type: 'notify', title: 'StreamScope: ALERT', text: `${text}${sessName() ? ' — ' + sessName() : ''}`, level: 'err' });
+  if (pro.cfg.sound && typeof window.alarm === 'function') window.alarm('bad');
+  if (pro.cfg.webhook) send({ type: 'webhook', url: pro.cfg.webhook, payload: { app: 'StreamScope', event: 'alert', session: sessName() || null, source: 'multiview', tile: t.i + 1, alarm, stream: t.input.value.split('?')[0], time: new Date().toISOString() } });
+}
 
-function mvPlay(t) {
+function mvPlay(t, isRetry = false) {
   const url = t.input.value.trim();
   if (!url) { t.input.focus(); return; }
+  clearTimeout(t.retryTimer); t.retryTimer = null;
+  if (!isRetry) { t.retries = 0; if (t.hlsBrowser !== url) t.hlsBrowser = null; }
   mvStop(t);
+  t.want = true;
   mvSave();
   const gen = ++t.gen;
-  t.mode = mvEngine(url);
+  t.mode = mvEngine(url, t);
+  t.framesSeen = false;
   Object.assign(t, { bw: [], prevQ: null, bytes: 0, prevBytes: 0, ffHost: null, ffPrev: null, rtcPrev: null, t: performance.now(), stalls: 0, noFrame: 0, black: 0, frozen: 0, silent: 0, prevLuma: null, alarm: '' });
   t.msg.hidden = false; t.msg.textContent = 'Connecting…';
   t.el.querySelector('.mv-eng').textContent = ({ hls: 'HLS', whep: 'WebRTC', ffmpeg: 'FFmpeg' })[t.mode];
@@ -95,7 +151,7 @@ function mvPlay(t) {
       xhrSetup: (xhr, u) => { const tok = tokenParam(url); if (tok && !/[?&]token=/.test(u) && new URL(u, url).host === new URL(url).host) xhr.open('GET', u + (u.includes('?') ? '&' : '?') + 'token=' + tok, true); } });
     t.hls = hls;
     hls.on(Hls.Events.FRAG_LOADED, (_, d) => { t.bytes += (d.payload && d.payload.byteLength) || (d.frag.stats && (d.frag.stats.loaded || d.frag.stats.total)) || 0; });
-    hls.on(Hls.Events.ERROR, (_, d) => { if (gen === t.gen && d.fatal) { t.msg.hidden = false; t.msg.textContent = 'Error: ' + d.details; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => gen === t.gen && hls.startLoad(), 3000); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError(); } });
+    hls.on(Hls.Events.ERROR, (_, d) => { if (gen === t.gen && d.fatal) { if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !t.recovered) { t.recovered = true; hls.recoverMediaError(); } else mvRetry(t, 'Error: ' + d.details); } });
     hls.loadSource(url); hls.attachMedia(t.video);
     t.video.play().catch(() => { });
   } else if (t.mode === 'ffmpeg') {
@@ -113,14 +169,14 @@ async function mvWhep(t, url, gen) {
   pc.addTransceiver('video', { direction: 'recvonly' }); pc.addTransceiver('audio', { direction: 'recvonly' });
   const ms = new MediaStream(); t.stream = ms;
   pc.ontrack = e => { ms.addTrack(e.track); t.video.srcObject = ms; t.video.play().catch(() => { }); if (e.track.kind === 'audio') mvAttachAudio(t); };
-  pc.onconnectionstatechange = () => { if (gen === t.gen && (pc.connectionState === 'failed' || pc.connectionState === 'disconnected')) { t.msg.hidden = false; t.msg.textContent = 'WebRTC ' + pc.connectionState; } };
+  pc.onconnectionstatechange = () => { if (gen === t.gen && pc.connectionState === 'failed') mvRetry(t, 'WebRTC failed'); };
   try {
     await pc.setLocalDescription(await pc.createOffer());
     await waitIceGathering(pc, 2000);
     const answer = await new Promise((resolve, reject) => { t.answerWait = { resolve, reject }; send({ type: 'whepOffer', id: t.id, url, sdp: pc.localDescription.sdp }); setTimeout(() => reject(new Error('no answer')), 15000); });
     if (gen !== t.gen) return;
     await pc.setRemoteDescription({ type: 'answer', sdp: answer });
-  } catch (e) { if (gen === t.gen) { t.msg.hidden = false; t.msg.textContent = 'WebRTC: ' + e.message; } }
+  } catch (e) { if (gen === t.gen) mvRetry(t, 'WebRTC: ' + e.message); }
 }
 
 function mvStop(t) {
@@ -131,7 +187,8 @@ function mvStop(t) {
   if (t.pc) { try { t.pc.close(); } catch { } t.pc = null; send({ type: 'whepStop', id: t.id }); }
   if (t.mode === 'ffmpeg') send({ type: 'ffStop', id: t.id });
   if (t.src) { try { t.src.disconnect(); } catch { } t.src = null; }
-  t.stream = null; t.mode = null; t.alarm = '';
+  t.stream = null; t.mode = null; t.alarm = ''; t.lufsS = null;
+  if (t.wk) { try { t.wk.disconnect(); } catch { } t.wk = null; }
   t.video.removeAttribute('src'); t.video.srcObject = null; try { t.video.load(); } catch { }
   t.msg.hidden = false; t.msg.textContent = 'Stopped';
   t.el.classList.remove('alarm');
@@ -148,16 +205,21 @@ if (host) host.addEventListener('message', e => {
     case 'ffReady': {
       if (t.mode !== 'ffmpeg') return;
       const gen = t.gen;
+      const pulled = /^https?:\/\//i.test(t.input.value.trim());   // HLS/HTTP: FFmpeg paces it; don't chase the live edge
       const p = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: m.streamUrl }, {
-        enableWorker: false, enableStashBuffer: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 2.0, liveBufferLatencyMinRemain: 0.6,
+        enableWorker: false, enableStashBuffer: false, lazyLoad: false, liveBufferLatencyChasing: !pulled, liveBufferLatencyMaxLatency: pulled ? 12 : 2.0, liveBufferLatencyMinRemain: pulled ? 3 : 0.6,
         autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 20, autoCleanupMinBackwardDuration: 10 });
       t.player = p;
-      p.on(mpegts.Events.ERROR, (type, detail) => { if (gen === t.gen) { t.msg.hidden = false; t.msg.textContent = 'Stream interrupted (' + detail + ')'; } });
+      p.on(mpegts.Events.ERROR, (type, detail) => { if (gen === t.gen) mvRetry(t, 'Stream interrupted (' + detail + ')'); });
       p.attachMediaElement(t.video); p.load(); t.video.play().catch(() => { });
       break;
     }
     case 'ffStats': t.ffHost = m; break;
-    case 'ffExit': if (t.mode === 'ffmpeg') { t.msg.hidden = false; t.msg.textContent = 'Stream lost'; t.alarm = 'NO SIGNAL'; } break;
+    case 'ffExit':
+      if (t.mode !== 'ffmpeg') break;
+      if (!t.framesSeen && isHls(t.input.value.trim()) && !t.hlsBrowser) { t.hlsBrowser = t.input.value.trim(); log(`Tile ${t.i + 1}: FFmpeg couldn't open this HLS link; using the browser engine`, 'warn'); mvPlay(t, true); break; }
+      t.alarm = 'NO SIGNAL'; mvRetry(t, 'Stream lost');
+      break;
     case 'ffUnavailable': t.msg.hidden = false; t.msg.textContent = 'FFmpeg unavailable: ' + (m.reason || ''); break;
     case 'whepAnswer': if (t.answerWait) { t.answerWait.resolve(m.sdp); t.answerWait = null; } break;
     case 'whepError': if (t.answerWait) { t.answerWait.reject(new Error(m.message)); t.answerWait = null; } break;
@@ -183,6 +245,28 @@ function mvAttachAudio(t) {
     t.an.forEach(a => { a.fftSize = 1024; });
     t.buf = new Float32Array(1024);
     t.src.connect(split); split.connect(t.an[0], 0); split.connect(t.an[1], 1);
+    mvLoudness(t);
+  } catch { }
+}
+// BS.1770 short-term loudness per tile, from the same meter worklet the main player uses (light mode: no true peak)
+async function mvLoudness(t) {
+  try {
+    if (!mv.wkReady) mv.wkReady = mv.ctx.audioWorklet.addModule('audio-meter-worklet.js');
+    await mv.wkReady;
+    if (!t.src) return;
+    if (t.wk) try { t.wk.disconnect(); } catch { }
+    const node = new AudioWorkletNode(mv.ctx, 'meter-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCountMode: 'max' });
+    node.port.postMessage({ light: true });
+    const sink = mv.sink || (mv.sink = (() => { const g = mv.ctx.createGain(); g.gain.value = 0; g.connect(mv.ctx.destination); return g; })());
+    const blocks = [];
+    node.port.onmessage = e => {
+      const b = e.data, w = b.ch >= 6 ? [1, 1, 1, 0, 1.41, 1.41] : null;
+      let k = 0; b.kms.forEach((v, i) => { k += v * (w ? (w[i] ?? 1) : 1); });
+      blocks.push(k); if (blocks.length > 30) blocks.shift();
+      if (blocks.length >= 10) { const p = blocks.reduce((a, v) => a + v, 0) / blocks.length; t.lufsS = p > 0 ? -0.691 + 10 * Math.log10(p) : -Infinity; }
+    };
+    t.src.connect(node); node.connect(sink);
+    t.wk = node;
   } catch { }
 }
 function mvListen(i) {
@@ -215,6 +299,7 @@ function mvPoll(t, gen) {
   }
   const fps = Math.max(0, dTot - dDrop) / dt;
   const live = v.readyState >= 2 && !v.paused;
+  if (dTot > 0) { t.framesSeen = true; if (t.retries) { t.retries = 0; } t.msg.hidden = true; }
   t.noFrame = live && dTot === 0 ? t.noFrame + 1 : 0;
 
   // black / frozen picture
@@ -240,8 +325,12 @@ function mvPoll(t, gen) {
   t.silent = live && t.an && peak < Math.pow(10, (st.settings.silenceDb ?? -60) / 20) ? t.silent + 1 : 0;
 
   const alarm = t.alarm === 'NO SIGNAL' ? t.alarm : t.noFrame >= 3 ? 'STALLED' : t.black >= 3 ? 'BLACK' : t.frozen >= 4 ? 'FROZEN' : t.silent >= 5 ? 'SILENT' : '';
-  if (alarm && alarm !== t.lastAlarm) addEvent && addEvent('bad', `Multiview tile ${t.i + 1}: ${alarm} (${hostOf(t.input.value)})`, { thumb: false });
+  if (alarm && alarm !== t.lastAlarm) mvAlert(t, alarm);
+  else if (!alarm && t.lastAlarm) addEvent('good', `Multiview tile ${t.i + 1}: ${t.lastAlarm.toLowerCase()} cleared`);
   t.lastAlarm = alarm;
+  if (t.noFrame >= 20 && t.mode !== 'whep') mvRetry(t, 'No new frames for 20 s');   // stuck: start it again
+  const L = t.lufsS;
+  t.el.querySelector('.mv-lufs').textContent = L != null && isFinite(L) ? `${L.toFixed(1)} LUFS` : L === -Infinity ? 'silent' : '—';
   t.el.classList.toggle('alarm', !!alarm);
   t.el.querySelector('.mv-alert').textContent = alarm;
   t.el.querySelector('.mv-br').textContent = bps != null ? fmt.bps(bps) : '—';

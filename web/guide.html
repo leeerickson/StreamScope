@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamScope Guide</title>
+<style>
+:root{--bg:#fbfbfa;--surface:#ffffff;--text:#1d1d1f;--muted:#5e5e66;--line:#e5e5e7;--accent:#2f6fde;--good:#0a7a2f;--warn:#9a5b00;--bad:#c62828;--code:#f2f2f4;
+  --font:-apple-system,"Segoe UI",system-ui,Roboto,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141414;--surface:#1c1c1c;--text:#ececec;--muted:#a2a2a8;--line:#2e2e30;--accent:#6aa0ff;--good:#4cc46a;--warn:#e6a700;--bad:#ff6b6b;--code:#262628}}
+:root[data-theme="dark"]{--bg:#141414;--surface:#1c1c1c;--text:#ececec;--muted:#a2a2a8;--line:#2e2e30;--accent:#6aa0ff;--good:#4cc46a;--warn:#e6a700;--bad:#ff6b6b;--code:#262628}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.6 var(--font)}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1180px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px 40px;border-right:1px solid var(--line);font-size:13.5px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a:hover{color:var(--text);background:var(--code)}
+nav .h{font-weight:600;color:var(--text);margin:12px 0 2px;padding:0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+main{padding:32px 40px 80px;min-width:0}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:17px;margin:0 0 28px;max-width:62ch}
+h2{font-size:22px;margin:48px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 6px}
+p,li{max-width:72ch}
+code,kbd{font-family:var(--mono);font-size:.9em;background:var(--code);padding:1px 5px;border-radius:4px}
+kbd{border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:14.5px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--code);font-weight:600;white-space:nowrap}
+td:first-child{font-weight:600;white-space:nowrap;width:1%}
+tr:last-child td{border-bottom:0}
+.note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;margin:14px 0;max-width:72ch}
+.warn{border-left-color:var(--warn)}
+.g{color:var(--good);font-weight:600}.w{color:var(--warn);font-weight:600}.b{color:var(--bad);font-weight:600}
+.top{position:fixed;right:18px;bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted);text-decoration:none}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:16px}main{padding:20px 16px 60px}}
+@media print{nav,.top{display:none}.wrap{display:block}h2{break-before:page}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <div class="h">Start</div>
+  <a href="#start">Getting started</a><a href="#screen">The screen</a><a href="#engines">Playback engines</a>
+  <div class="h">Reading the data</div>
+  <a href="#health">Health score &amp; tiles</a><a href="#connection">Connection</a><a href="#bandwidth">Bandwidth</a><a href="#network">Network path</a>
+  <a href="#stream">Stream</a><a href="#ffmpeg">FFmpeg</a><a href="#hls">HLS</a><a href="#playback">Playback health</a><a href="#srt">SRT link</a>
+  <a href="#ts">Transport stream (ETR 290)</a><a href="#encoding">Encoding</a><a href="#picture">Picture</a><a href="#thispc">This PC</a>
+  <a href="#ads">Ad markers &amp; metadata</a>
+  <div class="h">Audio &amp; captions</div>
+  <a href="#audio">Audio meters &amp; loudness</a><a href="#compliance">Audio compliance</a><a href="#scope">Phase scope &amp; spectrum</a><a href="#captions">Captions</a>
+  <div class="h">Working with it</div>
+  <a href="#graphs">Graphs</a><a href="#alerts">Alerts &amp; events</a><a href="#record">Recording, clips &amp; snapshots</a><a href="#report">Session report</a>
+  <a href="#sessions">Sessions &amp; file locations</a><a href="#multiview">Multiview</a><a href="#unattended">Watch list &amp; tray</a><a href="#remote">Phone status page</a>
+  <a href="#panels">Arranging panels</a><a href="#performance">Performance</a><a href="#updates">Updates</a><a href="#options">Options reference</a>
+  <div class="h">Help</div>
+  <a href="#diagnosis">Diagnosis messages</a><a href="#trouble">Troubleshooting</a><a href="#keys">Keyboard</a><a href="#glossary">Glossary</a>
+</nav>
+<main>
+<h1>StreamScope Guide</h1>
+<p class="lead">StreamScope plays live streams (HLS, SRT, WebRTC/WHEP, RTSP, RTMP, UDP, files) and measures everything about them: network, picture,
+sound, captions, ad markers and your PC. This guide explains how to use it and what every number means.</p>
+
+<h2 id="start">Getting started</h2>
+<ol>
+  <li><b>First run.</b> Unzip and run <code>StreamScope.exe</code>. If Windows warns about the publisher, run <code>cert\Install-StreamScope-Certificate.cmd</code> once (it trusts StreamScope's signing certificate), then start StreamScope again.</li>
+  <li><b>Name the session</b> (optional) in the box next to the logo, e.g. <i>Evening News</i>. Files you save go in a folder with that name, and alerts and reports carry it.</li>
+  <li><b>Paste a stream URL</b> into the address box and press <kbd>Enter</kbd> or <b>Play</b>. Or <b>Open file…</b> for a local file.</li>
+  <li>Leave the engine menu on <b>Auto</b>; StreamScope picks the best engine for the link (see <a href="#engines">Playback engines</a>).</li>
+  <li>Watch the <b>Stream health</b> score and the <b>Diagnosis</b> line. Green is fine; when something is wrong, Diagnosis says what and what to change.</li>
+</ol>
+<div class="note">For SRT links a bar appears under the address with <b>Latency</b>, <b>Passphrase</b>, <b>Key length</b> and <b>Stream ID</b>. StreamScope connects as an SRT <i>caller</i>, so the sender must be in <i>listener</i> mode.</div>
+
+<h2 id="screen">The screen</h2>
+<h3>Top bar</h3>
+<table><tr><th>Item</th><th>What it does</th></tr>
+<tr><td>Version</td><td>Small grey number after “StreamScope”. Hover to see the interface version too.</td></tr>
+<tr><td>Session name</td><td>Names this monitoring session: used for the folder and file names of everything you save, and shown in alerts, webhooks, reports and the phone page. Recent names are suggested.</td></tr>
+<tr><td>Engine badge</td><td>Left of the address: the engine that will play (or is playing) the link.</td></tr>
+<tr><td>Engine menu</td><td><b>Auto</b> (recommended), <b>VLC</b>, <b>Browser</b> or <b>FFmpeg</b>: forces an engine for this stream.</td></tr>
+<tr><td>Play / Stop / Open file…</td><td>Start, stop, or play a local file.</td></tr>
+<tr><td>Log / Options</td><td>In the Data view these open the event log and the settings as a side drawer.</td></tr>
+<tr><td>Multiview</td><td>Up to 9 streams side by side (<a href="#multiview">Multiview</a>).</td></tr>
+<tr><td>Video view / Data view</td><td>Switches between a big picture with a tabbed side panel, and a wall of all data with a smaller picture.</td></tr>
+<tr><td>Help</td><td>Opens this guide.</td></tr></table>
+<h3>Control bar (under the picture)</h3>
+<table><tr><th>Control</th><th>What it does</th></tr>
+<tr><td>❚❚ / 🔊 / volume</td><td>Pause, mute and volume. Meters always measure the stream <i>before</i> the volume control.</td></tr>
+<tr><td>Mini meter + CLIP</td><td>Left/right peak level; CLIP lights when the audio hit full scale in the last 3 s. Click the meter for the Audio tab.</td></tr>
+<tr><td>CC</td><td>Shows captions on the picture.</td></tr>
+<tr><td>● Rec</td><td>Records the stream to a file (<a href="#record">Recording</a>). While recording it turns red and a “● REC 0:12:41 · 450 MB” badge appears.</td></tr>
+<tr><td>Snap</td><td>Saves a picture of the current frame (<kbd>Ctrl</kbd>+<kbd>S</kbd>).</td></tr>
+<tr><td>CSV</td><td>Writes one row of statistics per second to a CSV file (badge “● CSV”).</td></tr>
+<tr><td>Report</td><td>Saves the HTML <a href="#report">session report</a> and opens it. Right-click: copies a text summary to the clipboard.</td></tr>
+<tr><td>Full</td><td>Fullscreen (<kbd>F11</kbd>, <kbd>Esc</kbd> to leave).</td></tr></table>
+<h3>Status bar</h3>
+<p>Left: what StreamScope is doing. Right: bitrate, frame rate and health, then a <b>CPU / GPU / RAM</b> readout for your PC (green = headroom, yellow = busy, red = near the limit; hover for details, click for the <a href="#thispc">This PC</a> panel).</p>
+<h3>Confirmations</h3>
+<p>Saving anything (snapshot, recording, clip, report, CSV, transcript) shows a small message at the bottom right with a <b>Show</b> button that opens the folder with the file selected. A red message means the save failed and says why.</p>
+
+<h2 id="engines">Playback engines</h2>
+<table><tr><th>Engine</th><th>Used for</th><th>Notes</th></tr>
+<tr><td>FFmpeg</td><td>HLS (default) and SRT (default); any link when chosen in the menu</td><td>FFmpeg receives the stream, passes the video through untouched and converts the audio to AAC, so any audio format plays (Dolby AC-3/E-AC-3, MP2…). Gives captions, recording without re-encoding, transport-stream analysis, SRT link statistics and ad-marker reading. HLS is read at real-time speed with a 6 s cushion for smooth playback.</td></tr>
+<tr><td>Browser (hls.js)</td><td>HLS when FFmpeg can't open the link, or when chosen</td><td>Lowest CPU use. Some links need their token on every request; if FFmpeg can't play a link, StreamScope switches to this engine automatically.</td></tr>
+<tr><td>WebRTC (WHEP)</td><td>URLs ending in <code>.whep</code>, containing <code>/whep</code> or starting with <code>whep://</code></td><td>Sub-second latency. No captions; picture analysis is off for WebRTC (it can stop the picture from displaying in WebView2), freezes come from WebRTC's own statistics.</td></tr>
+<tr><td>VLC</td><td>RTSP, RTMP, UDP, files and anything else</td><td>Widest format support. VLC draws the picture itself, so picture checks and thumbnails aren't available; audio meters work through StreamScope's audio tap (including real 5.1).</td></tr></table>
+<p><b>Automatic switches:</b> if the browser engine can't decode a stream's audio (Dolby, DTS) or decodes it to silence, StreamScope switches to FFmpeg; if FFmpeg can't open an HLS link, it switches to the browser engine. The Log always says why.</p>
+
+<h2 id="health">Health score &amp; tiles</h2>
+<p>The <b>Stream health</b> gauge (0–100) starts at 100 and loses points for: dropped frames, stalls/rebuffering, unstable bitrate, packet loss, RTP jitter (WebRTC), corrupted packets and discontinuities, lost audio, audio silence (5 s+), recent clipping, missing captions, VLC timing trouble, and SRT latency set below 4× the round-trip time. Labels: <span class="g">Excellent ≥ 90</span>, <span class="g">Good ≥ 75</span>, <span class="w">Fair ≥ 55</span>, <span class="b">Poor ≥ 35</span>, <span class="b">Bad</span>.</p>
+<table><tr><th>Tile</th><th>Meaning</th></tr>
+<tr><td>Bitrate</td><td>Data received in the last second; below it, 60-second average and session peak.</td></tr>
+<tr><td>Frame rate</td><td>Frames actually shown per second; below it, resolution and the stream's nominal frame rate.</td></tr>
+<tr><td>Latency (RTT)</td><td>Network round trip to the server (WebRTC: ICE; SRT: SRT's own measurement; others: a probe). For HLS this tile shows <i>Segment TTFB</i>: time to the first byte of a segment.</td></tr>
+<tr><td>Packet loss</td><td>Loss over 60 s. FFmpeg engine: <i>TS errors (60 s)</i>, i.e. continuity errors = lost transport packets. HLS: <i>Live latency</i>, how far behind live you are.</td></tr>
+<tr><td>Dropped frames</td><td>Frames the player had to skip (the PC or decoder couldn't keep up), as a percentage.</td></tr></table>
+
+<h2 id="connection">Connection</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Engine</td><td>Which engine is playing.</td></tr><tr><td>State</td><td>Connecting, Playing, Buffering, Paused, Stopped, Error.</td></tr>
+<tr><td>Protocol / Host</td><td>Detected protocol and server.</td></tr><tr><td>Uptime</td><td>How long the stream has played (reconnects included).</td></tr>
+<tr><td>Startup time</td><td>Seconds from Play to the first frame. Under 2 s is good for live.</td></tr>
+<tr><td>Reconnects</td><td>Automatic reconnections after drops (Options → Playback → Auto-reconnect).</td></tr>
+<tr><td>Buffer</td><td>How much is buffered ahead (VLC: fill level; others: seconds).</td></tr></table>
+
+<h2 id="bandwidth">Bandwidth</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Throughput now</td><td>Bits received in the last second (including protocol overhead where measurable).</td></tr>
+<tr><td>Average / Min-max (60 s)</td><td>The last minute. HLS arrives in bursts per segment, so its per-second figure swings; use the average.</td></tr>
+<tr><td>Peak / Session average</td><td>Highest one-second value, and the average since Play.</td></tr>
+<tr><td>Stability</td><td>Coefficient of variation (CV) of the bitrate over 60 s. Under 25 % is stable; constant-bitrate streams are near 0 %.</td></tr>
+<tr><td>Downloaded</td><td>Total data received.</td></tr>
+<tr><td>Available (est.)</td><td>Estimated spare network capacity (WebRTC's estimate; SRT's link-capacity estimate).</td></tr></table>
+
+<h2 id="network">Network path</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Round-trip time</td><td>Time for a packet to reach the server and come back.</td></tr>
+<tr><td>Network jitter</td><td>Variation in packet arrival time. Under 30 ms is good for live video.</td></tr>
+<tr><td>Packet loss (60 s) / total</td><td>Packets that never arrived. Above 1–2 % causes visible damage unless the protocol resends them (SRT does).</td></tr>
+<tr><td>NACK / PLI / FIR</td><td>WebRTC repair requests: resend packets (NACK), send a new keyframe (PLI/FIR). Rising counts mean loss.</td></tr>
+<tr><td>Route</td><td>The path: e.g. WebRTC candidate types (host / srflx / relay via TURN) or “SRT (libsrt) → FFmpeg → browser”.</td></tr></table>
+
+<h2 id="stream">Stream</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Payload bitrate</td><td>Media data without protocol overhead.</td></tr>
+<tr><td>Video codec / Resolution / Frame rate</td><td>As reported by the decoder.</td></tr>
+<tr><td>Decoder</td><td>Hardware or software decoding.</td></tr>
+<tr><td>Audio codec / format</td><td>Codec, sample rate and channels. With FFmpeg the audio shows “re-encoded by FFmpeg” (AAC).</td></tr>
+<tr><td>Overhead</td><td>Protocol overhead as a share of the total.</td></tr></table>
+
+<h2 id="ffmpeg">FFmpeg</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Input speed</td><td>FFmpeg's processing speed. Below 1× for a live stream means it arrives slower than real time (network can't keep up).</td></tr>
+<tr><td>Player buffer</td><td>Seconds of media buffered in the player. Steady is good; draining to 0 causes stalls.</td></tr>
+<tr><td>TS continuity errors</td><td>Missing MPEG-TS packets (60 s / total): data lost on the way.</td></tr>
+<tr><td>Corrupt packets / Timestamp warnings</td><td>Damaged packets, and timestamp jumps FFmpeg had to correct.</td></tr>
+<tr><td>Audio / Video processing</td><td>What FFmpeg does with each (audio to AAC with gap correction; video passed through, or re-encoded to H.264 if that option is on).</td></tr>
+<tr><td>FFmpeg build</td><td>FFmpeg version.</td></tr></table>
+
+<h2 id="hls">HLS</h2>
+<p>Shown when the browser engine plays HLS.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Playlist</td><td>Live or VOD, segment format (MPEG-TS / fMP4), target segment length.</td></tr>
+<tr><td>Live latency</td><td>How far behind the live edge playback is.</td></tr>
+<tr><td>Buffer ahead</td><td>Seconds downloaded but not yet played.</td></tr>
+<tr><td>Segment duration / load time / download speed</td><td>Segments must download faster than they play: download speed should be well above 1× real time.</td></tr>
+<tr><td>Quality level / switches</td><td>Current rendition and how often the player changed quality.</td></tr>
+<tr><td>Segment errors</td><td>Failed downloads (HTTP errors, timeouts).</td></tr></table>
+
+<h2 id="playback">Playback health</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Diagnosis</td><td>The most likely problem in plain language, with what to change (see <a href="#diagnosis">Diagnosis messages</a>).</td></tr>
+<tr><td>VLC timing warnings</td><td>VLC's late-picture / clock warnings in the last minute (choppy VLC playback).</td></tr>
+<tr><td>Rendered / Decoded FPS</td><td>Frames shown vs decoded. Decoded but not rendered = display or GPU problem.</td></tr>
+<tr><td>Dropped frames / Audio loss</td><td>Video frames skipped; audio samples concealed or lost.</td></tr>
+<tr><td>Corrupted packets / Discontinuities</td><td>Damaged data and timeline jumps.</td></tr>
+<tr><td>Stalls / freezes, Stall time, Rebuffer ratio</td><td>How often and how long playback stopped, and stall time as a share of total time (under 1 % is good).</td></tr></table>
+
+<h2 id="srt">SRT link</h2>
+<p>With the FFmpeg engine, StreamScope receives SRT itself (libsrt) and shows the real link statistics. SRT resends lost packets as long as there's time before they must play: that time is the <b>latency</b> setting.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>SRT state</td><td>Connected, or why not.</td></tr>
+<tr><td>SRT round trip</td><td>RTT measured by SRT.</td></tr>
+<tr><td>Link capacity (est.)</td><td>SRT's estimate of the path capacity. If the stream bitrate gets close to it, expect loss.</td></tr>
+<tr><td>Receive rate</td><td>Current receiving bitrate.</td></tr>
+<tr><td>Lost / recovered (60 s)</td><td>Packets missing on arrival and retransmissions received. Loss that is recovered in time is invisible.</td></tr>
+<tr><td>Unrecoverable drops</td><td>Packets that arrived too late even after resending: visible/audible damage. <b>Raise SRT latency.</b></td></tr>
+<tr><td>Late packets</td><td>Packets that arrived after their play time and were ignored.</td></tr>
+<tr><td>Receive buffer</td><td>Time and space in SRT's buffer.</td></tr>
+<tr><td>Negotiated latency</td><td>Latency agreed with the sender, and its ratio to RTT. Aim for ≥ 4× RTT.</td></tr>
+<tr><td>Decryption</td><td>Packets that failed to decrypt (wrong passphrase).</td></tr></table>
+
+<h2 id="ts">Transport stream (ETR 290)</h2>
+<p>MPEG-TS health according to ETSI TR 101 290, the broadcast standard. Priority-1 errors make a stream undecodable; priority-2 errors affect timing and quality. Each row shows the last 60 s and the session total.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>TS analysis</td><td>Packets analysed, whether the received stream or FFmpeg's output is analysed, and whether priority-1 errors were seen.</td></tr>
+<tr><td>1.1 Sync</td><td>Loss of TS packet synchronisation / bad sync bytes.</td></tr>
+<tr><td>1.3 PAT</td><td>Program Association Table missing for &gt; 0.5 s or broken.</td></tr>
+<tr><td>1.4 Continuity</td><td>Continuity-counter errors = lost or out-of-order packets.</td></tr>
+<tr><td>1.5 PMT</td><td>Program Map Table missing or broken.</td></tr>
+<tr><td>1.6 PID missing</td><td>A stream listed in the PMT absent for &gt; 5 s.</td></tr>
+<tr><td>2.1 Transport error</td><td>Error flag set by the sender or modulator.</td></tr>
+<tr><td>2.2 CRC</td><td>Table checksum errors.</td></tr>
+<tr><td>2.3 PCR repetition</td><td>Clock references (PCR) more than 40 ms apart.</td></tr>
+<tr><td>PCR discontinuity</td><td>Clock jumps not flagged as intended.</td></tr>
+<tr><td>PCR arrival jitter</td><td>How unevenly clock references arrive (network jitter seen by a decoder). Under 10 ms is good.</td></tr>
+<tr><td>Mux rate / null</td><td>Total TS bitrate and the share of null (padding) packets.</td></tr>
+<tr><td>PIDs</td><td>Elementary streams with their codec and bitrate (hover for all).</td></tr></table>
+
+<h2 id="encoding">Encoding</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Codec / profile / level</td><td>E.g. “H.264 High · level 4.2”, decoded from the stream or the HLS codec string.</td></tr>
+<tr><td>Pixel format / Color</td><td>Chroma format (yuv420p…), color space / primaries / transfer and range (limited/full).</td></tr>
+<tr><td>HDR</td><td>SDR, HDR10/PQ or HLG. HDR looks washed out on SDR-only screens.</td></tr>
+<tr><td>Scan</td><td>Progressive or interlaced.</td></tr>
+<tr><td>GOP (keyframe interval)</td><td>Time between keyframes. 1–2 s is typical for live; long intervals slow startup and error recovery.</td></tr>
+<tr><td>Rate control</td><td>CBR-like or VBR, from how much the video bitrate varies.</td></tr>
+<tr><td>A/V offset (mux)</td><td>Audio timestamp minus video timestamp as multiplexed. Large values mean big encoder buffering.</td></tr>
+<tr><td>Encoder QP</td><td>WebRTC: average quantizer of decoded frames (lower = better quality; above ~35 = heavily compressed).</td></tr>
+<tr><td>Format changes</td><td>Resolution / frame-rate / codec changes during the session (also logged as events).</td></tr></table>
+
+<h2 id="picture">Picture</h2>
+<p>Pixel checks of the decoded picture, once a second (FFmpeg and browser engines; not VLC; WebRTC shows freezes from its statistics).</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Black picture</td><td>Very dark, flat picture for 3 s → alarm.</td></tr>
+<tr><td>Frozen picture</td><td>Frames keep arriving but the picture doesn't change for 4 s (frozen encoder or a still slate) → alarm.</td></tr>
+<tr><td>Blockiness</td><td>Edge strength on the 8-pixel coding grid vs elsewhere: 1.0 = clean, &gt; 1.3 some blocking, &gt; 1.6 visible blocks (low bitrate or errors). Graphics and test patterns read high and are labelled as such.</td></tr>
+<tr><td>Sharpness</td><td>Detail in the centre of the picture. Content-dependent: compare the same feed over time; a sudden drop means blur or a lower-quality source.</td></tr>
+<tr><td>Brightness / contrast</td><td>Average and spread of brightness (0–255).</td></tr>
+<tr><td>Frame cadence</td><td>Whether frames are evenly spaced. “Uneven” = judder (frame-rate conversion or timing problems).</td></tr>
+<tr><td>Presented FPS</td><td>Frames shown, and frames skipped by the display.</td></tr></table>
+
+<h2 id="thispc">This PC</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>CPU (system / app)</td><td>Whole-PC CPU use, and StreamScope's own (including its browser and FFmpeg processes).</td></tr>
+<tr><td>GPU (3D / decode)</td><td>Busiest 3D engine and video-decode engine; StreamScope's share.</td></tr>
+<tr><td>Memory</td><td>Memory in use and StreamScope's share.</td></tr>
+<tr><td>Network adapter / Adapter traffic</td><td>Link type and speed; all traffic received by the adapter vs the stream. Much more than the stream = other downloads compete.</td></tr>
+<tr><td>Wi-Fi</td><td>Signal %, RSSI (dBm), link rate and network name. Below 45 % causes loss.</td></tr>
+<tr><td>Performance mode</td><td>Which performance settings are active.</td></tr>
+<tr><td>Bottleneck</td><td><i>This PC</i> (CPU/GPU/memory near the limit), <i>Network / source</i>, or <i>None: PC has headroom</i>.</td></tr></table>
+
+<h2 id="ads">Ad markers &amp; metadata</h2>
+<p>With the FFmpeg engine, StreamScope reads broadcast metadata from the original stream: <b>SCTE-35</b> splice messages (ad breaks, programme boundaries) inside MPEG-TS, HLS playlist cue tags (<code>EXT-X-CUE-OUT/IN</code>, <code>EXT-X-DATERANGE</code> with SCTE35, <code>EXT-OATCLS-SCTE35</code>), and <b>timed ID3</b> tags.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>SCTE-35 markers</td><td>How many markers were decoded, and whether the stream carries a SCTE-35 PID.</td></tr>
+<tr><td>Ad break</td><td><span class="w">IN BREAK</span> with elapsed / announced duration, or <i>Programme</i>. “Overrun” means the break passed its duration without a return marker.</td></tr>
+<tr><td>Last marker</td><td>Time and description, e.g. “Ad break starts (splice insert #1207959695), 60.3 s” or “Provider placement opportunity start, 307 s”.</td></tr>
+<tr><td>ID3 metadata / Last ID3</td><td>Number of ID3 tags and the latest one (e.g. encoder timestamps, song titles, custom TXXX/PRIV data).</td></tr>
+<tr><td>Behind encoder clock</td><td>If the encoder puts its wall-clock time in ID3, how many seconds after that time StreamScope received the segment. Playback adds the player buffer. Needs an accurate PC clock.</td></tr>
+<tr><td>HLS relay</td><td>StreamScope's local HLS relay for FFmpeg: requests, errors, and whether the link's token is added to every request.</td></tr></table>
+<p>Ad markers are also listed under the panel and in the Events timeline (switch this off in Options → Alerts → <i>Ad markers in Events</i>).</p>
+
+<h2 id="audio">Audio meters &amp; loudness</h2>
+<p>The <b>Audio</b> tab (and the meter panel in the Data view) shows peak meters per channel (5.1 shows L R C LFE Ls Rs), with green/yellow/red zones at −18 and −6 dBFS and a white peak-hold line.</p>
+<table><tr><th>Readout</th><th>Meaning</th></tr>
+<tr><td>Momentary</td><td>Loudness over the last 0.4 s (LUFS, ITU-R BS.1770).</td></tr>
+<tr><td>Short-term</td><td>Loudness over the last 3 s: what you “hear” as loudness.</td></tr>
+<tr><td>Integrated</td><td>Programme loudness since Play (gated). The red/green dot compares it with the target in Options.</td></tr>
+<tr><td>Range (LRA)</td><td>Loudness range in LU: how much the loudness varies (speech ~5–10 LU, films more).</td></tr></table>
+<h3>Audio details</h3>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>VLC audio sync</td><td>VLC engine: how StreamScope keeps its audio output aligned with VLC's clock.</td></tr>
+<tr><td>Sample peak (max) / Peak now</td><td>Highest sample level (dBFS) since Play / in the last 100 ms.</td></tr>
+<tr><td>RMS</td><td>Average signal level per channel.</td></tr>
+<tr><td>Balance (L−R)</td><td>Level difference between left and right.</td></tr>
+<tr><td>Phase correlation</td><td>+1 = mono-like, 0 = wide stereo, negative = out of phase (cancels in mono).</td></tr>
+<tr><td>Clipping / Silence</td><td>Samples at full scale; time below the silence threshold.</td></tr>
+<tr><td>Format / Measured by</td><td>Channels and rate; whether measured in the browser (Web Audio) or by the VLC tap.</td></tr></table>
+
+<h2 id="compliance">Audio compliance</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Compliance</td><td>PASS/FAIL against the target in Options: <b>EBU R128</b> (−23 LUFS ±1 LU, true peak ≤ −1 dBTP) or <b>ATSC A/85</b> (−24 LKFS ±2, ≤ −2 dBTP). Needs 30 s of audio.</td></tr>
+<tr><td>True peak (max / now)</td><td>Peak level between samples (4× oversampled, BS.1770-4), in dBTP. This is what clips after encoding or conversion.</td></tr>
+<tr><td>Integrated vs target</td><td>Programme loudness and its difference from the target.</td></tr>
+<tr><td>Channels</td><td>Layout, and checks for a silent channel or dual mono (L = R).</td></tr>
+<tr><td>Polarity / phase</td><td>Persistent negative correlation = one channel's polarity is probably inverted; mono listeners lose audio.</td></tr>
+<tr><td>Clicks / dropouts</td><td>Sudden sample jumps (clicks), and short runs of exact digital silence inside audio (lost packets, sync slips).</td></tr>
+<tr><td>DC offset</td><td>A constant offset in the signal (faulty equipment).</td></tr></table>
+
+<h2 id="scope">Phase scope &amp; spectrum</h2>
+<p><b>Goniometer</b> (left): each dot is a moment of audio. A vertical line = mono; a wide cloud = stereo; a horizontal line = left and right out of phase. <b>Spectrum</b> (right): energy from 20 Hz to 20 kHz on a log scale; useful for spotting hum (a spike at 50/60 Hz), missing highs (dull, low-bitrate audio) or tones.</p>
+
+<h2 id="captions">Captions</h2>
+<p>StreamScope finds CEA-608/708 captions embedded in the video (FFmpeg and browser engines) and WebVTT subtitles in HLS. The live box shows the current caption; the transcript lists every caption change (<b>Save transcript</b> writes it to a text file). Choose the track in the menu at the top right of the panel.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Caption status</td><td>Present, Looking…, None detected, or missing (gap).</td></tr>
+<tr><td>Caption format / tracks</td><td>CEA-608/708 in the video, WebVTT; available tracks.</td></tr>
+<tr><td>Last caption</td><td>How long since the caption last changed.</td></tr>
+<tr><td>Captions / min, Words / min</td><td>Caption activity. Live speech captions run ~120–180 words/min.</td></tr>
+<tr><td>Coverage (5 min)</td><td>Share of time a caption was on screen.</td></tr>
+<tr><td>Longest gap</td><td>Longest time without captions, and gap alerts. An alert fires when captions stop for the time set in Options while audio is present.</td></tr></table>
+
+<h2 id="graphs">Graphs</h2>
+<p>The last 2 minutes of <b>Bandwidth</b> (network and payload), <b>Frames per second</b> (rendered and dropped), <b>Latency</b> (RTT and jitter), <b>Loudness</b> (momentary and short-term) and <b>Health &amp; buffer</b>. Hover a graph for exact values. Click a graph's title to collapse it.</p>
+
+<h2 id="alerts">Alerts &amp; events</h2>
+<p>StreamScope watches for problems and raises an alert when one lasts long enough: playback stalled, frozen or black picture, audio silent / clipping / out of phase / channel silent, loudness or true peak out of spec, packet loss, SRT unrecoverable drops, transport-stream errors, captions missing, PC overloaded, weak Wi-Fi, low health, and Multiview tile alarms.</p>
+<ul>
+  <li><b>Events panel:</b> a timeline with a thumbnail for each alert, format changes, ad markers, recordings and clips. Active alerts show as pills at the top; critical ones blink and outline the picture in red. When the condition ends, a “Cleared … (lasted 0:42)” event is added.</li>
+  <li><b>Outputs</b> (Options → Alerts): Windows notification, alarm sound, a webhook (JSON POST with app, event, session, rule, severity, text, stream and time), and an automatic <b>clip</b> with the FFmpeg engine.</li>
+  <li><b>Categories</b> can be switched off individually.</li>
+</ul>
+
+<h2 id="record">Recording, clips &amp; snapshots</h2>
+<ul>
+  <li><b>● Rec</b> records the stream. With FFmpeg (HLS, SRT and others), the stream is saved exactly as received as an MPEG-TS file: no re-encoding, no quality loss, little CPU. With VLC or the browser engine, a separate FFmpeg copies the source the same way. WebRTC is recorded as WebM (re-encoded by the browser).</li>
+  <li>Recordings go to <code>&lt;folder&gt;\&lt;session&gt;\recordings\</code>. Options → Files &amp; sessions: <b>new file every N minutes</b> (default 60; 0 = one file) and <b>delete recordings older than N days</b> (0 = keep).</li>
+  <li>Recording stops when you stop the stream or press Stop on the button. <code>.ts</code> files play in VLC and most editors.</li>
+  <li><b>Clips</b> (Events → Save clip, or automatic on alerts): the 30 s before and 10 s after, in <code>clips\</code>.</li>
+  <li><b>Snapshots</b> (Snap, <kbd>Ctrl</kbd>+<kbd>S</kbd>) go to <code>snapshots\</code>.</li>
+</ul>
+
+<h2 id="report">Session report</h2>
+<p><b>Report</b> (control bar) or <b>Session report</b> (Events) saves an HTML report and opens it: summary (health average/lowest, bitrate, drops, stalls, reconnects, alerts), audio (loudness, LRA, true peak, compliance, clipping, silence, channels), transport-stream and SRT totals, This PC, the graphs and every event with thumbnails. Reports can also be made automatically every day (see <a href="#unattended">Watch list</a>).</p>
+
+<h2 id="sessions">Sessions &amp; file locations</h2>
+<p>Options → <b>Files &amp; sessions</b>: <b>Choose folder…</b> sets where files go (default <code>Documents\StreamScope</code>; any drive or network share). With <b>Subfolder for each session name</b> on:</p>
+<pre><code>D:\Broadcast\StreamScope\
+  Evening News\
+    Evening News_report_20261123_190512.html
+    Evening News_stats_20261123_183000.csv
+    snapshots\Evening News_snapshot_20261123_184210.png
+    clips\Evening News_clip_20261123_185533_silence.ts
+    recordings\Evening News_rec_20261123_180000.ts</code></pre>
+<p><b>Open</b> (or <b>Folder</b> in Events) opens the session's folder.</p>
+
+<h2 id="multiview">Multiview</h2>
+<ul>
+  <li><b>Tiles:</b> 2, 3, 4, 6 or 9. Paste a URL in each tile and press Play, or <b>Play all</b>.</li>
+  <li>Each tile shows engine, bitrate, resolution and fps, dropped frames, <b>short-term loudness</b> and an audio meter, plus alarms: <span class="b">NO SIGNAL</span>, <span class="b">STALLED</span>, <span class="b">BLACK</span>, <span class="b">FROZEN</span>, <span class="b">SILENT</span>. Alarms go to Events, notifications, the alarm sound and the webhook like main alerts.</li>
+  <li>Tiles <b>reconnect by themselves</b> (5, 10, 20, then every 30 s).</li>
+  <li><b>🔈</b> picks the tile you hear; <b>⤢</b> opens a tile in the main player.</li>
+  <li><b>Layouts:</b> <b>Save as…</b> stores the tile count and streams under a name; pick it from <b>Layout</b> to load and play it.</li>
+</ul>
+
+<h2 id="unattended">Watch list &amp; tray</h2>
+<p>Options → <b>Watch list, remote &amp; updates</b> turns StreamScope into an always-on monitor.</p>
+<table><tr><th>Setting</th><th>Effect</th></tr>
+<tr><td>Start StreamScope when Windows starts</td><td>Starts at sign-in with the watch list: the main stream (last URL) and/or the Multiview's streams.</td></tr>
+<tr><td>…start hidden in the tray</td><td>Runs in the notification area; double-click the icon to show it.</td></tr>
+<tr><td>Minimize to the tray / Closing keeps monitoring</td><td>Minimizing or closing hides the window instead of quitting. Right-click the tray icon → Exit to quit.</td></tr>
+<tr><td>Daily report at HH:MM</td><td>Saves a session report every day and posts a summary to the webhook (if set).</td></tr></table>
+
+<h2 id="remote">Phone status page</h2>
+<p>Turn on <b>Share a status page on the local network</b>, set a <b>PIN</b>, and open the address shown (e.g. <code>http://192.168.1.20:8899/</code>) on a phone or another PC on the same network. It shows the session, health, alarms, key figures, thumbnails of the main stream and Multiview tiles, and recent events, updating every 3 seconds. Windows may ask to allow StreamScope through the firewall the first time. It's read-only: nothing can be controlled from it.</p>
+
+<h2 id="panels">Arranging panels</h2>
+<ul>
+  <li><b>Collapse:</b> click a panel's or graph's title. StreamScope remembers it. Options → Appearance: <b>Expand all panels</b> / <b>Collapse all</b>.</li>
+  <li><b>Reorder:</b> in the Data view, drag a panel in the lower-right area by its title (graphs stay put). <b>Reset panel order</b> is in Options → Appearance.</li>
+  <li><b>Theme:</b> Standard or Starship console (LCARS-style).</li>
+</ul>
+
+<h2 id="performance">Performance</h2>
+<table><tr><th>Setting</th><th>Effect</th></tr>
+<tr><td>Performance mode</td><td>Higher priority for StreamScope and FFmpeg, no Windows power throttling, pro-audio scheduling for the audio thread, 1 ms timer while playing.</td></tr>
+<tr><td>Keep the PC awake</td><td>No sleep or screen blanking while playing.</td></tr>
+<tr><td>High-performance GPU</td><td>Asks Windows to use the discrete GPU (laptops; after a restart).</td></tr>
+<tr><td>Lightweight mode</td><td>Turns off true peak, scope, picture analysis and GPU counters for older PCs.</td></tr>
+<tr><td>SRT link statistics</td><td>Receive SRT with libsrt (off = FFmpeg receives SRT directly, no link statistics).</td></tr>
+<tr><td>Picture checks</td><td>Black/frozen/blockiness analysis.</td></tr></table>
+
+<h2 id="updates">Updates</h2>
+<p>Options → Updates: <b>Check now</b>, or a daily automatic check. When a newer version exists, <b>Install</b> downloads it, checks that Windows confirms its signature and that it's signed by the same publisher as your copy, then restarts StreamScope with the new version (the previous one is kept as <code>StreamScope.exe.previous</code>). <b>Update source</b> can point to your own manifest URL instead of GitHub releases.</p>
+
+<h2 id="options">Options reference</h2>
+<table><tr><th>Section</th><th>Settings</th></tr>
+<tr><td>Appearance</td><td>Theme; expand/collapse all; reset panel order.</td></tr>
+<tr><td>Files &amp; sessions</td><td>Save folder; subfolder per session; recording split and retention.</td></tr>
+<tr><td>Watch list, remote &amp; updates</td><td>Start with Windows, tray, daily report; phone status page; updates.</td></tr>
+<tr><td>Performance</td><td>See <a href="#performance">Performance</a>.</td></tr>
+<tr><td>Alerts</td><td>Notification, sound, auto-clip, webhook, categories.</td></tr>
+<tr><td>Playback</td><td>Auto-reconnect; stats overlay; LL-HLS; <b>Play HLS with</b> FFmpeg (recommended) / Browser / VLC.</td></tr>
+<tr><td>Audio monitoring</td><td>Loudness target (R128 −23, A/85 −24, podcast −16, streaming −14); silence threshold; caption gap alert; meters for browser engines and VLC.</td></tr>
+<tr><td>VLC engine</td><td>Network cache; hardware decoder; smooth live playback; force deinterlace.</td></tr>
+<tr><td>FFmpeg engine</td><td>Play SRT with FFmpeg or VLC; re-encode video to H.264 (for HEVC the PC can't decode).</td></tr>
+<tr><td>WebRTC engine</td><td>STUN server.</td></tr></table>
+
+<h2 id="diagnosis">Diagnosis messages</h2>
+<table><tr><th>Message (shortened)</th><th>What to do</th></tr>
+<tr><td>SRT latency is below 4× RTT</td><td>Raise SRT latency to the value shown (SRT bar under the address).</td></tr>
+<tr><td>SRT dropped packets that could not be recovered</td><td>Raise SRT latency; check the sender's upload bandwidth.</td></tr>
+<tr><td>Stream bitrate close to link capacity</td><td>Lower the sender's bitrate or improve the connection.</td></tr>
+<tr><td>Packet loss on the link (TS errors)</td><td>Network loss between sender and you; raise SRT latency or fix the network.</td></tr>
+<tr><td>Stream arriving slower than real time</td><td>The connection can't sustain the bitrate.</td></tr>
+<tr><td>This PC is overloaded / GPU is maxed out</td><td>Close other programs; turn on Performance or Lightweight mode.</td></tr>
+<tr><td>Weak Wi-Fi</td><td>Move closer to the access point or use Ethernet.</td></tr>
+<tr><td>Input arriving late (VLC)</td><td>Raise Network cache or turn on Smooth live playback.</td></tr>
+<tr><td>Hardware decoder ran out of surfaces (VLC)</td><td>Set Hardware decoder to DXVA2 or Off, or use FFmpeg.</td></tr>
+<tr><td>HEVC video isn't decoding</td><td>Turn on Options → FFmpeg → Re-encode video to H.264.</td></tr>
+<tr><td>Segments download barely faster than real time (HLS)</td><td>Connection too slow for this quality.</td></tr>
+<tr><td>WebRTC video decoding but not displayed</td><td>See the Log for codec/decoder; try updating graphics drivers.</td></tr></table>
+
+<h2 id="trouble">Troubleshooting</h2>
+<ul>
+  <li><b>No sound:</b> check 🔊 and the volume; the Log's “Audio check” line shows whether audio is decoded. With Auto, StreamScope switches to FFmpeg when the browser engine has no usable audio; you can also choose FFmpeg in the engine menu.</li>
+  <li><b>Stutters:</b> look at Diagnosis and Bottleneck. Network → raise latency/cache; PC → Performance or Lightweight mode.</li>
+  <li><b>Windows blocks StreamScope:</b> run <code>cert\Install-StreamScope-Certificate.cmd</code>, or right-click the exe → Properties → Unblock.</li>
+  <li><b>A crash:</b> StreamScope keeps a log in <code>%LOCALAPPDATA%\StreamScope</code> and reports the previous crash at the next start.</li>
+</ul>
+
+<h2 id="keys">Keyboard</h2>
+<table><tr><th>Keys</th><th>Action</th></tr>
+<tr><td><kbd>Enter</kbd></td><td>Play</td></tr><tr><td><kbd>Space</kbd></td><td>Pause / resume</td></tr><tr><td><kbd>F11</kbd> / <kbd>Esc</kbd></td><td>Fullscreen / leave</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Snapshot</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Go to the address box</td></tr><tr><td>Double-click video</td><td>Fullscreen</td></tr></table>
+
+<h2 id="glossary">Glossary</h2>
+<table><tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>dBFS / dBTP</td><td>Decibels relative to full scale (sample peak) / true peak between samples.</td></tr>
+<tr><td>LUFS / LU</td><td>Loudness units relative to full scale (BS.1770); LU = difference in loudness.</td></tr>
+<tr><td>GOP</td><td>Group of pictures: the frames from one keyframe to the next.</td></tr>
+<tr><td>PCR / PTS</td><td>Program clock reference / presentation timestamp in MPEG-TS.</td></tr>
+<tr><td>PID</td><td>Packet identifier: one elementary stream (video, audio, data) in a TS.</td></tr>
+<tr><td>SCTE-35</td><td>Standard for ad-insertion and programme markers in broadcast streams.</td></tr>
+<tr><td>ID3</td><td>Timed metadata tags carried in HLS streams.</td></tr>
+<tr><td>RTT / jitter</td><td>Round-trip time / variation in packet arrival.</td></tr>
+<tr><td>WHEP</td><td>WebRTC-HTTP Egress Protocol: how a player asks a server for a WebRTC stream.</td></tr>
+<tr><td>CEA-608/708</td><td>US closed-caption standards carried inside the video.</td></tr></table>
+</main>
+</div>
+<a class="top" href="#start">↑ Top</a>
+</body>
+</html>

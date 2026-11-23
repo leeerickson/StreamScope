@@ -6,9 +6,10 @@
 
 // ============================================================ settings (kept in this browser profile)
 const PRO_DEFAULTS = {
+  recSplit: 60, recKeepDays: 0,
   perf: false, keepAwake: true, gpuPref: false, light: false, srtStats: true, picture: true,
   notify: true, sound: false, webhook: '', autoClip: true,
-  rules: { video: true, audio: true, loudness: true, network: true, ts: true, captions: true, pc: true }
+  rules: { video: true, audio: true, loudness: true, network: true, ts: true, captions: true, pc: true, ads: true }
 };
 const pro = {
   cfg: (() => { try { const c = JSON.parse(localStorage.getItem('ss-pro') || '{}'); return { ...PRO_DEFAULTS, ...c, rules: { ...PRO_DEFAULTS.rules, ...(c.rules || {}) } }; } catch { return { ...PRO_DEFAULTS }; } })(),
@@ -85,7 +86,7 @@ function buildProOptions() {
     <label class="opt"><span>Save a clip on alerts (FFmpeg engine)</span><input type="checkbox" id="optAutoClip"></label>
     <label class="opt"><span>Webhook URL</span><input type="text" id="optWebhook" spellcheck="false" placeholder="https://… (JSON POST, optional)"></label>
     <div class="rule-pick">${[['video', 'Picture lost / frozen / black'], ['audio', 'Audio silent / clipping / phase'], ['loudness', 'Loudness & true peak'],
-      ['network', 'Network / SRT drops'], ['ts', 'Transport stream errors'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi']]
+      ['network', 'Network / SRT drops'], ['ts', 'Transport stream errors'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events']]
       .map(([k, t]) => `<label class="opt"><span>${t}</span><input type="checkbox" data-rule="${k}"></label>`).join('')}</div>
     <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after (saved in Documents\\StreamScope\\events).</p>`;
   opts.insertBefore(al, perf.nextSibling);

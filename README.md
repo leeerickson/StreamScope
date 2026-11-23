@@ -158,6 +158,27 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Session report**: an HTML report with the summary, audio compliance, transport stream and SRT totals, graphs and all events.
 - **Multiview**: 2–4 streams side by side, each with bitrate, frame rate, drops, an audio meter and alarms (stalled, black, frozen, silent).
 
+## 1.8: recording, ad markers, unattended monitoring, phone status page, updates, guide
+
+- **Help** button (or F1): a full guide to every panel and number, built into the app (`web/guide.html`).
+- **● Rec**: records the stream to `<folder>\<session>\recordings\`. FFmpeg engine (HLS, SRT, …): saved exactly as received
+  (MPEG-TS, no re-encoding). VLC / browser engine: a separate FFmpeg copies the source. WebRTC: WebM. New file every N minutes
+  and automatic deletion after N days (Options → Files & sessions).
+- **Tokenised links through FFmpeg**: HLS for FFmpeg goes through a local relay that adds the link's token to every request
+  (Teradek and other cloud services), so every HLS link can use FFmpeg.
+- **Ad markers & metadata** panel: SCTE-35 splice messages (splice insert, time signal with segmentation descriptors) from the
+  stream, HLS cue tags (EXT-X-CUE-OUT/IN, EXT-X-DATERANGE SCTE35, EXT-OATCLS-SCTE35) and timed ID3 (with "behind encoder clock"
+  when the encoder stamps its wall-clock time). Ad breaks show elapsed/announced time and appear in Events.
+- **Watch list**: start with Windows, play the main stream and/or the Multiview, start hidden in the tray, minimize/close to the
+  tray, daily report (file + webhook summary). Streams and tiles reconnect by themselves.
+- **Phone status page**: optional read-only page on the local network (port 8899 by default, PIN) with health, alarms,
+  thumbnails of the main stream and tiles, and recent events.
+- **In-app updates**: checks GitHub releases (or a custom manifest URL) and installs a newer StreamScope.exe only if Windows
+  confirms it is signed by the same certificate; StreamScope restarts to finish. Pushing a `v*` tag makes the GitHub workflow
+  publish a release (signed when the `SIGNING_PFX_BASE64` / `SIGNING_PFX_PASSWORD` secrets are set).
+- **Multiview**: up to 9 tiles (2/3/4/6/9), saved layouts, short-term loudness per tile, tiles play through FFmpeg (with the
+  browser engine as fallback for HLS), automatic reconnect, and tile alarms go to notifications / alarm sound / webhook.
+
 ## Sessions, file locations and panels (1.7)
 
 - **Session name**: type a name in the box next to the StreamScope logo (recent names are suggested). It appears in reports,

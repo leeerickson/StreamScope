@@ -251,6 +251,7 @@ public sealed class MainForm : Form
                     _webReady = true; _initSent = true;
                     Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null, appVersion = Application.ProductVersion.Split('+')[0], ui = _uiSource });
                     PostFolder();
+                    Post(new { type = "startup", watch = Program.WatchMode && firstLoad, autostart = AutoStartOn(), version = Updater.CurrentVersion, computer = Environment.MachineName });
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
@@ -276,6 +277,16 @@ public sealed class MainForm : Form
                 case "ffPlay": await FfPlay((string)m["id"] ?? "main", (string)m["url"], m["srt"], (bool?)m["transcodeVideo"] ?? false); break;
                 case "ffStop": FfStop((string)m["id"] ?? "main"); break;
                 case "saveClip": SaveClip((string)m["id"], (string)m["reason"]); break;
+                case "recStart": await RecStart(m); break;
+                case "tray": _minToTray = (bool?)m["minimize"] ?? false; _closeToTray = (bool?)m["close"] ?? false; if (_minToTray || _closeToTray) EnsureTray(); if ((bool?)m["hideNow"] == true) HideToTray("Started by Windows: monitoring in the background."); break;
+                case "autostart": try { SetAutoStart((bool?)m["on"] ?? false); } catch (Exception ex) { PageLog("Start with Windows: " + ex.Message, "err"); } Post(new { type = "autostartState", on = AutoStartOn() }); break;
+                case "remote": RemoteSet((bool?)m["on"] ?? false, (int?)m["port"] ?? 8899, (string)m["pin"]); break;
+                case "remoteStatus": RemoteStatus(m); break;
+                case "updCheck": await UpdCheck((string)m["manifest"], (bool?)m["quiet"] ?? false); break;
+                case "updInstall": await UpdInstall((string)m["manifest"], (bool?)m["allowUnsigned"] ?? false); break;
+                case "showWindow": ShowFromTray(); break;
+                case "recStop": RecStop(null); break;
+                case "recChunk": RecChunk((string)m["data"]); break;
                 case "perf":
                     Performance.KeepAwake = (bool?)m["keepAwake"] ?? true;
                     Performance.SetEnabled((bool?)m["on"] ?? false, HelperPids());
@@ -647,6 +658,7 @@ public sealed class MainForm : Form
         public SrtReceiver Srt;
         public NetProbe Probe;
         public string Url;
+        public HlsProxy.Session Proxy;
     }
     private readonly Dictionary<string, FfSession> _ffs = new();
     private readonly System.Windows.Forms.Timer _ffTimer = new() { Interval = 1000 };
@@ -702,7 +714,17 @@ public sealed class MainForm : Form
         var eng = new FfmpegEngine();
         eng.Log += (msg, kind) => Ui(() => PageLog(id == "main" ? msg : $"[{id}] {msg}", kind));
         eng.Exited += code => Ui(() => { if (_ffs.TryGetValue(id, out var cur) && cur.Engine == eng) Post(new { type = "ffExit", id, code }); });
-        try { eng.Start(exe, url, opts); }
+        // HLS goes through the local relay: tokens reach every request, and ad markers / ID3 are read from the original segments
+        string input = url;
+        if (IsHttpHls(url))
+        {
+            var (ps, local) = HlsRelay.Open(url);
+            ps.CueTag = (tag, _) => eng.Metadata.PlaylistTag(tag);
+            ps.SegmentData = eng.Metadata.Feed;
+            session.Proxy = ps;
+            input = local;
+        }
+        try { eng.Start(exe, input, opts); }
         catch (Exception ex) { eng.Dispose(); session.Srt?.Dispose(); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
         session.Engine = eng;
         if (session.Srt != null)
@@ -745,6 +767,8 @@ public sealed class MainForm : Form
                 speed, client = eng.HasClient, version = _ffVersion, probe,
                 srt = s.Srt?.Poll(), ts = eng.Analyzer.Snapshot(), tsSource = eng.AnalyzesInput ? "input" : "output",
                 info = eng.Info, inputDrops = eng.InputDrops,
+                meta = eng.Metadata.Drain(), metaCounts = new { scte35 = eng.Metadata.Scte35Count, id3 = eng.Metadata.Id3Count, scte35Pid = eng.Metadata.HasScte35Pid, id3Pid = eng.Metadata.HasId3Pid },
+                relay = s.Proxy == null ? null : new { requests = s.Proxy.Requests, errors = s.Proxy.Errors, token = s.Proxy.Query.Length > 0 },
                 captions = eng.Captions.Drain().Select(c => new { pts = c.Pts, text = c.Text }).ToArray(), capBase = eng.Captions.Base
             });
         }
@@ -757,11 +781,132 @@ public sealed class MainForm : Form
         {
             if (!_ffs.Remove(k, out var s)) continue;
             s.Probe?.Dispose();
+            if (s.Proxy != null) HlsRelay.Close(s.Proxy);
+            if (k == "main" && _recMode == "tee") RecStop("the stream stopped");
             var srt = s.Srt; var eng = s.Engine;
             Task.Run(() => { try { srt?.Dispose(); } catch { } try { eng?.Dispose(); } catch { } });
             if (k == "main") Diagnostics.SetState("idle", "", false);
         }
         if (_ffs.Count == 0) _ffTimer.Stop();
+    }
+
+    // ================================================================= HLS relay + recording
+    private static HlsProxy _hlsRelay;
+    private static HlsProxy HlsRelay => _hlsRelay ??= new HlsProxy();
+    private static bool IsHttpHls(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https") && u.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase);
+
+    private TsRecorder _rec;           // FFmpeg engine: its output is written as received
+    private System.Diagnostics.Process _recProc;   // other engines: a separate FFmpeg copies the source
+    private HlsProxy.Session _recProxy;
+    private FileStream _recWebm;       // WebRTC: the page records with MediaRecorder and sends chunks
+    private string _recMode, _recFile, _recDir;
+    private DateTime _recT0;
+    private long _recWebmBytes;
+
+    private async Task RecStart(JsonNode m)
+    {
+        if (_recMode != null) RecStop(null);
+        string engine = (string)m["engine"] ?? "", url = (string)m["url"] ?? "";
+        int split = Math.Clamp((int?)m["splitMin"] ?? 0, 0, 24 * 60), keepDays = Math.Clamp((int?)m["keepDays"] ?? 0, 0, 3650);
+        if (keepDays > 0) { int n = await Task.Run(() => TsRecorder.Cleanup(OutRoot, keepDays)); if (n > 0) PageLog($"Deleted {n} recording(s) older than {keepDays} days"); }
+        _recDir = OutDir("recordings");
+        string stamp() => $"{FilePrefix("rec")}_{DateTime.Now:yyyyMMdd_HHmmss}";
+        _recT0 = DateTime.Now;
+        if (_ffs.TryGetValue("main", out var s) && s.Engine != null)
+        {
+            _rec = new TsRecorder(() => Path.Combine(_recDir, stamp() + ".ts"), split);
+            _rec.FileClosed = f => Ui(() => Post(new { type = "fileSaved", prefix = "recording", file = f }));
+            s.Engine.Recorder = _rec;
+            _recMode = "tee"; _recFile = _rec.CurrentFile;
+        }
+        else if (engine == "whep")
+        {
+            _recFile = Path.Combine(_recDir, stamp() + ".webm");
+            _recWebm = new FileStream(_recFile, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20);
+            _recWebmBytes = 0; _recMode = "webm";
+        }
+        else
+        {
+            string exe = await Task.Run(EnsureFfmpeg);
+            if (exe == null) { PageLog("Recording needs ffmpeg.exe, which isn't available", "err"); Post(new { type = "recStatus", on = false }); return; }
+            string input = url;
+            if (IsHttpHls(url)) { var (ps, local) = HlsRelay.Open(url); _recProxy = ps; input = local; }
+            else if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase))
+            {
+                var srt = m["srt"];
+                input = FfmpegEngine.BuildInputUrl(url, new FfmpegEngine.Options { SrtLatencyMs = (int?)srt?["latency"], SrtPassphrase = (string)srt?["passphrase"], SrtKeyLength = (int?)srt?["keyLength"] ?? 0, SrtStreamId = (string)srt?["streamId"] });
+            }
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardError = true };
+            foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-i", input, "-map", "0:v?", "-map", "0:a?", "-c", "copy" }) psi.ArgumentList.Add(a);
+            if (split > 0)
+            {
+                _recFile = Path.Combine(_recDir, FilePrefix("rec") + "_%Y%m%d_%H%M%S.ts");
+                foreach (var a in new[] { "-f", "segment", "-segment_time", (split * 60).ToString(), "-reset_timestamps", "1", "-strftime", "1", _recFile }) psi.ArgumentList.Add(a);
+            }
+            else
+            {
+                _recFile = Path.Combine(_recDir, stamp() + ".ts");
+                foreach (var a in new[] { "-f", "mpegts", _recFile }) psi.ArgumentList.Add(a);
+            }
+            try
+            {
+                _recProc = System.Diagnostics.Process.Start(psi);
+                _recProc.EnableRaisingEvents = true;
+                var p = _recProc;
+                _recProc.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Diagnostics.Write("recorder: " + e.Data); };
+                _recProc.BeginErrorReadLine();
+                _recProc.Exited += (_, _) => Ui(() => { if (_recProc == p && _recMode == "proc") { PageLog("Recording stopped: the recorder lost the stream", "warn"); RecStop(null); } });
+            }
+            catch (Exception ex) { PageLog("Recording failed to start: " + ex.Message, "err"); _recProc = null; Post(new { type = "recStatus", on = false }); return; }
+            _recMode = "proc";
+        }
+        PageLog($"Recording to {(_recMode == "proc" && split > 0 ? _recDir : _recFile)}" + (split > 0 ? $" (new file every {split} min)" : ""));
+        PostRecStatus();
+    }
+
+    private void RecChunk(string b64)
+    {
+        if (_recMode != "webm" || _recWebm == null || string.IsNullOrEmpty(b64)) return;
+        try { var d = Convert.FromBase64String(b64); _recWebm.Write(d); _recWebmBytes += d.Length; } catch { }
+    }
+
+    private void RecStop(string reason)
+    {
+        if (_recMode == null) return;
+        string mode = _recMode, file = _recFile, dir = _recDir;
+        _recMode = null;
+        try
+        {
+            if (mode == "tee") { foreach (var s in _ffs.Values) if (s.Engine?.Recorder == _rec) s.Engine.Recorder = null; _rec?.Dispose(); file = _rec?.CurrentFile ?? file; _rec = null; }
+            else if (mode == "webm") { _recWebm?.Dispose(); _recWebm = null; }
+            else if (mode == "proc")
+            {
+                var p = _recProc; _recProc = null;
+                if (_recProxy != null) { var rp = _recProxy; _recProxy = null; Task.Delay(3000).ContinueWith(_ => HlsRelay.Close(rp)); }
+                Task.Run(() => { try { p.StandardInput.Write('q'); p.StandardInput.Flush(); if (!p.WaitForExit(5000)) p.Kill(); } catch { } try { p.Dispose(); } catch { } });
+                if (file != null && file.Contains('%')) file = dir;
+            }
+        }
+        catch { }
+        PageLog($"Recording stopped{(reason != null ? " (" + reason + ")" : "")}: {file}");
+        Post(new { type = "recStatus", on = false });
+        if (file != null) Post(new { type = "fileSaved", prefix = "recording", file });
+    }
+
+    private void PostRecStatus()
+    {
+        if (_recMode == null) return;
+        long bytes = 0; string file = _recFile;
+        try
+        {
+            if (_recMode == "tee" && _rec != null) { bytes = _rec.Bytes; file = _rec.CurrentFile; }
+            else if (_recMode == "webm") bytes = _recWebmBytes;
+            else if (_recDir != null)
+                foreach (var f in new DirectoryInfo(_recDir).GetFiles(FilePrefix("rec") + "_*")) if (f.LastWriteTime >= _recT0.AddSeconds(-2)) bytes += f.Length;
+        }
+        catch { }
+        Post(new { type = "recStatus", on = true, mode = _recMode, file, bytes, seconds = (int)(DateTime.Now - _recT0).TotalSeconds });
     }
 
     /// <summary>Saves the last 30 s (+10 s after) of a session's TS as a clip.</summary>
@@ -908,16 +1053,111 @@ public sealed class MainForm : Form
     }
 
     // ================================================================= alerts
+    // ================================================================= tray, start with Windows, status page, updates
+    private bool _minToTray, _closeToTray, _exiting;
+    private StatusServer _status;
+
+    private void EnsureTray()
+    {
+        if (_tray != null) { _tray.Visible = true; return; }
+        _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "StreamScope", Visible = true };
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Show StreamScope", null, (_, _) => ShowFromTray());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, (_, _) => { _exiting = true; ShowFromTray(); Close(); });
+        _tray.ContextMenuStrip = menu;
+        _tray.BalloonTipClicked += (_, _) => ShowFromTray();
+        _tray.DoubleClick += (_, _) => ShowFromTray();
+    }
+    private void ShowFromTray()
+    {
+        Show(); ShowInTaskbar = true;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+    }
+    private void HideToTray(string why)
+    {
+        EnsureTray();
+        Hide();
+        _tray.Text = "StreamScope (running)";
+        if (why != null) _tray.ShowBalloonTip(3000, "StreamScope is still running", why, ToolTipIcon.Info);
+    }
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (_minToTray && WindowState == FormWindowState.Minimized && Visible) HideToTray(null);
+    }
+
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private static bool AutoStartOn()
+    {
+        try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("StreamScope") is string v && v.Contains(Environment.ProcessPath ?? "\u0000", StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
+    }
+    private static void SetAutoStart(bool on)
+    {
+        using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey);
+        if (on) k.SetValue("StreamScope", $"\"{Environment.ProcessPath}\" --watch"); else k.DeleteValue("StreamScope", false);
+    }
+
+    private void RemoteSet(bool on, int port, string pin)
+    {
+        _status?.Dispose(); _status = null;
+        if (!on) { Post(new { type = "remoteState", on = false }); return; }
+        try
+        {
+            _status = new StatusServer(Math.Clamp(port, 1024, 65535), pin);
+            var urls = StatusServer.LocalAddresses().Select(a => $"http://{a}:{_status.Port}/").ToArray();
+            Post(new { type = "remoteState", on = true, port = _status.Port, urls });
+            PageLog("Status page on: " + string.Join("  ", urls) + " (allow StreamScope through Windows Firewall if asked)");
+        }
+        catch (Exception ex) { Post(new { type = "remoteState", on = false, error = ex.Message }); PageLog("Status page couldn't start: " + ex.Message, "err"); }
+    }
+    private void RemoteStatus(JsonNode m)
+    {
+        if (_status == null) return;
+        Dictionary<string, byte[]> thumbs = null;
+        if (m["thumbs"] is JsonObject th)
+        {
+            thumbs = new();
+            foreach (var kv in th)
+            {
+                string d = (string)kv.Value; int c = d?.IndexOf(',') ?? -1;
+                if (c > 0) try { thumbs[kv.Key] = Convert.FromBase64String(d[(c + 1)..]); } catch { }
+            }
+        }
+        _status.Update(m["status"]?.ToJsonString(), thumbs);
+    }
+
+    private Updater.Info _updInfo;
+    private async Task UpdCheck(string manifest, bool quiet)
+    {
+        var info = await Updater.Check(manifest);
+        _updInfo = info;
+        Post(new { type = "updInfo", info, quiet });
+    }
+    private async Task UpdInstall(string manifest, bool allowUnsigned)
+    {
+        try
+        {
+            if (_updInfo == null || !_updInfo.Newer) await UpdCheck(manifest, true);
+            if (_updInfo == null || !_updInfo.Newer || _updInfo.DownloadUrl == null) { Post(new { type = "updError", message = _updInfo?.Error ?? "No newer version found." }); return; }
+            string file = await Updater.Download(_updInfo, allowUnsigned, (got, total) => Ui(() => Post(new { type = "updProgress", got, total })));
+            PageLog($"Update {_updInfo.Latest} downloaded and verified; restarting StreamScope…");
+            Post(new { type = "updReady", version = _updInfo.Latest });
+            await Task.Delay(800);
+            Updater.ApplyAndRestart(file);
+            _exiting = true;
+            Close();
+        }
+        catch (Exception ex) { Post(new { type = "updError", message = ex.Message }); PageLog("Update failed: " + ex.Message, "err"); }
+    }
+
     private void Notify(string title, string text, string level)
     {
         try
         {
-            if (_tray == null)
-            {
-                _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "StreamScope", Visible = true };
-                _tray.BalloonTipClicked += (_, _) => { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); };
-                _tray.DoubleClick += (_, _) => { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); };
-            }
+            EnsureTray();
             var icon = level switch { "err" => ToolTipIcon.Error, "warn" => ToolTipIcon.Warning, _ => ToolTipIcon.Info };
             _tray.ShowBalloonTip(5000, string.IsNullOrEmpty(title) ? "StreamScope" : title, string.IsNullOrEmpty(text) ? " " : text, icon);
         }
@@ -1010,6 +1250,7 @@ public sealed class MainForm : Form
         _sysTimer.Tick += (_, _) =>
         {
             if (++n % 5 == 1) { RefreshWebPids(); if (Performance.Enabled) Performance.ApplyToProcesses(HelperPids()); }
+            PostRecStatus();
             Post(new
             {
                 type = "sysStats", pc = _sys.Last,
@@ -1110,7 +1351,15 @@ public sealed class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (_closeToTray && !_exiting && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            HideToTray("Monitoring continues in the background. Right-click the tray icon and choose Exit to quit.");
+            return;
+        }
+        _status?.Dispose();
         _settings.Save();
+        RecStop("closing");
         FfStop();
         _sysTimer.Stop();
         _sys?.Dispose();

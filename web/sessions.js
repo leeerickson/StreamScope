@@ -41,9 +41,15 @@ function sessionName() { return (st.settings.sessionName || '').trim(); }
     <div class="fold-tools"><button id="btnPickFolder" class="btn small">Choose folder…</button><button id="btnResetFolder" class="btn ghost small">Use default</button><button id="btnOpenFolder" class="btn ghost small">Open</button></div>
     <label class="opt"><span>Subfolder for each session name</span><input type="checkbox" id="optSessSub"></label>
     <div class="opt"><span>This session saves to</span><span id="outCurrent" class="path">—</span></div>
-    <p class="hint">Type a name in the <b>Session name</b> box at the top. Snapshots, reports, clips, CSV files and caption transcripts are saved in the folder above,
+    <label class="opt"><span>Recordings: new file every (min, 0 = one file)</span><input type="number" id="optRecSplit" min="0" max="1440" step="5"></label>
+    <label class="opt"><span>Delete recordings older than (days, 0 = keep)</span><input type="number" id="optRecKeep" min="0" max="3650" step="1"></label>
+    <p class="hint">Type a name in the <b>Session name</b> box at the top. Snapshots, recordings, reports, clips, CSV files and caption transcripts are saved in the folder above,
       in a subfolder with the session's name (snapshots and clips in their own subfolders inside it), and file names start with the session name.</p>`;
   opts.insertBefore(card, after.nextSibling);
+  $('#optRecSplit').value = pro.cfg.recSplit ?? 60;
+  $('#optRecKeep').value = pro.cfg.recKeepDays ?? 0;
+  $('#optRecSplit').onchange = () => { pro.cfg.recSplit = Math.max(0, +$('#optRecSplit').value || 0); proSave(); };
+  $('#optRecKeep').onchange = () => { pro.cfg.recKeepDays = Math.max(0, +$('#optRecKeep').value || 0); proSave(); };
   $('#btnPickFolder').onclick = () => send({ type: 'pickFolder' });
   $('#btnResetFolder').onclick = () => send({ type: 'resetFolder' });
   $('#btnOpenFolder').onclick = () => send({ type: 'openPath', path: '*' });

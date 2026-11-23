@@ -1408,7 +1408,7 @@ function layoutVideo() {
   const r = { left: b.left + stage.clientLeft, top: b.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight };
   send({
     type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible: !document.body.classList.contains('mv') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
+    visible: !document.body.classList.contains('mv') && !document.body.classList.contains('help') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
   });
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));

@@ -20,6 +20,8 @@ internal static class Program
 
     private const string VlcVersion = "3.0.21";
 
+    public static bool WatchMode;
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -54,7 +56,9 @@ internal static class Program
                 "StreamScope", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        Application.Run(new MainForm(args.Length > 0 ? args[0] : null));
+        // --watch: started by Windows at sign-in (Options → Watch list); open the watch list, possibly in the tray
+        WatchMode = args.Any(a => a.Equals("--watch", StringComparison.OrdinalIgnoreCase));
+        Application.Run(new MainForm(args.FirstOrDefault(a => !a.StartsWith("--"))));
     }
 
     /// <summary>
