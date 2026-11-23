@@ -218,7 +218,7 @@ function mvPoll(t, gen) {
   t.noFrame = live && dTot === 0 ? t.noFrame + 1 : 0;
 
   // black / frozen picture
-  if (live && v.videoWidth && !t.busy) {
+  if (live && v.videoWidth && !t.busy && t.mode !== 'whep') {   // never read pixels from WebRTC video (WebView2 can stop displaying it)
     t.busy = true;
     createImageBitmap(v, { resizeWidth: 64, resizeHeight: 36, resizeQuality: 'low' }).then(bm => {
       t.busy = false;

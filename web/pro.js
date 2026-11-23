@@ -269,7 +269,9 @@ function picReset() {
 // Frames are fetched with createImageBitmap, scaled down on the GPU and delivered asynchronously, so the
 // UI thread never waits for a full-size frame to be copied back from the video decoder.
 async function picSample() {
-  const el = st.mode && !st.userStopped && st.mode !== 'vlc' ? curVideo() : null;
+  // Never read pixels from the WebRTC element: copying frames out of a hardware-decoded WebRTC video can make
+  // WebView2 stop displaying it (audio keeps playing). WebRTC freezes come from its own statistics instead.
+  const el = st.mode && !st.userStopped && st.mode !== 'vlc' && st.mode !== 'whep' ? curVideo() : null;
   pic.enabled = !!el && pro.cfg.picture !== false && !pro.cfg.light;
   if (!pic.enabled || !el.videoWidth || el.readyState < 2 || el.paused || pic.busy) { pic.lastT = performance.now(); return; }
   pic.busy = true;
@@ -569,7 +571,7 @@ function alarm(sev) {
 
 // ============================================================ events / timeline
 function thumbnail() {
-  const el = st.mode && st.mode !== 'vlc' ? curVideo() : null;
+  const el = st.mode && st.mode !== 'vlc' && st.mode !== 'whep' ? curVideo() : null;   // see picSample: never read the WebRTC element
   if (!el || !el.videoWidth) return null;
   try {
     const c = Object.assign(document.createElement('canvas'), { width: 192, height: Math.round(192 * el.videoHeight / el.videoWidth) || 108 });
@@ -724,6 +726,14 @@ function renderPro(s) {
   // Picture
   if (st.mode === 'vlc') ['Picture checks', 'Black picture', 'Frozen picture', 'Blockiness', 'Sharpness', 'Brightness / contrast', 'Frame cadence', 'Presented FPS']
     .forEach((k, i) => setRow(k, i ? '—' : 'n/a with VLC (picture is drawn natively): use the FFmpeg or browser engine'));
+  else if (st.mode === 'whep') {
+    setRow('Picture checks', 'WebRTC: freezes from WebRTC statistics (picture analysis off to keep video displaying)');
+    ['Black picture', 'Blockiness', 'Sharpness', 'Brightness / contrast'].forEach(k => setRow(k, '—'));
+    setRow('Frozen picture', s.freezes ? `${s.freezes} freezes this session` : 'no', s.freezeDelta ? 'bad' : s.freezes ? 'warn' : 'good');
+    const cd = cadence();
+    setRow('Frame cadence', cd ? (cd.offPct < 3 ? `Even (${cd.fps.toFixed(2)} fps)` : `Uneven: ${cd.offPct.toFixed(0)}% off-cadence`) : 'measuring…', cd ? (cd.offPct < 3 ? 'good' : cd.offPct < 10 ? 'warn' : 'bad') : '');
+    setRow('Presented FPS', (s.fpsShown || 0).toFixed(1));
+  }
   else if (!pic.enabled) setRow('Picture checks', pro.cfg.light ? 'off (lightweight mode)' : pro.cfg.picture === false ? 'off' : '—');
   else {
     setRow('Picture checks', 'Active', 'good');
