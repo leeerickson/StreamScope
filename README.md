@@ -108,6 +108,10 @@ Switch with the **Data view / Video view** button at the top right.
 
 - **HLS through FFmpeg** is read at real-time speed after a 6 s cushion (FFmpeg would otherwise download each segment in a burst,
   and the player would stall and go silent between segments, worst with 10 s segments).
+- **Captions with the FFmpeg engine**: StreamScope decodes CEA-608 captions embedded in the video (ATSC A/53 in H.264/HEVC)
+  from FFmpeg's output, so the CC button, Captions panel, transcript and caption alerts work as with the browser engine.
+- **Silent audio safety net**: if the browser engine decodes a stream's audio to pure digital silence (or not at all), StreamScope
+  switches to the FFmpeg engine. Options → Playback → *Play HLS with* can also be set to FFmpeg permanently.
 - **Dolby / DTS audio**: the built-in browser engine can't decode AC-3, E-AC-3 (Dolby Digital Plus), AC-4 or DTS, so such streams
   would play without sound. StreamScope checks the playlist and the stream itself and, in Auto, switches to the FFmpeg engine,
   which converts the audio to AAC (with meters). If you've picked Browser in the engine menu, the log explains how to get sound.

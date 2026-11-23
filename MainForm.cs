@@ -744,7 +744,8 @@ public sealed class MainForm : Form
                 type = "ffStats", id = s.Id, bytes = eng.BytesOut, cc = eng.ContinityErrors, corrupt = eng.CorruptPackets, dts = eng.TimestampWarnings,
                 speed, client = eng.HasClient, version = _ffVersion, probe,
                 srt = s.Srt?.Poll(), ts = eng.Analyzer.Snapshot(), tsSource = eng.AnalyzesInput ? "input" : "output",
-                info = eng.Info, inputDrops = eng.InputDrops
+                info = eng.Info, inputDrops = eng.InputDrops,
+                captions = eng.Captions.Drain().Select(c => new { pts = c.Pts, text = c.Text }).ToArray(), capBase = eng.Captions.Base
             });
         }
     }

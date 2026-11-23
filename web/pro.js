@@ -132,6 +132,7 @@ const _play = play;
 play = function (isReconnect = false, forceEngine = null) {
   if (!isReconnect) proReset();
   _play(isReconnect, forceEngine);
+  setTimeout(() => { try { captions.renderTrackList(); captions.applyDisplay(); } catch { } }, 0);
   if (!isReconnect && st.mode) addEvent('info', `Opened ${hostOf(st.url)} (${engName(st.mode)})${sessName() ? ' · session "' + sessName() + '"' : ''}`);
 };
 const _stop = stop;

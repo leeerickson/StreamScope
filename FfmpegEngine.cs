@@ -49,6 +49,8 @@ public sealed class FfmpegEngine : IDisposable
     /// <summary>Analyzer and clip buffer on the TS this engine sees (input TS when fed via stdin, else FFmpeg's output).</summary>
     public TsAnalyzer Analyzer { get; } = new();
     public TsRing Ring { get; } = new(30);
+    /// <summary>CEA-608 captions from FFmpeg's output (the timeline the page's player uses).</summary>
+    public CcExtractor Captions { get; } = new();
     public bool AnalyzesInput => _stdinInput;
     private bool _stdinInput;
     private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _inputQueue = new(4096);
@@ -211,6 +213,7 @@ public sealed class FfmpegEngine : IDisposable
                 if (n <= 0) break;
                 Interlocked.Add(ref _bytesOut, n);
                 if (!_stdinInput) { Analyzer.Feed(buf, n); Ring.Add(buf, n); }
+                Captions.Feed(buf, n);
                 Client[] clients;
                 lock (_clients) clients = _clients.ToArray();
                 foreach (var c in clients)

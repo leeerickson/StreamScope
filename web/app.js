@@ -366,6 +366,7 @@ function resolveEngine(url) {
   if (pref === 'vlc') return 'vlc';
   if (pref === 'ffmpeg' && !isLocal(url)) return 'ffmpeg';
   if (isSrt(url) && st.settings.srtEngine !== 'vlc' && st.ffAvailable !== false) return 'ffmpeg';
+  if (isHls(url) && pref !== 'browser' && st.settings.hlsEngine === 'ffmpeg' && st.ffAvailable !== false) return 'ffmpeg';
   if (isHls(url) && (pref === 'browser' || st.settings.hlsEngine !== 'vlc')) return 'hls';
   return 'vlc';
 }
@@ -691,14 +692,15 @@ const dolbyName = c => /ec-3|mp4a\.a6/i.test(c) ? 'Dolby Digital Plus (E-AC-3)' 
 function hlsAudioFallback(gen, codec, why) {
   if (gen !== hlsS.gen || hlsS.audioFallback || st.userStopped) return;
   hlsS.audioFallback = true;
-  const name = codec ? dolbyName(codec) : 'an audio format the browser engine can\'t decode';
+  const name = codec ? dolbyName(codec) : 'not playable by the browser engine';
   if ((st.settings.engine || 'auto') !== 'auto') {
     log(`This stream's audio is ${name}, which the browser engine can't decode, so there is no sound. Choose FFmpeg (or VLC) in the engine menu to hear it.`, 'err');
     showStageMsg(null);
     return;
   }
   if (st.ffAvailable === false) { log(`Audio is ${name}: the browser engine can't decode it; switching to VLC`, 'warn'); play(true, 'vlc'); return; }
-  log(`Audio is ${name}${why ? ' (' + why + ')' : ''}: the browser engine can't decode it, so switching to the FFmpeg engine (converts the audio to AAC)`, 'warn');
+  log(codec ? `Audio is ${name}${why ? ' (' + why + ')' : ''}: the browser engine can't decode it, so switching to the FFmpeg engine (converts the audio to AAC)`
+            : `No usable audio from the browser engine (${why}): switching to the FFmpeg engine (converts the audio to AAC)`, 'warn');
   hlsS.dead = true;
   st.ffForUrl = st.url;
   play(true, 'ffmpeg');
@@ -871,14 +873,26 @@ function startHls(url) {
     showStageMsg('HLS error: ' + d.details + code);
     maybeReconnect('HLS ' + d.details);
   });
-  // Safety net: picture is playing but the browser has decoded no audio at all for 8 s although the stream has audio.
+  // Safety net while the picture plays: the stream has audio, but the browser either decodes none of it, or decodes it to
+  // pure digital silence (seen with WebView2 / Windows' AAC decoder on some AAC streams). Then use the FFmpeg engine.
+  hlsS.checkT = 0;
   hlsS.audioCheck = setTimeout(function check() {
     if (gen !== hlsS.gen || hlsS.audioFallback || st.userStopped) return;
     if (!hlsS.framesSeen || video.paused) { hlsS.audioCheck = setTimeout(check, 2000); return; }
+    hlsS.checkT += 2;
     const decoded = video.webkitAudioDecodedByteCount;
     const hasAudio = hlsS.bufAudio || (hlsS.declaredAudio && hlsS.declaredAudio !== 'declared') || (hls.audioTracks && hls.audioTracks.length);
-    if (decoded === 0 && hasAudio) hlsAudioFallback(gen, hlsS.bufAudio || hlsS.declaredAudio, 'no audio decoded');
-  }, 8000);
+    const metering = audioStats.active() && audioStats.blocks > 40;
+    const allZero = metering && audioStats.maxPeak.length > 0 && audioStats.maxPeak.every(v => !(v > 0));
+    if (hlsS.checkT === 6) log(`Audio check: ${hasAudio ? 'stream has audio (' + (hlsS.bufAudio || hlsS.declaredAudio) + ')' : 'no audio track found'}, ` +
+      `${decoded == null ? '?' : Math.round(decoded / 1024) + ' KB'} decoded, level ${metering ? (allZero ? 'digital silence' : Math.round(dB(Math.max(...audioStats.maxPeak))) + ' dBFS peak') : 'not metered'}` +
+      `${video.muted ? ', player MUTED' : ''}, volume ${Math.round(video.volume * 100)}%`);
+    if (hasAudio && hlsS.checkT >= 8) {
+      if (decoded === 0) { hlsAudioFallback(gen, hlsS.bufAudio || hlsS.declaredAudio, 'no audio decoded'); return; }
+      if (allZero && hlsS.checkT >= 10) { hlsAudioFallback(gen, null, 'the browser engine decodes it to silence'); return; }
+    }
+    if (hlsS.checkT < 30) hlsS.audioCheck = setTimeout(check, 2000);
+  }, 2000);
   hls.loadSource(url);
   hls.attachMedia(video);
   hlsS.timer = setInterval(() => pollHls(gen), 1000);
@@ -972,10 +986,40 @@ function srtOptions() {
 function startFfmpeg(url) {
   const gen = ++ffS.gen;
   Object.assign(ffS, { active: true, host: null, prevHost: null, prevQ: null, framesSeen: false, info: null, waiting: 0, win: [] });
+  ffCaptionsReset();
+  setTimeout(() => { captions.renderTrackList(); captions.applyDisplay(); }, 0);
   if (!window.mpegts || !mpegts.isSupported()) { log('MPEG-TS playback is not supported here; using VLC', 'warn'); play(true, 'vlc'); return; }
   send({ type: 'ffPlay', url, srt: isSrt(url) ? srtOptions() : null, transcodeVideo: !!st.settings.ffTranscode });
   ffS.gen = gen;
 }
+// CEA-608 captions decoded by the host from FFmpeg's output (mpegts.js doesn't read captions embedded in the video).
+// They go on a caption track of the <video>, so the CC button, the Captions panel and caption alerts work as with HLS.
+function ffCaptions(m) {
+  if (!m.captions || !m.captions.length || m.capBase == null || m.capBase < 0) return;
+  let t = ffS.ccTrack;
+  if (!t) { t = ffS.ccTrack = video.addTextTrack('captions', 'CC1', 'en'); }
+  for (const c of m.captions) {
+    let d = c.pts - m.capBase;
+    if (d < -4294967296) d += 8589934592; else if (d > 4294967296) d -= 8589934592;   // 33-bit timestamp wrap
+    const start = Math.max(0, d / 90000);
+    if (ffS.ccLast) { try { ffS.ccLast.endTime = Math.max(ffS.ccLast.startTime + 0.05, start); } catch { } ffS.ccLast = null; }
+    if (c.text) {
+      const cue = new VTTCue(start, start + 30, c.text);
+      cue.line = -3; cue.align = 'center';
+      try { t.addCue(cue); ffS.ccLast = cue; } catch { }
+    }
+    captions.parsedCount++;
+    if (!captions.present) { captions.present = true; captions.firstT = performance.now(); log('Captions detected: CEA-608 embedded in the video (decoded by StreamScope for the FFmpeg engine)'); }
+  }
+  // keep the track small
+  const old = [...(t.cues || [])].filter(c => c.endTime < video.currentTime - 300);
+  old.forEach(c => { try { t.removeCue(c); } catch { } });
+}
+function ffCaptionsReset() {
+  const t = ffS.ccTrack; ffS.ccLast = null;
+  if (t) [...(t.cues || [])].forEach(c => { try { t.removeCue(c); } catch { } });
+}
+
 function ffAttach(streamUrl) {
   if (!ffS.active) return;
   const gen = ffS.gen;
@@ -1434,7 +1478,7 @@ function onHost(m) {
       break;
     case 'audioBlock': if (st.mode === 'vlc' && !st.userStopped) audioStats.push(m); break;
     case 'ffReady': if (st.mode === 'ffmpeg' && ffS.active) { log(`FFmpeg relay ready (${m.version || 'ffmpeg'})`); ffAttach(m.streamUrl); } break;
-    case 'ffStats': if (st.mode === 'ffmpeg' && ffS.active) ffS.host = m; break;
+    case 'ffStats': if (st.mode === 'ffmpeg' && ffS.active) { ffS.host = m; ffCaptions(m); } break;
     case 'ffExit':
       if (st.mode === 'ffmpeg' && ffS.active && !st.userStopped) { log(`FFmpeg stopped (exit code ${m.code})`, 'err'); showStageMsg('Stream lost'); maybeReconnect('FFmpeg exited'); }
       break;
@@ -1904,6 +1948,9 @@ function renderAudio() {
 const now3 = a => performance.now() - a.lastClipT < 3000;
 
 // ============================================================ captions
+function capTracks() {
+  return [...video.textTracks].filter(t => (t.kind === 'captions' || t.kind === 'subtitles') && (t === ffS.ccTrack) === (st.mode === 'ffmpeg'));
+}
 const captions = {
   reset() {
     Object.assign(this, {
@@ -1928,7 +1975,7 @@ const captions = {
     return this.present && age != null && age >= (st.settings.captionGapS || 30) && audioStats.active() && audioStats.silentSec < 2;
   },
   selectedTrack() {
-    const list = [...video.textTracks].filter(t => t.kind === 'captions' || t.kind === 'subtitles');
+    const list = capTracks();
     const want = st.settings.captionTrack;
     return list.find(t => (t.label || t.language) === want) || list[0] || null;
   },
@@ -1972,12 +2019,13 @@ const captions = {
   applyDisplay() {
     const show = !!st.settings.showCaptions, sel = this.selectedTrack();
     [...video.textTracks].forEach(t => { if (t.kind === 'captions' || t.kind === 'subtitles') t.mode = show && t === sel ? 'showing' : 'hidden'; });
+    if (ffS.ccTrack && st.mode !== 'ffmpeg') ffS.ccTrack.mode = 'disabled';
     if (hlsS.hls) hlsS.hls.subtitleDisplay = show;
     $('#btnCC').classList.toggle('on-cc', show);
     if (st.mode === 'vlc') send({ type: 'vlcCaptions', on: show });
   },
   renderTrackList() {
-    const list = [...video.textTracks].filter(t => t.kind === 'captions' || t.kind === 'subtitles');
+    const list = capTracks();
     const sel = $('#capTrackSel'), cur = this.selectedTrack();
     sel.innerHTML = list.length ? list.map(t => { const n = t.label || t.language || t.kind; return `<option ${t === cur ? 'selected' : ''} value="${n}">${n}</option>`; }).join('') : '<option>—</option>';
     sel.disabled = list.length < 2;
@@ -2009,7 +2057,7 @@ function renderCaptions() {
   const age = c.ageSec();
   setRow('Caption status', status, lvl);
   setRow('Caption format', vlc ? (c.vlcTracks.map(t => t.codec).join(', ') || '—') : (c.kinds.size ? [...c.kinds].join(', ') : '—'));
-  setRow('Caption tracks', vlc ? (c.vlcTracks.map(t => t.name).join(', ') || '—') : ([...video.textTracks].filter(t => t.kind === 'captions' || t.kind === 'subtitles').map(t => t.label || t.language || t.kind).join(', ') || '—'));
+  setRow('Caption tracks', vlc ? (c.vlcTracks.map(t => t.name).join(', ') || '—') : (capTracks().map(t => t.label || t.language || t.kind).join(', ') || '—'));
   setRow('Last caption', vlc ? 'n/a (VLC)' : age == null ? '—' : `${age < 1 ? 'now' : age.toFixed(0) + ' s ago'}`, vlc || age == null ? '' : level(age, 10, st.settings.captionGapS || 30));
   setRow('Captions / min', vlc || !c.present ? '—' : String(c.perMin()));
   setRow('Words / min', vlc || !c.present ? '—' : String(c.wpm()));
