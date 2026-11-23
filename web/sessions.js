@@ -82,3 +82,51 @@ if (host) host.addEventListener('message', e => {
 });
 // The Events "Folder" button opens this session's folder
 if ($('#btnEvFolder')) $('#btnEvFolder').onclick = () => send({ type: 'openPath', path: '*' });
+
+// ============================================================ recent streams (last 5) under the address box
+(function buildRecentMenu() {
+  const box = document.querySelector('.urlbox'), inp = $('#url');
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'recentBtn'; btn.className = 'recent-btn'; btn.title = 'Recent streams'; btn.setAttribute('aria-label', 'Recent streams'); btn.textContent = '▾';
+  inp.after(btn);
+  const menu = document.createElement('div');
+  menu.id = 'recentMenu'; menu.className = 'recent-menu'; menu.hidden = true; menu.setAttribute('role', 'listbox');
+  box.appendChild(menu);
+  inp.removeAttribute('list');                      // the custom list replaces the browser's own suggestions
+  let sel = -1;
+  const items = () => (st.settings.recentUrls || []).slice(0, 5);
+  const short = u => { try { const x = new URL(u.replace(/^whep:/i, 'http:')); return { host: x.host || u, rest: (x.pathname + (x.search ? '?…' : '')).replace(/^\/$/, '') }; } catch { return { host: u, rest: '' }; } };
+  function render() {
+    const list = items();
+    menu.innerHTML = list.length
+      ? `<div class="rm-head">Recent streams</div>` + list.map((u, i) => { const s = short(u);
+          return `<div class="rm-item${i === sel ? ' sel' : ''}" role="option" data-i="${i}" title="${esc(u)}"><span class="rm-n">${i + 1}</span><span class="rm-url"><b>${esc(s.host)}</b>${esc(s.rest)}</span><button type="button" class="rm-del" data-del="${i}" title="Remove from the list" aria-label="Remove">×</button></div>`; }).join('')
+        + `<div class="rm-foot"><button type="button" class="btn ghost small" id="rmClear">Clear history</button></div>`
+      : `<div class="rm-empty">Streams you play appear here (the last 5).</div>`;
+  }
+  function open() { sel = -1; render(); menu.hidden = false; }
+  function close() { menu.hidden = true; sel = -1; }
+  function choose(i) { const u = items()[i]; if (!u) return; inp.value = u; close(); updateBadge(); play(); }
+  btn.addEventListener('mousedown', e => e.preventDefault());
+  btn.onclick = () => { if (menu.hidden) { open(); inp.focus(); } else close(); };
+  inp.addEventListener('focus', () => { if (items().length) open(); });
+  inp.addEventListener('click', () => { if (menu.hidden && items().length) open(); });
+  inp.addEventListener('input', () => close());
+  inp.addEventListener('blur', () => setTimeout(close, 150));
+  inp.addEventListener('keydown', e => {
+    if (menu.hidden && e.key === 'ArrowDown' && items().length) { open(); sel = 0; render(); e.preventDefault(); return; }
+    if (menu.hidden) return;
+    const n = items().length;
+    if (e.key === 'ArrowDown') { sel = (sel + 1) % n; render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = (sel - 1 + n) % n; render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && sel >= 0) { e.preventDefault(); e.stopImmediatePropagation(); choose(sel); }
+    else if (e.key === 'Escape') close();
+  }, true);
+  menu.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the address box
+  menu.addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) { const u = items()[+del.dataset.del]; st.settings.recentUrls = st.settings.recentUrls.filter(x => x !== u); renderRecent(); saveSettings(); render(); return; }
+    if (e.target.id === 'rmClear') { st.settings.recentUrls = []; renderRecent(); saveSettings(); close(); return; }
+    const it = e.target.closest('.rm-item'); if (it) choose(+it.dataset.i);
+  });
+})();

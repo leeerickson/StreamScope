@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="theme-lcars.css">
 <link rel="stylesheet" href="theme-cockpit.css">
 <link rel="stylesheet" href="theme-nasa.css">
-<script>try { var t = localStorage.getItem('ss-theme'); if (t === 'lcars' || t === 'cockpit' || t === 'nasa') document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
+<link rel="stylesheet" href="theme-cartoon.css">
+<script>try { var t = localStorage.getItem('ss-theme'); if (t === 'lcars' || t === 'cockpit' || t === 'nasa' || t === 'cartoon') document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
 </head>
 <body>
 <header class="topbar">
@@ -157,10 +158,10 @@
           <h3>Appearance</h3>
           <label class="opt"><span>Theme</span><select id="themeSel" class="optsel" aria-label="Theme">
             <option value="standard">Standard</option><option value="lcars">Starship console</option>
-            <option value="cockpit">Hyperspace cockpit</option><option value="nasa">NASA</option></select></label>
+            <option value="cockpit">Hyperspace cockpit</option><option value="nasa">NASA</option><option value="cartoon">Cartoon</option></select></label>
           <div class="theme-pick" hidden>
           </div>
-          <p class="hint">Starship console is an LCARS-style look: black panels, rounded elbow frames and colored pill buttons. Hyperspace cockpit is a space-fighter console: a starfield, amber targeting readouts, bracketed panels and chamfered steel buttons. NASA is mission-control styling in NASA red, blue and white; while nothing plays, the video area shows NASA's Astronomy Picture of the Day.</p>
+          <p class="hint">Starship console is an LCARS-style look: black panels, rounded elbow frames and colored pill buttons. Hyperspace cockpit is a space-fighter console: a starfield, amber targeting readouts, bracketed panels and chamfered steel buttons. NASA is mission-control styling in NASA red, blue and white; while nothing plays, the video area shows NASA's Astronomy Picture of the Day. Cartoon is a bright, light theme: sky-blue backdrop with clouds, sunny yellow, and thick ink outlines with chunky shadows.</p>
         </section>
         <section class="card">
           <h3>Playback</h3>

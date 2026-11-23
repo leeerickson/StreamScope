@@ -624,3 +624,27 @@ body.dv-hidena .dash-cards .card:has(.rows):not(:has(.rows dd:not(.nax))) { disp
 html.theme-lcars .statusbar .credit { color: var(--lc-lilac); text-transform: uppercase; letter-spacing: .12em; }
 html.theme-cockpit .statusbar .credit { color: var(--ck-amber-dim); text-transform: uppercase; letter-spacing: .2em; }
 @media (max-width: 1100px) { .statusbar .credit { display: none; } }
+
+/* recent streams menu (sessions.js) */
+.urlbox { position: relative; }
+.recent-btn { flex: none; width: 26px; height: 100%; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 12px; }
+.recent-btn:hover { color: var(--text-primary); }
+.recent-menu { position: absolute; left: -1px; right: -1px; top: calc(100% + 4px); z-index: 300; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 4px; max-width: calc(100vw - 24px); }
+.recent-menu[hidden] { display: none; }
+.rm-head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); padding: 4px 8px 2px; }
+.rm-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; min-width: 0; }
+.rm-item:hover, .rm-item.sel { background: var(--surface-3); }
+.rm-n { flex: none; width: 16px; color: var(--text-muted); font: 11px var(--mono); text-align: right; }
+.rm-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); color: var(--text-secondary); }
+.rm-url b { color: var(--text-primary); font-weight: 600; }
+.rm-del { flex: none; border: 0; background: transparent; color: var(--text-muted); font-size: 16px; line-height: 1; width: 22px; height: 22px; border-radius: 4px; cursor: pointer; }
+.rm-del:hover { background: var(--surface-2); color: var(--critical); }
+.rm-foot { display: flex; justify-content: flex-end; padding: 4px 4px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
+.rm-empty { padding: 10px; color: var(--text-muted); font-size: 12.5px; }
+html.theme-cartoon .recent-menu { border: 3px solid #1b1b1f; border-radius: 14px; box-shadow: 4px 4px 0 #1b1b1f; background: #fffbea; }
+html.theme-nasa .recent-menu { background: #fff; border-color: #c3cbe0; }
+html.theme-nasa .rm-url, html.theme-nasa .rm-url b { color: #0b1a3f; }
+html.theme-nasa .rm-item:hover, html.theme-nasa .rm-item.sel { background: #eef2fb; }
+html.theme-nasa .recent-btn { color: #0b3d91; }
+html.theme-lcars .recent-menu, html.theme-cockpit .recent-menu { background: #05070a; }

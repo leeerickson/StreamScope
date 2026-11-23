@@ -1,0 +1,182 @@
+/* ============================================================================
+   "Cartoon" theme: an original, bright Saturday-morning cartoon look (no characters, names, logos or lettering from
+   any show). Sky-blue backdrop with puffy clouds, sunny yellow, thick ink outlines and chunky offset shadows like
+   hand-inked cels, bubbly rounded buttons. A light theme: text is dark ink on cream panels.
+   Active when <html> has class "theme-cartoon". Uses Windows' Comic Sans MS / Segoe Print, so nothing is downloaded.
+   ========================================================================== */
+html.theme-cartoon {
+  --ct-ink: #1b1b1f;
+  --ct-yellow: #ffd90f;
+  --ct-yellow-2: #ffe866;
+  --ct-sky: #6ec3f4;
+  --ct-sky-2: #a9dcfa;
+  --ct-orange: #ff8a1f;
+  --ct-pink: #ff6fa5;
+  --ct-green: #4cc24a;
+  --ct-cream: #fffbea;
+  --ct-shadow: 4px 4px 0 var(--ct-ink);
+
+  --bg: #8fd0f7;
+  --surface-1: var(--ct-cream);
+  --surface-2: #ffffff;
+  --surface-3: #fff3b8;
+  --border: var(--ct-ink);
+  --text-primary: var(--ct-ink);
+  --text: var(--ct-ink);
+  --text-secondary: #3b3b44;
+  --text-muted: #5e6170;
+  --accent: var(--ct-orange);
+  --accent-hover: #ff9c40;
+  --series-1: #1e78d6;
+  --series-2: var(--ct-pink);
+  --grid: #e4dcb8;
+  --good: #23a321;
+  --warning: #e69500;
+  --critical: #e3262a;
+  --radius: 14px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --fun: "Comic Sans MS", "Segoe Print", "Chalkboard SE", "Comic Neue", cursive;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  color-scheme: light;
+}
+/* sky with a few puffy clouds (static gradients, drawn once) */
+html.theme-cartoon body {
+  background-color: #8fd0f7;
+  background-image:
+    radial-gradient(60px 34px at 9% 14%, #fff 60%, transparent 62%), radial-gradient(46px 30px at 13% 11%, #fff 60%, transparent 62%),
+    radial-gradient(44px 26px at 5.5% 16%, #fff 60%, transparent 62%),
+    radial-gradient(70px 38px at 62% 9%, #fff 60%, transparent 62%), radial-gradient(52px 32px at 66.5% 6%, #fff 60%, transparent 62%),
+    radial-gradient(48px 28px at 58% 11%, #fff 60%, transparent 62%),
+    radial-gradient(64px 34px at 88% 62%, #fff 60%, transparent 62%), radial-gradient(44px 28px at 92% 59%, #fff 60%, transparent 62%),
+    radial-gradient(56px 30px at 33% 78%, #fff 60%, transparent 62%), radial-gradient(40px 26px at 37% 75%, #fff 60%, transparent 62%),
+    linear-gradient(180deg, #5fb9f0 0%, #9ad6f8 70%, #c4e9fb 100%);
+  background-attachment: fixed;
+}
+
+/* ---------- type ---------- */
+html.theme-cartoon .card h3, html.theme-cartoon .chart-title, html.theme-cartoon .kpi-label, html.theme-cartoon .health-label,
+html.theme-cartoon .loud-label, html.theme-cartoon .brand, html.theme-cartoon .tab, html.theme-cartoon .btn, html.theme-cartoon .subhead,
+html.theme-cartoon .stage-empty-title {
+  font-family: var(--fun); letter-spacing: .02em; text-transform: none;
+}
+html.theme-cartoon .card h3, html.theme-cartoon .chart-title { color: var(--ct-ink); font-weight: 700; font-size: 13px; }
+html.theme-cartoon .rows dt { color: #4a4d5a; }
+html.theme-cartoon .rows dd { color: var(--ct-ink); font-weight: 600; }
+html.theme-cartoon .rows dd.na { color: #9a9aa6; font-weight: 400; }
+html.theme-cartoon .kpi-value, html.theme-cartoon .loud-val, html.theme-cartoon .health-verdict, html.theme-cartoon .gauge-num {
+  color: var(--ct-ink); font-family: var(--fun); font-weight: 700;
+}
+html.theme-cartoon .kpi-sub, html.theme-cartoon .health-state, html.theme-cartoon .hint, html.theme-cartoon .legend { color: #4f5260; }
+
+/* ---------- inked panels with chunky offset shadows ---------- */
+html.theme-cartoon .card, html.theme-cartoon .chart, html.theme-cartoon .kpi, html.theme-cartoon .health {
+  background: var(--ct-cream); border: 3px solid var(--ct-ink); border-radius: 16px; box-shadow: var(--ct-shadow);
+}
+html.theme-cartoon .kpi:nth-child(5n+1), html.theme-cartoon .health { background: var(--ct-yellow-2); }
+html.theme-cartoon .kpi:nth-child(5n+3) { background: #ffe1ec; }
+html.theme-cartoon .kpi:nth-child(5n+4) { background: #dff2ff; }
+html.theme-cartoon .card { --cpx: 12px; --cpy: 8px; }
+html.theme-cartoon body.dash.dv-compact .dash-cards .card { --cpx: 10px; --cpy: 6px; }
+html.theme-cartoon .card > h3 { background: var(--ct-yellow); margin: calc(-1 * var(--cpy)) calc(-1 * var(--cpx)) 8px; padding: 5px var(--cpx);
+  border-bottom: 3px solid var(--ct-ink); border-radius: 13px 13px 0 0; }
+html.theme-cartoon .card.collapsed > h3 { margin-bottom: calc(-1 * var(--cpy)); border-bottom: 0; border-radius: 13px; }
+html.theme-cartoon .card[data-sec="Events"] > h3, html.theme-cartoon .card[data-sec="Playback health"] > h3 { background: var(--ct-pink); }
+html.theme-cartoon .card[data-sec="This PC"] > h3, html.theme-cartoon .card[data-sec="SRT link"] > h3, html.theme-cartoon .meters-card > h3 { background: var(--ct-sky-2); }
+html.theme-cartoon .card[data-sec="Audio compliance"] > h3, html.theme-cartoon .card[data-sec="Transport stream"] > h3 { background: #b8ec9c; }
+html.theme-cartoon .loud-item { background: #fff; border: 2px solid var(--ct-ink); border-radius: 12px; box-shadow: 2px 2px 0 var(--ct-ink); }
+html.theme-cartoon .rows dd[data-k="Diagnosis"] { background: #fff; border: 2px solid var(--ct-ink); border-radius: 10px; }
+html.theme-cartoon .caplive { background: #1b1b1f; color: #fff; border: 3px solid var(--ct-ink); border-radius: 10px; }
+html.theme-cartoon .chart canvas { background: #fff; border-radius: 8px; }
+
+/* ---------- top bar ---------- */
+html.theme-cartoon .topbar { background: var(--ct-yellow); border-bottom: 3px solid var(--ct-ink); box-shadow: 0 3px 0 rgba(27,27,31,.18); }
+html.theme-cartoon .brand { color: var(--ct-ink); font-size: 17px; font-weight: 700; }
+html.theme-cartoon .appver { color: #5a4a00; font-family: var(--font); }
+html.theme-cartoon .urlbox, html.theme-cartoon .sessbox input { background: #fff; border: 3px solid var(--ct-ink); border-radius: 999px; }
+html.theme-cartoon .urlbox:focus-within, html.theme-cartoon .sessbox input:focus { box-shadow: 0 0 0 3px var(--ct-orange); }
+html.theme-cartoon .urlbox input, html.theme-cartoon .sessbox input { color: var(--ct-ink); }
+html.theme-cartoon #engineSel { color: var(--ct-ink); background: transparent; border-left: 3px solid var(--ct-ink); }
+html.theme-cartoon .badge { background: var(--ct-sky); color: var(--ct-ink); border: 2px solid var(--ct-ink); border-radius: 999px; font-family: var(--fun); }
+
+/* ---------- bubbly buttons ---------- */
+html.theme-cartoon .btn {
+  background: #fff; color: var(--ct-ink); border: 3px solid var(--ct-ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--ct-ink);
+  font-weight: 700; font-size: 12.5px; transition: transform .06s, box-shadow .06s;
+}
+html.theme-cartoon .btn:hover { background: var(--ct-yellow-2); }
+html.theme-cartoon .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ct-ink); }
+html.theme-cartoon .btn.primary { background: var(--ct-green); color: #fff; text-shadow: 1px 1px 0 var(--ct-ink); }
+html.theme-cartoon #btnStop { background: #ff4b4f; color: #fff; text-shadow: 1px 1px 0 var(--ct-ink); }
+html.theme-cartoon .btn.on, html.theme-cartoon .recbtn.on { background: #ff4b4f; color: #fff; }
+html.theme-cartoon .dash-btn.on, html.theme-cartoon .topbar .btn.on { background: var(--ct-orange); color: #fff; }
+html.theme-cartoon .btn.cc.on-cc { background: var(--ct-sky); }
+html.theme-cartoon .topbar .btn { height: 32px; }
+html.theme-cartoon .controlbar .btn { height: 30px; padding: 0 6px; box-shadow: 2px 2px 0 var(--ct-ink); border-width: 2px; font-size: 11.5px; }
+html.theme-cartoon .controlbar { gap: 4px; }
+html.theme-cartoon .controlbar input[type=range] { min-width: 40px; }
+html.theme-cartoon .dvseg { border: 2px solid var(--ct-ink); border-radius: 999px; box-shadow: 2px 2px 0 var(--ct-ink); }
+html.theme-cartoon .dvseg button { background: #fff; color: var(--ct-ink); min-width: 22px; padding: 0 6px; font-family: var(--fun); }
+html.theme-cartoon .dvseg button + button { border-left: 2px solid var(--ct-ink); }
+html.theme-cartoon .dvseg button.on { background: var(--ct-orange); color: #fff; }
+html.theme-cartoon .clipled { border: 2px solid var(--ct-ink); border-radius: 999px; background: #fff; color: #9a9aa6; }
+html.theme-cartoon .clipled.on { background: #ff4b4f; color: #fff; }
+html.theme-cartoon input[type=range], html.theme-cartoon input[type=checkbox] { accent-color: var(--ct-orange); }
+
+/* ---------- video: an inked TV screen ---------- */
+html.theme-cartoon .stage { border: 4px solid var(--ct-ink); border-radius: 18px; box-shadow: 5px 5px 0 var(--ct-ink); }
+html.theme-cartoon body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-cartoon body.alarm .stage { box-shadow: 0 0 0 4px #ff4b4f, 5px 5px 0 var(--ct-ink); }
+html.theme-cartoon .stage-empty-title { color: #fff; text-shadow: 2px 2px 0 var(--ct-ink); font-size: 22px; }
+html.theme-cartoon .stage-empty-sub { color: #d7ecff; }
+html.theme-cartoon .gauge-track { stroke: #e9dfae; }
+
+/* ---------- side panel, tabs, drawer ---------- */
+html.theme-cartoon .side { background: #dff2ff; border-left: 3px solid var(--ct-ink); }
+html.theme-cartoon .tabs { border-bottom: 3px solid var(--ct-ink); gap: 4px; }
+html.theme-cartoon .tab { color: var(--ct-ink); border-radius: 12px 12px 0 0; }
+html.theme-cartoon .tab.active { background: var(--ct-yellow); box-shadow: inset 0 -3px 0 var(--ct-ink); }
+html.theme-cartoon .drawer-close { color: var(--ct-ink); }
+html.theme-cartoon body.dash.drawer .side { box-shadow: -6px 0 0 rgba(27,27,31,.25); }
+html.theme-cartoon .dash-bottom { background: transparent; border-top: 3px solid var(--ct-ink); }
+
+/* ---------- light-theme fixes for text colors tuned for dark themes ---------- */
+html.theme-cartoon .log li { color: var(--ct-ink); border-bottom-color: #e7dfbd; }
+html.theme-cartoon .log li time { color: #6b6e7c; }
+html.theme-cartoon .log li.err, html.theme-cartoon .evlist li.bad { color: #c41c22; }
+html.theme-cartoon .log li.warn, html.theme-cartoon .evlist li.warn { color: #a35f00; }
+html.theme-cartoon .evlist li.good { color: #1d7f1b; }
+html.theme-cartoon .evlist li { border-bottom-color: #e7dfbd; color: var(--ct-ink); }
+html.theme-cartoon .ev-pill { border: 2px solid var(--ct-ink); border-radius: 999px; }
+html.theme-cartoon .toast { background: #fff; color: var(--ct-ink); border: 3px solid var(--ct-ink); border-radius: 14px; box-shadow: var(--ct-shadow); }
+html.theme-cartoon .rec, html.theme-cartoon .rec.recvid { color: #d0171c; }
+html.theme-cartoon .muted { color: #5e6170; }
+
+/* ---------- inputs ---------- */
+html.theme-cartoon .opt input[type=number], html.theme-cartoon .opt input[type=text], html.theme-cartoon .opt input[type=time], html.theme-cartoon .optsel,
+html.theme-cartoon .srtbar input, html.theme-cartoon .srtbar select, html.theme-cartoon .mv-head input {
+  background: #fff; color: var(--ct-ink); border: 2px solid var(--ct-ink); border-radius: 10px;
+}
+html.theme-cartoon .srtbar { background: var(--ct-yellow-2); border-bottom: 3px solid var(--ct-ink); }
+html.theme-cartoon .srt-title { background: var(--ct-sky); color: var(--ct-ink); border: 2px solid var(--ct-ink); border-radius: 999px; }
+html.theme-cartoon .tip { background: #fff; color: var(--ct-ink); border: 2px solid var(--ct-ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ct-ink); }
+
+/* ---------- multiview ---------- */
+html.theme-cartoon .multiview { background: #8fd0f7; }
+html.theme-cartoon .mv-tile { background: var(--ct-cream); border: 3px solid var(--ct-ink); border-radius: 16px; box-shadow: var(--ct-shadow); }
+html.theme-cartoon .mv-tile.alarm { box-shadow: 0 0 0 3px #ff4b4f, var(--ct-shadow); }
+html.theme-cartoon .mv-stats { color: var(--ct-ink); }
+html.theme-cartoon .help-box { border: 3px solid var(--ct-ink); border-radius: 16px; }
+
+/* ---------- status bar ---------- */
+html.theme-cartoon .statusbar { background: var(--ct-yellow); border-top: 3px solid var(--ct-ink); color: var(--ct-ink); font-weight: 600; }
+html.theme-cartoon .statusbar .credit { color: var(--ct-ink); font-family: var(--fun); font-weight: 700; }
+html.theme-cartoon .statusbar .pcmini { color: var(--ct-ink); }
+
+html.theme-cartoon ::-webkit-scrollbar { width: 12px; height: 12px; }
+html.theme-cartoon ::-webkit-scrollbar-thumb { background: var(--ct-yellow); border: 3px solid var(--ct-ink); border-radius: 999px; }
+html.theme-cartoon ::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { html.theme-cartoon .btn { transition: none; } }
+/* full-bleed title strips (beat the compact-panel margins) */
+html.theme-cartoon .card > h3 { margin: calc(-1 * var(--cpy)) calc(-1 * var(--cpx)) 6px !important; }
+html.theme-cartoon .card.collapsed > h3 { margin-bottom: calc(-1 * var(--cpy)) !important; }
+html.theme-cartoon #pane-options .card { --cpx: 12px; --cpy: 8px; }

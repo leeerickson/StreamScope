@@ -1470,7 +1470,7 @@ function addRecent(url) {
   renderRecent(); saveSettings();
 }
 function renderRecent() {
-  $('#recent').innerHTML = st.settings.recentUrls.map(u => `<option value="${u.replace(/"/g, '&quot;')}"></option>`).join('');
+  $('#recent').innerHTML = st.settings.recentUrls.slice(0, 5).map(u => `<option value="${u.replace(/"/g, '&quot;')}"></option>`).join('');
 }
 function applyVolume() {
   const vol = st.settings.muted ? 0 : st.settings.volume;
@@ -1591,8 +1591,8 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const theme = ['lcars', 'cockpit', 'nasa'].includes(name) ? name : 'standard';
-  ['lcars', 'cockpit', 'nasa'].forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
+  const theme = ['lcars', 'cockpit', 'nasa', 'cartoon'].includes(name) ? name : 'standard';
+  ['lcars', 'cockpit', 'nasa', 'cartoon'].forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;
   st.settings.theme = theme;
   document.querySelectorAll('.theme-pick .btn').forEach(b => {
