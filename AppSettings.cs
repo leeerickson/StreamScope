@@ -1,0 +1,70 @@
+using System.Text.Json;
+
+namespace StreamScope;
+
+public sealed class AppSettings
+{
+    public List<string> RecentUrls { get; set; } = new();
+    public int NetworkCachingMs { get; set; } = 1000;
+    public bool AutoReconnect { get; set; } = true;
+    public bool ShowOsd { get; set; } = false;
+    public bool HardwareDecoding { get; set; } = true;
+    public int Volume { get; set; } = 80;
+    public bool Muted { get; set; }
+    public string Stun { get; set; } = "stun:stun.l.google.com:19302";
+    public string Engine { get; set; } = "auto";
+    public string HlsEngine { get; set; } = "browser";
+    public int LoudTarget { get; set; } = -23;
+    public int SilenceDb { get; set; } = -60;
+    public bool VlcAudioMeters { get; set; } = true;
+    public string SrtEngine { get; set; } = "ffmpeg";
+    public bool FfTranscode { get; set; }
+    public string HwDecoder { get; set; } = "auto";
+    public string Theme { get; set; } = "standard";
+    public SrtSettings Srt { get; set; } = new();
+
+    public sealed class SrtSettings
+    {
+        public int? Latency { get; set; }
+        public string Passphrase { get; set; } = "";
+        public int KeyLength { get; set; }
+        public string StreamId { get; set; } = "";
+    }
+
+    public void CopyFrom(AppSettings o)
+    {
+        RecentUrls = o.RecentUrls ?? new();
+        NetworkCachingMs = Math.Clamp(o.NetworkCachingMs, 0, 60000);
+        AutoReconnect = o.AutoReconnect; ShowOsd = o.ShowOsd; HardwareDecoding = o.HardwareDecoding;
+        Volume = Math.Clamp(o.Volume, 0, 100); Muted = o.Muted; Stun = o.Stun ?? "";
+        Engine = o.Engine ?? "auto"; HlsEngine = o.HlsEngine ?? "browser"; LoudTarget = o.LoudTarget; SilenceDb = o.SilenceDb;
+        VlcAudioMeters = o.VlcAudioMeters; Srt = o.Srt ?? new();
+        SrtEngine = o.SrtEngine ?? "ffmpeg"; FfTranscode = o.FfTranscode; HwDecoder = o.HwDecoder ?? "auto"; Theme = o.Theme ?? "standard";
+    }
+
+    public static string Dir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StreamScope");
+    private static string FilePath => Path.Combine(Dir, "settings.json");
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+        }
+        catch { }
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+}

@@ -1,0 +1,12 @@
+# build output
+bin/
+obj/
+publish/
+dist/
+# never commit signing material or local tools
+signing/
+*.pfx
+*.key
+tools/jsign/
+# large third-party binary (download in CI / place manually)
+third_party/ffmpeg/*.exe

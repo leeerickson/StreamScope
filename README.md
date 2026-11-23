@@ -1,0 +1,247 @@
+# StreamScope: stream player and analyzer for Windows
+
+StreamScope is a standalone Windows player with two playback engines:
+
+- **LibVLC**, the engine VLC uses, for RTSP, HLS, RTMP, SRT, UDP/RTP, HTTP and files.
+- **WebRTC** through Microsoft Edge WebView2 for **WHEP** streams, such as Teradek Core / Cloud `…/stream.whep` links.
+
+- **hls.js** (browser HLS engine, also in WebView2) for `.m3u8` HLS. It is the same approach most web players use, and it copes
+  better than VLC 3 with cloud HLS: low-latency HLS, fMP4/CMAF segments, and tokenised URLs. If a playlist URL has `?token=`,
+  the token is added to every child playlist and segment request that lacks it.
+
+The engine is chosen automatically from the URL. The menu next to the URL can force Auto, VLC or Browser.
+In Auto, if the browser engine can't play an HLS stream, StreamScope falls back to VLC. It shows live statistics on stream quality and bandwidth quality.
+
+## Running it
+
+1. Copy `StreamScope.exe` anywhere and double-click it. It's a single file with nothing to install. The .NET runtime,
+   the UI, hls.js and the VLC engine are all inside it.
+2. On the **first launch only**, a small "Preparing video engine" window shows for a few seconds. This is VLC's plugins
+   being unpacked to `%LOCALAPPDATA%\StreamScope\libvlc`. VLC loads plugins from disk, so they can't run from
+   inside the exe. Later launches start immediately.
+3. Paste a stream URL and press **Enter**.
+
+You can also pass a URL on the command line: `StreamScope.exe rtsp://192.168.1.10:554/stream1`
+
+Requires Windows 10 or 11, 64-bit, with the Microsoft Edge WebView2 Runtime. Current Windows 10 and 11 already include it; if it's missing, StreamScope tells you where to get it.
+Windows SmartScreen may warn on first run because the exe isn't code-signed. Click *More info → Run anyway*.
+
+To remove StreamScope completely, delete the exe and the folder `%LOCALAPPDATA%\StreamScope`. Settings are in `%APPDATA%\StreamScope`.
+
+### Supported inputs (anything VLC can open)
+
+| Protocol | Example |
+|---|---|
+| RTSP (IP cameras, NVRs) | `rtsp://user:pass@192.168.1.10:554/stream1` |
+| HLS | `https://example.com/live/index.m3u8` |
+| RTMP | `rtmp://server/live/streamkey` |
+| SRT | `srt://server:9000`. A settings bar appears for latency, passphrase, key length (AES-128/192/256) and stream ID. StreamScope connects as caller, so the sender must be the listener. |
+| UDP / RTP multicast | `udp://@239.1.1.1:1234`, `rtp://@239.1.1.1:5004` |
+| HTTP progressive / MPEG-TS over HTTP | `http://server:8080/stream.ts` |
+| MMS, DASH, local files | via **Open File…** |
+| **WebRTC (WHEP)** | `https://…/whep/stream.whep?token=…`, `whep://host/path` |
+
+A URL ending in `.whep`, containing `/whep`, or starting with `whep://` / `wheps://` uses the WebRTC engine. The badge in the URL bar shows which engine will play it.
+
+## Live statistics
+
+| Section | Metrics |
+|---|---|
+| **Health score** | 0–100 composite score with a label (Excellent / Good / Fair / Poor / Bad) |
+| **Connection** | State, protocol, host, uptime, startup time (time to first frame), reconnect count, buffer fill % |
+| **Bandwidth / network** | Current throughput, 60 s average/min/max, session peak and average, stability (σ and coefficient of variation), total downloaded, **latency (RTT) to server**, **jitter**, **probe packet loss** |
+| **Stream quality** | Payload bitrate, video codec + profile/level, resolution (with 720p/1080p/4K tag), nominal frame rate, pixel aspect, audio codec/language, sample rate and channels, transport overhead % |
+| **HLS extras** | Live latency (and target), buffer ahead, segment duration, segment load time, segment time to first byte (TTFB), download speed vs. real-time, quality level, ABR switches, segment errors |
+| **WebRTC extras** | RTP packet loss (60 s window and total), RTP jitter, ICE round-trip time, jitter-buffer delay, NACK/PLI/FIR counts, freezes, estimated available bandwidth, selected ICE route (host/srflx/relay), and decoder in use |
+| **Audio monitoring** | Per-channel peak meters with peak hold and a clip light, RMS, **loudness per ITU-R BS.1770 / EBU R128**: momentary, short-term and integrated LUFS plus loudness range (LRA), color-coded against a chosen target (−23 EBU, −24 ATSC, −16, −14). Also max sample peak, L/R balance, phase correlation, clipped-sample count, and silence/dropout detection with alerts. Includes a loudness graph and CSV columns |
+| **Playback health** | Rendered and decoded FPS, dropped frames (count and %), lost audio buffers, corrupted packets, stream discontinuities, stall count, stall time, rebuffer ratio |
+
+**Live graphs** (last 2 minutes): bandwidth (network vs stream payload), FPS (rendered vs dropped),
+latency (RTT vs jitter), and health score vs buffer level.
+
+### How some metrics work
+- **Throughput** counts bytes read from the network each second. **Stream bitrate** counts the bytes
+  after demuxing (the actual audio/video payload). The gap between them is transport overhead.
+- For WebRTC streams, RTT, jitter and packet loss come straight from the WebRTC stack. Loss is real
+  RTP packet loss on the stream.
+- For VLC streams, **latency/jitter/loss** come from a 1-per-second probe to the stream's host. The probe uses ICMP ping first.
+  If the server blocks ping, it switches to timing TCP connections on the stream port (shown as "TCP").
+  Probe loss is measured on the probe path to the host. It is not the stream's own packet loss.
+- **Stalls**: video frames stop for at least 2 seconds, or VLC reports buffer < 100% after playback started.
+- **Health score** starts at 100 and loses points for dropped frames, stall/rebuffer time,
+  unstable throughput (CV > 25%), probe packet loss, corrupted packets or discontinuities, lost audio, and active stalls.
+
+## Layouts
+
+- **Data view** (default) is a monitoring wall that **fills the window at any size**.
+  - **Top band:** the video is sized from the available height (16:9), with the health score and KPI tiles beside it.
+    The audio meters/loudness and the caption panel (live caption, stats, rolling transcript) stretch to fill the rest.
+  - **Bottom:** the four graphs in a 2×2 grid that grows with the window, and every stats card in balanced columns (scrolls only if needed).
+  - Panels adapt to their own size. Loudness tiles stack when narrow, the caption panel compacts when short, and on small
+    windows everything stacks with page scrolling.
+  - **Log** and **Options** open as a drawer from the top bar.
+- **Video view**: large video with a tabbed side panel (Stats, Graphs, Audio, Captions, Log, Options).
+
+Switch with the **Data view / Video view** button at the top right.
+
+## Caption monitoring
+
+- **HLS (browser engine)**: CEA-608/708 captions embedded in the video, and WebVTT subtitle renditions.
+  - The current caption appears live in a caption box, and a timestamped transcript can be saved with **Save**
+    (to `Documents\StreamScope`).
+  - Stats: status, format, tracks (pick which to monitor), time since last caption, captions/min, words/min,
+    coverage (% of the last 5 min with a caption on screen), and longest gap.
+  - **Gap alert**: if captions were present but stop for 30 s (adjustable) while audio is present, it's logged and lowers the health score.
+  - The **CC** button shows captions on the video.
+- **VLC streams**: caption tracks (e.g. CEA-608) are detected and CC shows them on the video, but VLC doesn't expose
+  caption text, so live text, timing stats and gap alerts need the browser engine.
+- **WebRTC (WHEP)**: WebRTC has no standard caption channel.
+
+## HLS playback robustness
+
+- Low-latency HLS mode is **off by default**. Pinning playback to the live edge stalls on some servers. Enable it in Options if you need the lowest delay.
+- A **stall watchdog** reacts to frozen video in stages. First it skips buffer gaps or forces a resume. Then it restarts loading,
+  then jumps to the live edge, and finally reloads the stream. Each step is written to the Log with the cause (e.g. "buffer empty").
+- Audio meters read a copy of the audio (audio only, no video frames copied) and are never in the playback path, so metering can't stall or stutter video. They can be turned off in *Options → Audio meters for HLS / WebRTC*.
+- hls.js gap handling uses its defaults, so it only skips tiny holes in the buffer and you don't see visible jumps.
+- After a network outage it reconnects with back-off and stays on the same engine.
+
+## Audio monitoring
+
+There's a compact stereo meter and clip light under the video, and an **Audio** tab with full meters, loudness readouts and a loudness graph.
+Levels are measured *before* the volume control, so the volume slider doesn't change the readings.
+
+- **WebRTC / HLS** are measured sample-accurately with a Web Audio AudioWorklet.
+- **VLC streams**: LibVLC doesn't expose audio levels, so StreamScope takes VLC's decoded audio (as 48 kHz stereo), measures it,
+  and plays it through Windows audio (WASAPI), aligned to VLC's clock. This can be turned off in *Options → Audio monitoring*.
+  When it's off, VLC plays audio itself with no meters. Surround sources are measured as VLC's stereo downmix.
+- Silence (below the threshold in Options, default −60 dBFS) for 5 s and clipping are logged, and both lower the health score.
+
+## Interface updates (StreamScope-ui.zip)
+
+Most fixes only touch the interface (layout, stats, graphs, the HLS/WebRTC/FFmpeg players). They can ship as
+**`StreamScope-ui.zip`** without a new exe:
+
+1. Put `StreamScope-ui.zip` in the same folder as `StreamScope.exe`. Don't extract it.
+2. Restart StreamScope. The Log's first line shows which interface is running, e.g. `interface: update 1.5.4 (StreamScope-ui.zip)`.
+
+An update is only used if it's newer than the interface built into the exe and is compatible with the exe version.
+Otherwise it's ignored (and the session log says why), so leaving an old zip in place is harmless.
+Because the exe doesn't change, Windows has nothing new to re-check.
+
+## Code signing (self-signed)
+
+`StreamScope.exe` and the bundled `ffmpeg.exe` are signed with the **StreamScope Code Signing** certificate
+(SHA-1 thumbprint `26C9A0110F7D7741FB5924BAC53BA1000C2F46FF`, valid to 2036). It's self-signed, so each PC must trust it once:
+
+1. Unblock and extract the zip.
+2. Open the `cert` folder and double-click **Install-StreamScope-Certificate.cmd**. Approve the administrator prompt.
+   It adds the certificate to *Trusted Root Certification Authorities* and *Trusted Publishers* for this PC.
+3. Start StreamScope. Properties → Digital Signatures shows "StreamScope Code Signing" as valid.
+
+Future builds signed with the same certificate are trusted automatically; you don't need to install it again.
+
+- The certificate can only sign code (it can't issue other certificates). Installing it means "trust code signed by this key".
+- To remove it, run `certlm.msc` and delete "StreamScope Code Signing" from both stores.
+- **Limit:** Windows 11 *Smart App Control* only accepts certificates from Microsoft-approved authorities, so self-signing
+  won't satisfy it. With Smart App Control on, you need a publicly trusted certificate (e.g. Microsoft Trusted Signing).
+  It does work with company policies that allow a publisher certificate (AppLocker / WDAC) and with SmartScreen/Defender reputation.
+
+## If Windows blocks StreamScope
+
+StreamScope isn't code-signed yet, so Windows judges each new build by reputation. A brand-new build is "unknown" until it earns trust.
+
+1. **Unblock the zip before extracting.** Right-click `StreamScope-win-x64.zip` → **Properties** → tick **Unblock** → **OK**, then extract.
+   This removes the "downloaded from the internet" mark that triggers most warnings.
+2. **"Windows protected your PC" (SmartScreen):** click **More info → Run anyway**.
+3. **Browser says the download is "untrusted" / "not commonly downloaded":** choose **Keep** (Edge: ⋯ → Keep → Show more → Keep anyway).
+4. **Microsoft Defender quarantined it** (often a generic "Wacatac"-style false positive for new unsigned apps):
+   Windows Security → Virus & threat protection → **Protection history** → Allow/Restore. Then report the false positive at
+   https://www.microsoft.com/wdsi/filesubmission so future builds are recognised.
+5. **Smart App Control** (Windows 11) blocks unsigned apps with no override. The only real fix is a signed build, see below.
+
+The permanent fix is **code signing** with a trusted certificate (e.g. Microsoft Trusted Signing, or an OV/EV code-signing certificate).
+Signed builds keep their reputation from version to version.
+
+## FFmpeg engine (default for SRT)
+
+SRT plays through **FFmpeg** by default (*Options → FFmpeg engine → Play SRT with*).
+
+1. FFmpeg (bundled, with libsrt) receives the stream as an SRT caller, using your latency, passphrase, key length and stream ID.
+2. Video is passed through untouched.
+3. Audio is re-encoded to AAC 48 kHz with `aresample=async`, which smooths out timestamp gaps and jumps in the source.
+   That's what removes skipping and stuttering audio.
+4. A local relay on `127.0.0.1` feeds the result to the built-in browser engine (mpegts.js), with latency chasing to stay near live.
+   Audio meters and loudness work as for HLS.
+
+The **FFmpeg** section shows input speed (below 1× = the network can't keep up), player buffer, TS continuity errors
+(packet loss the SRT link couldn't recover), corrupt packets and timestamp warnings. The Diagnosis line explains them.
+
+- Choose **FFmpeg** in the engine menu to use it for any URL (RTMP, UDP, RTSP, HTTP…).
+- For HEVC sources your PC can't decode in the browser, turn on *Re-encode video to H.264* (uses CPU).
+- FFmpeg is unpacked to `%LOCALAPPDATA%\StreamScope\ffmpeg` on first use. An `ffmpeg.exe` placed next to `StreamScope.exe` takes priority.
+- Captions aren't extracted on this engine. Use the VLC engine to show SRT captions on the video.
+
+**VLC + SRT:** if you use VLC and the log shows `d3d11va: not enough decoding slices`, set *Options → Hardware decoder* to **DXVA2** or **Off**.
+
+## SRT tips
+
+- **Latency** is the most important SRT setting. Left blank, StreamScope uses **1000 ms** (VLC's own default is
+  125 ms, too low for internet links). Use at least **4× the round-trip time**. The *Diagnosis* line warns when it's too low and tells you the value to set.
+- If SRT/UDP/RTSP video is still choppy, turn on *Options → Smooth live playback*. It adds at least 1.5 s of buffer and stops VLC chasing
+  network timing jitter. For interlaced (1080i) sources, *Force deinterlace* removes motion judder.
+- **Diagnosis** (in Playback health) reads VLC's timing warnings to name the cause: input arriving late, frames decoded late,
+  packet loss, or an SRT latency below 4× RTT. It suggests the fix.
+
+## Troubleshooting crashes
+
+- Every session writes a log to `%LOCALAPPDATA%\StreamScope\logs\session_*.log` as it runs (the last 10 are kept).
+- If StreamScope ever closes unexpectedly, the next launch explains it. It shows what was playing, and the module Windows
+  says crashed (from the Windows Application event log). It also saves `crash_report_*.txt` in the same folder,
+  with the event-log entry and the last lines of the session log. Please send that file.
+- If the crash happened during VLC playback with VLC audio meters on, the meters are switched off automatically for the next run.
+- If the embedded browser's page process crashes, the UI reloads by itself.
+
+## Other features
+- **Stats overlay on video**: draws key numbers onto the picture, so you still see them in fullscreen.
+- **Record CSV**: writes one row per second of every metric to `Documents\StreamScope\stats_*.csv`.
+- **Copy Report**: copies a text summary of all current stats to the clipboard.
+- **Snapshot** (Ctrl+S): saves a PNG to `Pictures\StreamScope`.
+- **Auto-reconnect**: if a live stream errors or ends, it retries with back-off (up to 10 s between tries) and counts reconnects.
+- **Network cache (ms)**: VLC's buffer size. Lower means less latency, higher means more resilience. It applies on the next Play.
+- **HW decoding** toggle (DXVA2/D3D11), volume, recent-URL history, and settings saved to `%APPDATA%\StreamScope`.
+- Event log showing connection events and VLC warnings and errors.
+
+**Keys:** F11 / double-click = fullscreen, Esc = exit fullscreen, Space = pause, Ctrl+L = focus URL, Ctrl+S = snapshot.
+
+## Building from source
+
+Requires the .NET 8 SDK on Windows:
+
+```
+dotnet publish -c Release -o publish
+```
+
+`publish\` then contains just `StreamScope.exe`. The build zips the LibVLC runtime from the NuGet package
+into `obj/` and embeds it. You can open the project in Visual Studio 2022 or Rider too.
+
+Project layout:
+- `web/index.html`, `web/app.css`, `web/app.js`: the whole UI. That includes the layout, stats engine, health score, graphs,
+  the WebRTC/WHEP client, and reconnect logic. The files are embedded in the exe and served to WebView2.
+- `MainForm.cs`: the native shell. It hosts WebView2 and LibVLC, and positions the VLC video window over the page's video area.
+  It also handles WHEP HTTP signalling, which avoids browser CORS limits, plus CSV files, snapshots, and dialogs.
+- `NetProbe.cs`: RTT, jitter, and loss probe for VLC streams (ICMP with TCP fallback)
+- `AppSettings.cs`: saved settings and recent URLs
+
+UI development tip: open `web/index.html` in Chrome or Edge directly. WHEP URLs play in the browser too, provided
+the server sends CORS headers.
+
+## Third-party components
+
+- LibVLC and LibVLCSharp: LGPL-2.1
+- FFmpeg 9.0.2 (Windows x64 build with libsrt and libx264, from the `imageio-ffmpeg` distribution): GPL. It is shipped as a separate
+  program (`ffmpeg.exe`) that StreamScope runs. Source code: https://ffmpeg.org/download.html
+- hls.js and mpegts.js: Apache-2.0. NAudio: MIT.
+
+The source zip doesn't include `third_party/ffmpeg/ffmpeg.exe` (105 MB). To build with the FFmpeg engine, place an ffmpeg.exe there.
+Without it, the build still works and SRT falls back to VLC.

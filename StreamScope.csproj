@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StreamScope</AssemblyName>
+    <RootNamespace>StreamScope</RootNamespace>
+    <Version>1.5.4</Version>
+    <FileVersion>1.5.4.0</FileVersion>
+    <AssemblyVersion>1.5.4.0</AssemblyVersion>
+    <Product>StreamScope</Product>
+    <AssemblyTitle>StreamScope Stream Player and Analyzer</AssemblyTitle>
+    <Description>StreamScope: stream player with live stream, network, audio and caption monitoring</Description>
+    <Company>StreamScope</Company>
+    <Copyright>Copyright © 2026 StreamScope</Copyright>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>assets\StreamScope.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PlatformTarget>x64</PlatformTarget>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <!-- LibVLC is embedded as a zip and unpacked on first run instead of being copied next to the exe -->
+    <VlcWindowsX64Enabled>false</VlcWindowsX64Enabled>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <LibVlcVersion>3.0.21</LibVlcVersion>
+    <LibVlcDir>$(NuGetPackageRoot)videolan.libvlc.windows/$(LibVlcVersion)/build/x64/</LibVlcDir>
+    <LibVlcZip>$(MSBuildProjectDirectory)/obj/libvlc-$(LibVlcVersion)-x64.zip</LibVlcZip>
+    <!-- FFmpeg (GPL build with libsrt) for the FFmpeg engine; embedded zipped, extracted on first use -->
+    <FfmpegVersion>9.0.2</FfmpegVersion>
+    <FfmpegExe>$(MSBuildProjectDirectory)/third_party/ffmpeg/ffmpeg.exe</FfmpegExe>
+    <FfmpegZip>$(MSBuildProjectDirectory)/obj/ffmpeg-$(FfmpegVersion).zip</FfmpegZip>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Uncompressed bundle: antivirus engines can see (and recognise) the Microsoft-signed runtime files
+         inside, instead of an opaque compressed blob that resembles a packer. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp.WinForms" Version="3.9.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="web\**\*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LibVlcZip)" LogicalName="libvlc.zip" />
+    <EmbeddedResource Include="$(FfmpegZip)" LogicalName="ffmpeg.zip" Condition="Exists('$(FfmpegExe)')" />
+    <EmbeddedResource Include="assets\StreamScope.ico" LogicalName="app.ico" />
+  </ItemGroup>
+
+  <!-- Zip the LibVLC runtime (dlls, plugins, lua, hrtfs) once so it can be embedded in the exe. -->
+  <Target Name="PackFfmpeg" BeforeTargets="PrepareForBuild" Condition="Exists('$(FfmpegExe)') And !Exists('$(FfmpegZip)')">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/obj/ffstage" />
+    <Copy SourceFiles="$(FfmpegExe)" DestinationFolder="$(MSBuildProjectDirectory)/obj/ffstage" />
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/obj/ffstage" DestinationFile="$(FfmpegZip)" Overwrite="true" />
+    <RemoveDir Directories="$(MSBuildProjectDirectory)/obj/ffstage" />
+  </Target>
+
+  <Target Name="PackLibVlc" BeforeTargets="PrepareForBuild" Condition="!Exists('$(LibVlcZip)')">
+    <ItemGroup>
+      <LibVlcFiles Include="$(LibVlcDir)**/*" Exclude="$(LibVlcDir)include/**;$(LibVlcDir)*.lib" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LibVlcFiles)" DestinationFiles="@(LibVlcFiles->'$(MSBuildProjectDirectory)/obj/vlcstage/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)/obj/vlcstage" DestinationFile="$(LibVlcZip)" Overwrite="true" />
+    <RemoveDir Directories="$(MSBuildProjectDirectory)/obj/vlcstage" />
+  </Target>
+</Project>

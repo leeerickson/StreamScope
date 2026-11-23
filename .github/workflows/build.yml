@@ -1,0 +1,45 @@
+name: Build StreamScope
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Fetch FFmpeg (Windows build with libsrt) for the FFmpeg engine
+        shell: pwsh
+        run: |
+          python -m pip download imageio-ffmpeg==0.8.1 --platform win_amd64 --only-binary=:all: --no-deps -d ffwheel
+          $whl = Get-ChildItem ffwheel/*.whl | Select-Object -First 1
+          Expand-Archive $whl.FullName -DestinationPath ffwheel/x
+          $exe = Get-ChildItem ffwheel/x/imageio_ffmpeg/binaries/*.exe | Select-Object -First 1
+          Copy-Item $exe.FullName third_party/ffmpeg/ffmpeg.exe
+
+      - name: Publish (single-file, self-contained, win-x64)
+        run: dotnet publish StreamScope.csproj -c Release -o publish
+
+      - name: Build interface update (StreamScope-ui.zip)
+        shell: pwsh
+        run: Compress-Archive -Path web/* -DestinationPath publish/StreamScope-ui.zip -Force
+
+      # Signing with Azure Artifact Signing goes here once the identity validation is approved
+      # (azure/trusted-signing-action with the account/profile and an Entra app registration in repo secrets).
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamScope-win-x64
+          path: |
+            publish/StreamScope.exe
+            publish/StreamScope-ui.zip
+            README.md

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamScope</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="theme-lcars.css">
+<script>try { if (localStorage.getItem('ss-theme') === 'lcars') document.documentElement.classList.add('theme-lcars'); } catch (e) { }</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img class="brand-mark" src="favicon.png" alt="" aria-hidden="true">StreamScope</div>
+  <div class="urlbox">
+    <span id="engineBadge" class="badge" title="Playback engine (auto-detected from the URL)">AUTO</span>
+    <input id="url" type="text" list="recent" spellcheck="false" autocomplete="off"
+           placeholder="rtsp://…   https://…/index.m3u8   srt://…   https://…/stream.whep">
+    <datalist id="recent"></datalist>
+    <select id="engineSel" title="Playback engine">
+      <option value="auto">Auto</option>
+      <option value="vlc">VLC</option>
+      <option value="browser">Browser</option>
+      <option value="ffmpeg">FFmpeg</option>
+    </select>
+  </div>
+  <button id="btnPlay" class="btn primary" title="Play (Enter)">Play</button>
+  <button id="btnStop" class="btn" title="Stop">Stop</button>
+  <button id="btnOpen" class="btn ghost" title="Open a local file">Open file…</button>
+  <button id="btnLog" class="btn ghost dash-btn" title="Event log">Log <span id="logCount2" class="count" hidden></span></button>
+  <button id="btnOptions" class="btn ghost dash-btn" title="Options">Options</button>
+  <button id="btnLayout" class="btn ghost" title="Switch layout">Video view</button>
+</header>
+
+<div id="srtBar" class="srtbar" hidden>
+  <span class="srt-title">SRT</span>
+  <label>Latency <input id="srtLatency" type="number" min="20" max="8000" step="10" placeholder="1000" title="SRT receive latency. Use at least 4× the round-trip time; blank = 1000 ms"> ms</label>
+  <label>Passphrase <input id="srtPass" type="password" spellcheck="false" autocomplete="off" placeholder="none"></label>
+  <button id="srtShow" class="btn ghost small" type="button" title="Show / hide passphrase">Show</button>
+  <label>Key length
+    <select id="srtKey"><option value="0">Auto</option><option value="16">AES-128</option><option value="24">AES-192</option><option value="32">AES-256</option></select>
+  </label>
+  <label class="grow">Stream ID <input id="srtStreamId" type="text" spellcheck="false" placeholder="optional, e.g. #!::r=live/feed1,m=request"></label>
+  <span class="srt-note" title="VLC 3 connects as an SRT caller: the sender/server must be in listener mode.">Caller mode</span>
+</div>
+
+<main class="layout">
+  <section class="stage-col">
+    <div id="stage" class="stage">
+      <video id="rtcVideo" playsinline autoplay></video>
+      <video id="webrtcVideo" playsinline autoplay></video>
+      <div id="stageEmpty" class="stage-empty">
+        <div class="stage-empty-title">No stream</div>
+        <div class="stage-empty-sub">Paste a URL above and press <kbd>Enter</kbd>. RTSP, HLS, RTMP, SRT, UDP, HTTP and WebRTC (WHEP) are supported.</div>
+      </div>
+      <div id="stageMsg" class="stage-msg" hidden></div>
+      <div id="osd" class="osd" hidden></div>
+    </div>
+
+    <div class="controlbar">
+      <button id="btnPause" class="btn icon" title="Pause / resume (Space)">❚❚</button>
+      <button id="btnMute" class="btn icon" title="Mute">🔊</button>
+      <input id="volume" type="range" min="0" max="100" value="80" title="Volume">
+      <canvas id="miniMeter" class="minimeter" title="Audio level (peak, dBFS). Click for the Audio tab."></canvas>
+      <span id="clipLed" class="clipled" title="Clipping in the last 3 s">CLIP</span>
+      <button id="btnCC" class="btn icon cc" title="Show captions on the video">CC</button>
+      <div class="spacer"></div>
+      <span id="recBadge" class="rec" hidden>● REC</span>
+      <button id="btnSnap" class="btn ghost" title="Snapshot (Ctrl+S)"><span class="l">Snapshot</span><span class="s">Snap</span></button>
+      <button id="btnRec" class="btn ghost" title="Record one row of stats per second to CSV"><span class="l">Record CSV</span><span class="s">CSV</span></button>
+      <button id="btnCopy" class="btn ghost" title="Copy a text report of all stats"><span class="l">Copy report</span><span class="s">Report</span></button>
+      <button id="btnFs" class="btn ghost" title="Fullscreen (F11, Esc to exit)"><span class="l">Fullscreen</span><span class="s">Full</span></button>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Bitrate</div><div class="kpi-value" id="kBitrate">—</div><div class="kpi-sub" id="kBitrateSub">&nbsp;</div></div>
+      <div class="kpi"><div class="kpi-label">Frame rate</div><div class="kpi-value" id="kFps">—</div><div class="kpi-sub" id="kFpsSub">&nbsp;</div></div>
+      <div class="kpi"><div class="kpi-label">Latency (RTT)</div><div class="kpi-value" id="kRtt">—</div><div class="kpi-sub" id="kRttSub">&nbsp;</div></div>
+      <div class="kpi"><div class="kpi-label">Packet loss</div><div class="kpi-value" id="kLoss">—</div><div class="kpi-sub" id="kLossSub">&nbsp;</div></div>
+      <div class="kpi"><div class="kpi-label">Dropped frames</div><div class="kpi-value" id="kDrop">—</div><div class="kpi-sub" id="kDropSub">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="health">
+      <div class="gauge">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="gauge-track" cx="32" cy="32" r="27"/>
+          <circle id="gaugeArc" class="gauge-arc" cx="32" cy="32" r="27"/>
+        </svg>
+        <div id="score" class="gauge-num">—</div>
+      </div>
+      <div class="health-text">
+        <div class="health-label">Stream health</div>
+        <div id="scoreLabel" class="health-verdict">Idle</div>
+        <div id="scoreState" class="health-state">Not connected</div>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="stats" role="tab">Stats</button>
+      <button class="tab" data-tab="graphs" role="tab">Graphs</button>
+      <button class="tab" data-tab="audio" role="tab">Audio</button>
+      <button class="tab" data-tab="captions" role="tab">Captions</button>
+      <button class="tab" data-tab="log" role="tab">Log <span id="logCount" class="count" hidden></span></button>
+      <button class="tab" data-tab="options" role="tab">Options</button>
+      <button class="drawer-close" id="drawerClose" title="Close">✕</button>
+    </nav>
+
+    <div class="tabpanes">
+      <div class="pane active" id="pane-stats"></div>
+
+      <div class="pane" id="pane-audio">
+        <section class="card meters-card">
+          <canvas id="bigMeter" class="bigmeter"></canvas>
+          <div class="loud">
+            <div class="loud-item"><div class="loud-label">Momentary</div><div class="loud-val" id="lM">—</div></div>
+            <div class="loud-item"><div class="loud-label">Short-term</div><div class="loud-val" id="lS">—</div></div>
+            <div class="loud-item"><div class="loud-label">Integrated</div><div class="loud-val" id="lI">—</div></div>
+            <div class="loud-item"><div class="loud-label">Range (LRA)</div><div class="loud-val" id="lR">—</div></div>
+          </div>
+        </section>
+        <div class="chart" id="chLoud"></div>
+        <section class="card"><h3>Audio details</h3><dl class="rows" id="audioRows"></dl></section>
+        <p class="hint">Loudness per ITU-R BS.1770 / EBU R128 (LUFS). Levels are measured before the volume control.</p>
+      </div>
+
+      <div class="pane" id="pane-captions">
+        <section class="card caption-card">
+          <h3>Captions <span class="h3tools"><button id="btnSaveTranscript2" class="btn ghost small dash-inline" title="Save the caption transcript as a text file">Save transcript</button><select id="capTrackSel" class="optsel small" title="Caption track to monitor"><option>—</option></select></span></h3>
+          <div id="capLive" class="caplive empty">Captions appear here</div>
+          <dl class="rows" id="capRows"></dl>
+        </section>
+        <section class="card">
+          <h3>Caption transcript <button id="btnSaveTranscript" class="btn ghost small" title="Save the transcript as a text file">Save</button></h3>
+          <ol id="capTranscript" class="log transcript"></ol>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-graphs">
+        <div class="chart" id="chNet"></div>
+        <div class="chart" id="chFps"></div>
+        <div class="chart" id="chRtt"></div>
+        <div class="chart" id="chHealth"></div>
+        <p class="hint">Last 2 minutes. Hover a graph for exact values.</p>
+      </div>
+
+      <div class="pane" id="pane-log">
+        <div class="log-tools"><button id="btnClearLog" class="btn ghost small">Clear</button></div>
+        <ol id="log" class="log"></ol>
+      </div>
+
+      <div class="pane" id="pane-options">
+        <section class="card">
+          <h3>Appearance</h3>
+          <div class="theme-pick" role="radiogroup" aria-label="Theme">
+            <button id="themeStandard" class="btn" data-theme="standard" role="radio">Standard</button>
+            <button id="themeLcars" class="btn" data-theme="lcars" role="radio">Starship console</button>
+          </div>
+          <p class="hint">Starship console is an LCARS-style look: black panels, rounded elbow frames and colored pill buttons.</p>
+        </section>
+        <section class="card">
+          <h3>Playback</h3>
+          <label class="opt"><span>Auto-reconnect when a live stream drops</span><input type="checkbox" id="optReconnect"></label>
+          <label class="opt"><span>Stats overlay on video</span><input type="checkbox" id="optOsd"></label>
+          <label class="opt"><span>HLS low-latency mode (LL-HLS)</span><input type="checkbox" id="optLowLat"></label>
+          <label class="opt"><span>Play HLS (.m3u8) with</span>
+            <select id="optHlsEngine" class="optsel"><option value="browser">Browser engine (hls.js)</option><option value="vlc">VLC</option></select></label>
+          <p class="hint">The engine menu next to the URL overrides this per stream. In Auto, if the browser engine can't play an HLS stream, StreamScope tries VLC.</p>
+        </section>
+        <section class="card">
+          <h3>SRT <span class="muted">(srt:// URLs)</span></h3>
+          <p class="hint">Latency, passphrase, key length and stream ID appear in a bar under the URL whenever the URL starts with <code>srt://</code>. StreamScope connects as an SRT <b>caller</b>, so the sender must be in listener mode. Options written into the URL itself (for example <code>?streamid=…</code>) also work.</p>
+        </section>
+        <section class="card">
+          <h3>Audio monitoring</h3>
+          <label class="opt"><span>Loudness target</span>
+            <select id="optLoudTarget" class="optsel">
+              <option value="-23">−23 LUFS (EBU R128 broadcast)</option><option value="-24">−24 LKFS (ATSC A/85)</option>
+              <option value="-16">−16 LUFS (podcast / Apple)</option><option value="-14">−14 LUFS (YouTube / Spotify)</option>
+            </select></label>
+          <label class="opt"><span>Silence alert threshold (dBFS)</span><input type="number" id="optSilence" min="-90" max="-20" step="1"></label>
+          <label class="opt"><span>Caption gap alert after (s)</span><input type="number" id="optCapGap" min="5" max="600" step="5"></label>
+          <label class="opt"><span>Audio meters for HLS / WebRTC</span><input type="checkbox" id="optBrowserMeters"></label>
+          <label class="opt"><span>Audio meters for VLC streams</span><input type="checkbox" id="optVlcMeters"></label>
+          <p class="hint">VLC doesn't expose audio levels, so with this on, StreamScope receives VLC's decoded audio, measures it,
+            and plays it through Windows audio itself (adds about 50 ms of audio latency). Applies on next Play.</p>
+        </section>
+        <section class="card">
+          <h3>VLC engine <span class="muted">(RTSP, HLS, RTMP, SRT, UDP, HTTP, files)</span></h3>
+          <label class="opt"><span>Network cache (ms)</span><input type="number" id="optCache" min="0" max="60000" step="100"></label>
+          <label class="opt"><span>Hardware decoder</span>
+            <select id="optHwDec" class="optsel"><option value="auto">Auto</option><option value="d3d11va">D3D11VA</option><option value="dxva2">DXVA2</option><option value="none">Off (software)</option></select></label>
+          <input type="checkbox" id="optHw" hidden>
+          <label class="opt"><span>Smooth live playback (adds ≥1.5 s buffer)</span><input type="checkbox" id="optSmooth"></label>
+          <label class="opt"><span>Force deinterlace (yadif 2×)</span><input type="checkbox" id="optDeint"></label>
+          <p class="hint">Lower cache = lower latency, higher = more resilient. Smooth live playback raises the buffer and stops VLC
+            chasing network timing jitter: try it if SRT/UDP/RTSP looks choppy. Force deinterlace fixes judder on interlaced (1080i) feeds. All apply on next Play.</p>
+        </section>
+        <section class="card">
+          <h3>FFmpeg engine <span class="muted">(SRT by default)</span></h3>
+          <label class="opt"><span>Play SRT with</span>
+            <select id="optSrtEngine" class="optsel"><option value="ffmpeg">FFmpeg (recommended)</option><option value="vlc">VLC</option></select></label>
+          <label class="opt"><span>Re-encode video to H.264</span><input type="checkbox" id="optFfTranscode"></label>
+          <p class="hint">FFmpeg receives the stream, passes the video through untouched, and re-encodes audio to AAC with timestamp-gap
+            correction (removes skipping audio). The browser engine then plays it, with audio meters. Turn on re-encoding only for HEVC
+            sources the PC can't decode (uses CPU). Choose <b>FFmpeg</b> in the engine menu to use it for any URL (RTMP, UDP, RTSP…).</p>
+        </section>
+        <section class="card">
+          <h3>WebRTC engine <span class="muted">(WHEP)</span></h3>
+          <label class="opt"><span>STUN server</span><input type="text" id="optStun" spellcheck="false"></label>
+          <p class="hint">Used automatically for URLs ending in <code>.whep</code> or containing <code>/whep</code>, or starting with <code>whep://</code>.</p>
+        </section>
+        <section class="card">
+          <h3>Keyboard</h3>
+          <p class="hint"><kbd>Enter</kbd> play · <kbd>Space</kbd> pause · <kbd>F11</kbd> fullscreen · <kbd>Esc</kbd> exit fullscreen · <kbd>Ctrl</kbd>+<kbd>S</kbd> snapshot · <kbd>Ctrl</kbd>+<kbd>L</kbd> URL</p>
+        </section>
+      </div>
+    </div>
+  </aside>
+
+  <section id="dashTop" class="dash-top">
+    <div class="dash-kpirow"><div id="slotHealth"></div><div id="slotKpis"></div></div>
+    <div class="dash-mid"><div id="slotAudio"></div><div id="slotCaptions"></div></div>
+  </section>
+  <section id="dashBottom" class="dash-bottom">
+    <div id="slotCharts" class="dash-charts"></div>
+    <div class="dash-cards-scroll"><div id="slotCards" class="dash-cards"></div></div>
+  </section>
+</main>
+
+<footer class="statusbar"><span id="status">Idle</span><span id="statusRight"></span></footer>
+<script src="hls.min.js"></script>
+<script src="mpegts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
