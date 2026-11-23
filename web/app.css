@@ -648,3 +648,5 @@ html.theme-nasa .rm-url, html.theme-nasa .rm-url b { color: #0b1a3f; }
 html.theme-nasa .rm-item:hover, html.theme-nasa .rm-item.sel { background: #eef2fb; }
 html.theme-nasa .recent-btn { color: #0b3d91; }
 html.theme-lcars .recent-menu, html.theme-cockpit .recent-menu { background: #05070a; }
+/* the top bar (and its recent-streams menu) stays above the panels below it */
+.topbar { position: relative; z-index: 120; }

@@ -1408,7 +1408,7 @@ function layoutVideo() {
   const r = { left: b.left + stage.clientLeft, top: b.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight };
   send({
     type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible: !document.body.classList.contains('mv') && !document.body.classList.contains('help') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
+    visible: !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
   });
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));
@@ -1591,7 +1591,7 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital'];
+  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema'];
   const theme = THEMES.includes(name) ? name : 'standard';
   THEMES.forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;

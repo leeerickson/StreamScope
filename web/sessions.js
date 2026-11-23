@@ -104,8 +104,9 @@ if ($('#btnEvFolder')) $('#btnEvFolder').onclick = () => send({ type: 'openPath'
         + `<div class="rm-foot"><button type="button" class="btn ghost small" id="rmClear">Clear history</button></div>`
       : `<div class="rm-empty">Streams you play appear here (the last 5).</div>`;
   }
-  function open() { sel = -1; render(); menu.hidden = false; }
-  function close() { menu.hidden = true; sel = -1; }
+  // VLC draws its picture in a separate window above the page: hide it while the menu is open so the menu isn't covered
+  function open() { sel = -1; render(); menu.hidden = false; document.body.classList.add('menu-open'); layoutVideo(); }
+  function close() { if (menu.hidden) return; menu.hidden = true; sel = -1; document.body.classList.remove('menu-open'); layoutVideo(); }
   function choose(i) { const u = items()[i]; if (!u) return; inp.value = u; close(); updateBadge(); play(); }
   btn.addEventListener('mousedown', e => e.preventDefault());
   btn.onclick = () => { if (menu.hidden) { open(); inp.focus(); } else close(); };

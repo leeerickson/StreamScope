@@ -177,7 +177,7 @@ audioStats.reset = function () { _areset(); proAudioReset(); };
 // ============================================================ session
 function proReset() {
   Object.assign(pro, { srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', rtcPrev: null, keyWin: [], events: [], active: {}, lastNotify: {} });
-  pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: [], bps: [], cpu: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
+  pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: [], bps: [], cpu: [], tl: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
   picReset();
   renderEvents();
 }
@@ -186,6 +186,7 @@ function proTick(s) {
   pro.last = s;
   const ses = pro.session;
   if (ses && s.connected) { ses.health.push(metrics.score); ses.bps.push(s.netBps || 0); }
+  if (ses) { (ses.tl || (ses.tl = [])).push([Date.now(), s.connected ? metrics.score : null, s.connected ? (s.netBps || 0) : null]); if (ses.tl.length > 200000) ses.tl.splice(0, ses.tl.length - 200000); }
   if (s.srt) {
     pro.srtWin.push(s.srt); if (pro.srtWin.length > 60) pro.srtWin.shift();
     if (ses) { ses.srtTot.lost += s.srt.pktLoss || 0; ses.srtTot.retrans += s.srt.pktRetrans || 0; ses.srtTot.drop += s.srt.pktDrop || 0; }
@@ -809,51 +810,195 @@ function showThisPc() {
 
 // ============================================================ session report
 function saveReport(open) {
-  const ses = pro.session || { t0: Date.now(), health: [], bps: [], cpu: [], srtTot: {}, alerts: 0, url: st.url };
-  const m = metrics, a = audioStats, ac = compliance(), w60 = pro.tsPrev || {};
-  const dur = (Date.now() - ses.t0) / 1000;
-  const hs = ses.health.filter(v => v != null);
-  const row = (k, v, cls = '') => `<tr><th>${esc(k)}</th><td class="${cls}">${esc(v)}</td></tr>`;
-  const charts = ['#chNet', '#chFps', '#chRtt', '#chLoud', '#chHealth'].map(id => { const c = document.querySelector(id + ' canvas'); try { return c && c.width ? `<figure><img src="${c.toDataURL('image/png')}"><figcaption>${esc(document.querySelector(id + ' .chart-title').textContent)}</figcaption></figure>` : ''; } catch { return ''; } }).join('');
-  const thumb = thumbnail();
-  const evs = pro.events.map(e => `<tr class="${e.sev}"><td>${e.t.toLocaleTimeString('en-GB')}</td><td>${e.thumb ? `<img src="${e.thumb}">` : ''}</td><td>${esc(e.text)}${e.clip ? `<br><small>clip: ${esc(e.clip)}</small>` : ''}</td></tr>`).join('');
-  const cls = ok => ok ? 'good' : 'bad';
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(sessName() || 'StreamScope report')} ${new Date(ses.t0).toLocaleString()}</title>
-<style>body{font:14px/1.45 system-ui,Segoe UI,sans-serif;margin:24px auto;max-width:1100px;color:#1d1d1f;padding:0 16px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top}th{width:260px;color:#555;font-weight:500}
-.good{color:#0a7a2f}.bad{color:#c62828;font-weight:600}.warn{color:#a15c00}tr.bad td{background:#fff1f1}tr.warn td{background:#fff9ec}img{max-width:192px;border-radius:4px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}figure{margin:0}figure img{max-width:100%;border:1px solid #eee}figcaption{color:#666;font-size:12px}.muted{color:#777}
-@media (max-width:700px){.grid{grid-template-columns:1fr}th{width:auto}}</style></head><body>
-<h1>${sessName() ? esc(sessName()) + ' — ' : ''}StreamScope session report</h1><div class="muted">${esc(new Date(ses.t0).toLocaleString())} · ${fmt.dur(dur)} · ${esc((ses.url || '').split('?')[0])}</div>
-<div class="grid"><div><h2>Summary</h2><table>
-${sessName() ? row('Session', sessName()) : ''}
-${row('Engine', engName(st.mode || (m.last && m.last.engine) || '—'))}
-${row('Health (average / lowest)', hs.length ? `${Math.round(sum(hs) / hs.length)} / ${Math.min(...hs)}` : '—', hs.length ? cls(Math.min(...hs) >= 60) : '')}
-${row('Bitrate (average / peak)', `${fmt.bps(m.sessionAvg)} / ${fmt.bps(m.peakBps)}`)}
-${row('Dropped frames', `${fmt.pct(m.dropPct, 2)} (${fmt.num(m.dropped)})`, cls(m.dropPct < 1))}
-${row('Stalls', `${m.stallCount} · ${fmt.dur(m.stallSec)} (${fmt.pct(m.rebufferPct, 2)})`, cls(m.stallCount === 0))}
-${row('Reconnects', String(m.reconnects))}
-${row('Alerts', String(ses.alerts || 0), cls(!ses.alerts))}
-${row('Format changes', String(pro.formats.length))}
-</table></div><div>${thumb ? `<h2>Picture</h2><img src="${thumb}" style="max-width:100%">` : ''}</div></div>
-<h2>Audio</h2><table>
-${row('Integrated loudness', isFinite(a.integrated) ? `${a.integrated.toFixed(1)} LUFS (target ${ac.spec.target}, ${ac.spec.name})` : '—', isFinite(a.integrated) ? cls(ac.iOk) : '')}
-${row('Loudness range (LRA)', a.lra != null ? a.lra.toFixed(1) + ' LU' : '—')}
-${row('True peak (max)', isFinite(ac.tpMax) ? `${ac.tpMax.toFixed(1)} dBTP (limit ${ac.spec.tp})` : '—', isFinite(ac.tpMax) ? cls(ac.tpOk) : '')}
-${row('Compliance', ac.enough ? (ac.pass ? 'PASS' : 'FAIL') : 'not enough audio measured', ac.enough ? cls(ac.pass) : '')}
-${row('Clipping events', String(a.clipEvents), cls(!a.clipEvents))}
-${row('Silence events', `${a.silenceEvents} (${a.silentTotal.toFixed(0)} s silent)`, cls(!a.silenceEvents))}
-${row('Clicks / dropouts', `${pa.clicks} / ${pa.dropouts}`, cls(!pa.dropouts))}
-${row('Channels', channelReport().text)}
-</table>
-${pro.tsPrev ? `<h2>Transport stream (ETR 290)</h2><table>${TS_KEYS.map(k => row(TS_NAMES[k], fmt.num(w60[k] || 0), cls(!(w60[k] > 0)))).join('')}${row('GOP', w60.gopSeconds ? w60.gopSeconds + ' s' : '—')}</table>` : ''}
-${ses.srtTot && ses.srtTot.lost != null && pro.srtWin.length ? `<h2>SRT link</h2><table>${row('Packets lost (before retransmission)', fmt.num(ses.srtTot.lost))}${row('Retransmitted', fmt.num(ses.srtTot.retrans))}${row('Unrecoverable drops', fmt.num(ses.srtTot.drop), cls(!ses.srtTot.drop))}${row('Last RTT', fmt.ms(pro.srtWin[pro.srtWin.length - 1].rttMs, 1))}${row('Latency', (pro.srtWin[pro.srtWin.length - 1].msLatency || '—') + ' ms')}</table>` : ''}
-${pro.pc ? `<h2>This PC</h2><table>${row('CPU (average / peak)', ses.cpu.length ? `${Math.round(sum(ses.cpu) / ses.cpu.length)}% / ${Math.round(Math.max(...ses.cpu))}%` : '—')}${row('Network', `${pro.pc.nicType || '—'} ${pro.pc.nicSpeedMbps ? pro.pc.nicSpeedMbps + ' Mbps' : ''}${pro.pc.wifiSignal != null ? ' · Wi-Fi ' + pro.pc.wifiSignal + '%' : ''}`)}${row('Performance mode', pro.cfg.perf ? 'on' : 'off')}</table>` : ''}
-<h2>Graphs (last 2 minutes)</h2><div class="grid">${charts}</div>
-<h2>Events</h2><table>${evs || '<tr><td>No events</td></tr>'}</table>
-<p class="muted">Generated by StreamScope ${new Date().toLocaleString()}</p></body></html>`;
+  const html = buildReport();
   send({ type: 'saveText', prefix: 'report', text: html, ext: 'html', open: !!open });
   if (!host) { const wnd = window.open(); if (wnd) wnd.document.write(html); }
+}
+
+/** A print-ready HTML report of the session: verdict, summary, key figures, full-session timeline, details, events. */
+function buildReport() {
+  const ses = pro.session || { t0: Date.now(), health: [], bps: [], cpu: [], tl: [], srtTot: {}, alerts: 0, url: st.url };
+  const m = metrics, a = audioStats, ac = compliance(), ts = pro.tsPrev || null;
+  const now = Date.now(), dur = (now - ses.t0) / 1000;
+  const hs = ses.health.filter(v => v != null);
+  const hAvg = hs.length ? Math.round(sum(hs) / hs.length) : null, hMin = hs.length ? Math.min(...hs) : null;
+  const evs = pro.events;
+  const bad = evs.filter(e => e.sev === 'bad').length, warn = evs.filter(e => e.sev === 'warn').length;
+  const name = sessName() || hostOf(ses.url || st.url || '') || 'Stream';
+  const stream = (ses.url || st.url || '—').split('?')[0];
+  const engine = engName(st.mode || (m.last && m.last.engine) || '—');
+  const ver = (document.getElementById('appVer') && document.getElementById('appVer').textContent) || '';
+  const dt = d => new Date(d).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const tm = d => new Date(d).toLocaleTimeString('en-GB');
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  // ---- verdict
+  let verdict = 'No data', vcls = 'na';
+  if (hAvg != null) {
+    if (hAvg >= 90 && !bad) { verdict = 'Excellent'; vcls = 'ok'; }
+    else if (hAvg >= 75 && bad <= 2) { verdict = 'Good'; vcls = 'ok'; }
+    else if (hAvg >= 55) { verdict = 'Needs attention'; vcls = 'warn'; }
+    else { verdict = 'Poor'; vcls = 'bad'; }
+  }
+  // ---- executive summary (plain language from the data)
+  const sents = [];
+  if (hAvg != null) sents.push(`Over ${fmt.dur(dur)} of monitoring, stream health averaged <b>${hAvg}</b> (lowest ${hMin}), rated <b>${verdict.toLowerCase()}</b>.`);
+  sents.push(m.stallCount ? `Playback stalled ${m.stallCount} time${m.stallCount > 1 ? 's' : ''} for ${fmt.dur(m.stallSec)} in total (${fmt.pct(m.rebufferPct, 2)} of the time).` : 'Playback never stalled.');
+  if (m.last && m.last.video) sents.push(m.dropPct < 0.5 ? 'Dropped frames were negligible.' : `${fmt.pct(m.dropPct, 2)} of frames were dropped.`);
+  sents.push(ses.alerts ? `${ses.alerts} alert${ses.alerts > 1 ? 's were' : ' was'} raised (${bad} critical, ${pl(warn, 'warning')} in the event log).` : 'No alerts were raised.');
+  if (ac.enough) sents.push(ac.pass ? `Audio met ${ac.spec.name} (integrated ${a.integrated.toFixed(1)} LUFS, true peak ${isFinite(ac.tpMax) ? ac.tpMax.toFixed(1) : '—'} dBTP).`
+    : `Audio did not meet ${ac.spec.name}: ${!ac.iOk ? `loudness ${a.integrated.toFixed(1)} LUFS vs target ${ac.spec.target}` : ''}${!ac.iOk && !ac.tpOk ? ' and ' : ''}${!ac.tpOk ? `true peak ${ac.tpMax.toFixed(1)} dBTP over ${ac.spec.tp}` : ''}.`);
+  if (m.reconnects) sents.push(`The stream reconnected ${m.reconnects} time${m.reconnects > 1 ? 's' : ''}.`);
+
+  // ---- status helpers
+  const S = (ok, w) => ok == null ? 'na' : ok ? 'ok' : (w ? 'warn' : 'bad');
+  const row = (k, v, status = '', note = '') => `<tr><th>${esc(k)}</th><td><span class="dot ${status}"></span>${esc(v)}${note ? `<div class="note">${esc(note)}</div>` : ''}</td></tr>`;
+  const section = (title, rows) => rows.trim() ? `<section class="block"><h3>${esc(title)}</h3><table class="spec">${rows}</table></section>` : '';
+  const kpi = (label, value, sub, status) => `<div class="kpi ${status || ''}"><div class="kl">${esc(label)}</div><div class="kv">${esc(value)}</div><div class="ks">${esc(sub || '')}</div></div>`;
+
+  // ---- timeline SVG (whole session)
+  const tl = (ses.tl || []).filter(p => p[0] >= ses.t0);
+  let timeline = '<p class="muted">Not enough data for a timeline yet.</p>';
+  if (tl.length > 5) {
+    const W = 900, H = 170, L = 38, R = 70, T = 10, B = 24, pw = W - L - R, ph = H - T - B, t0 = tl[0][0], t1 = Math.max(tl[tl.length - 1][0], t0 + 1000);
+    const step = Math.max(1, Math.ceil(tl.length / 600)), pts = [];
+    for (let i = 0; i < tl.length; i += step) { const chunk = tl.slice(i, i + step); const hv = chunk.map(c => c[1]).filter(v => v != null), bv = chunk.map(c => c[2]).filter(v => v != null);
+      pts.push([chunk[0][0], hv.length ? Math.min(...hv) : null, bv.length ? sum(bv) / bv.length : null]); }
+    const maxB = Math.max(1, ...pts.map(p => p[2] || 0)) * 1.15;
+    const X = t => L + (t - t0) / (t1 - t0) * pw, YH = v => T + ph - v / 100 * ph, YB = v => T + ph - v / maxB * ph;
+    const path = (sel, Y) => { let d = '', pen = false; for (const p of pts) { const v = sel(p); if (v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; } return d; };
+    const hPath = path(p => p[1], YH), bPath = path(p => p[2], YB);
+    const marks = evs.filter(e => (e.sev === 'bad' || e.sev === 'warn') && e.t.getTime() >= t0).map(e => `<line x1="${X(e.t.getTime()).toFixed(1)}" x2="${X(e.t.getTime()).toFixed(1)}" y1="${T}" y2="${T + ph}" class="${e.sev === 'bad' ? 'mk-bad' : 'mk-warn'}"><title>${esc(tm(e.t))} ${esc(e.text)}</title></line>`).join('');
+    const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${L + pw}" y1="${YH(v)}" y2="${YH(v)}" class="grid"/><text x="${L - 6}" y="${YH(v) + 3}" class="ax" text-anchor="end">${v}</text>`).join('');
+    const bLab = [0, .5, 1].map(f => `<text x="${L + pw + 6}" y="${YB(maxB / 1.15 * f) + 3}" class="ax">${fmt.bps(maxB / 1.15 * f).replace(' ', ' ')}</text>`).join('');
+    const xLab = [0, .25, .5, .75, 1].map(f => `<text x="${L + f * pw}" y="${H - 6}" class="ax" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${tm(t0 + f * (t1 - t0))}</text>`).join('');
+    timeline = `<svg viewBox="0 0 ${W} ${H}" class="tl" role="img" aria-label="Health and bitrate over the session">${grid}${marks}
+      <path d="${bPath}" class="bps"/><path d="${hPath}" class="hl"/>${bLab}${xLab}</svg>
+      <div class="legend"><span class="lg hl"></span>Health (0–100) <span class="lg bps"></span>Bitrate <span class="lg mk"></span>Alerts</div>`;
+  }
+
+  // ---- detail sections
+  const v = m.last && m.last.video, au = m.last && m.last.audio;
+  const video = [
+    row('Engine', engine),
+    v ? row('Picture', `${v.w}×${v.h}${v.fps ? ' · ' + (+v.fps).toFixed(2) + ' fps' : ''}${v.codec ? ' · ' + v.codec : ''}`) : '',
+    row('Startup time', m.startup != null ? m.startup.toFixed(2) + ' s' : '—', m.startup == null ? '' : S(m.startup < 3, m.startup < 6)),
+    v ? row('Dropped frames', `${fmt.pct(m.dropPct, 2)} (${fmt.num(m.dropped)} frames)`, S(m.dropPct < 0.5, m.dropPct < 2)) : '',
+    row('Stalls', `${m.stallCount} · ${fmt.dur(m.stallSec)}`, S(m.stallCount === 0, m.rebufferPct < 1)),
+    row('Rebuffer ratio', fmt.pct(m.rebufferPct, 2), S(m.rebufferPct < 0.5, m.rebufferPct < 2)),
+    row('Reconnects', String(m.reconnects), S(m.reconnects === 0, m.reconnects < 3)),
+    row('Format changes', String(pro.formats.length), S(pro.formats.length === 0, true)),
+    pic.enabled && pic.blocky != null ? row('Blockiness (last)', pic.blocky.toFixed(2), S(pic.blocky <= 1.3, pic.blocky <= 1.6)) : ''
+  ].join('');
+  const net = [
+    row('Average bitrate', fmt.bps(m.sessionAvg)), row('Peak bitrate', fmt.bps(m.peakBps)),
+    row('Bitrate stability (CV)', m.win.length >= 5 ? (m.cv * 100).toFixed(0) + '%' : '—', m.win.length >= 5 ? S(m.cv < 0.25, m.cv < 0.5) : ''),
+    row('Data received', fmt.bytes(m.totalBytes)),
+    m.last && m.last.rttMs != null ? row('Round-trip time (last)', fmt.ms(m.last.rttMs, 1), S(m.last.rttMs < 80, m.last.rttMs < 200)) : '',
+    m.loss60 != null ? row('Packet loss (last 60 s)', fmt.pct(m.loss60, 2), S(m.loss60 < 0.5, m.loss60 < 2)) : ''
+  ].join('');
+  const audio = au || isFinite(a.integrated) ? [
+    row('Integrated loudness', isFinite(a.integrated) ? `${a.integrated.toFixed(1)} LUFS` : '—', isFinite(a.integrated) && ac.enough ? S(ac.iOk) : '', `Target ${ac.spec.target} ±${ac.spec.tol} (${ac.spec.name})`),
+    row('Loudness range (LRA)', a.lra != null ? a.lra.toFixed(1) + ' LU' : '—'),
+    row('True peak (max)', isFinite(ac.tpMax) ? `${ac.tpMax.toFixed(1)} dBTP` : '—', isFinite(ac.tpMax) ? S(ac.tpOk) : '', `Limit ${ac.spec.tp} dBTP`),
+    row('Compliance', ac.enough ? (ac.pass ? 'PASS' : 'FAIL') : 'Not enough audio measured', ac.enough ? S(ac.pass) : ''),
+    row('Clipping events', String(a.clipEvents), S(!a.clipEvents, a.clipEvents < 3)),
+    row('Silence', `${a.silenceEvents} event${a.silenceEvents === 1 ? '' : 's'} · ${a.silentTotal.toFixed(0)} s`, S(!a.silenceEvents, true)),
+    row('Clicks / dropouts', `${pa.clicks} / ${pa.dropouts}`, S(!pa.dropouts && pa.clicks < 5, !pa.dropouts)),
+    row('Channels', channelReport().text, channelReport().lvl === 'bad' ? 'bad' : channelReport().lvl === 'good' ? 'ok' : '')
+  ].join('') : '';
+  const capRows = captions.present ? [
+    row('Captions', 'Present', 'ok'), row('Coverage (5 min)', captions.coverage() != null ? captions.coverage().toFixed(0) + '%' : '—'),
+    row('Longest gap', fmt.dur(captions.longestGap), S(captions.longestGap < (st.settings.captionGapS || 30), true)),
+    row('Gap alerts', String(captions.gapEvents), S(!captions.gapEvents, true))
+  ].join('') : '';
+  const tsRows = ts ? TS_KEYS.map(k => row(TS_NAMES[k], fmt.num(ts[k] || 0), S(!(ts[k] > 0), k.startsWith('pcr')))).join('') + row('Keyframe interval (GOP)', ts.gopSeconds ? ts.gopSeconds + ' s' : '—') : '';
+  const srtLast = pro.srtWin.length ? pro.srtWin[pro.srtWin.length - 1] : null;
+  const srtRows = srtLast ? [
+    row('Round-trip time (last)', fmt.ms(srtLast.rttMs, 1)), row('Negotiated latency', (srtLast.msLatency || '—') + ' ms', srtLast.msLatency && srtLast.rttMs ? S(srtLast.msLatency >= 4 * srtLast.rttMs, srtLast.msLatency >= 2.5 * srtLast.rttMs) : ''),
+    row('Packets lost (recovered by resending)', fmt.num(ses.srtTot.lost || 0)), row('Retransmitted', fmt.num(ses.srtTot.retrans || 0)),
+    row('Unrecoverable drops', fmt.num(ses.srtTot.drop || 0), S(!ses.srtTot.drop))
+  ].join('') : '';
+  const pcRows = pro.pc ? [
+    row('CPU (average / peak)', ses.cpu.length ? `${Math.round(sum(ses.cpu) / ses.cpu.length)}% / ${Math.round(Math.max(...ses.cpu))}%` : '—', ses.cpu.length ? S(Math.max(...ses.cpu) < 85, Math.max(...ses.cpu) < 95) : ''),
+    row('Memory in use', `${Math.round(pro.pc.memLoad)}% of ${pro.pc.memTotalGb.toFixed(0)} GB`),
+    row('Network', `${pro.pc.nicType || '—'}${pro.pc.nicSpeedMbps ? ' · ' + pro.pc.nicSpeedMbps + ' Mbps link' : ''}${pro.pc.wifiSignal != null ? ' · Wi-Fi ' + pro.pc.wifiSignal + '%' : ''}`),
+    row('Performance mode', pro.cfg.perf ? 'On' : 'Off')
+  ].join('') : '';
+  const adRows = typeof meta !== 'undefined' && (meta.scte || meta.id3) ? [
+    row('SCTE-35 markers', String(meta.scte)), row('ID3 tags', fmt.num(meta.id3)),
+    meta.encLag != null ? row('Behind encoder clock', meta.encLag.toFixed(1) + ' s') : ''
+  ].join('') : '';
+
+  const thumb = thumbnail();
+  const charts = ['#chNet', '#chFps', '#chRtt', '#chLoud'].map(id => { const c = document.querySelector(id + ' canvas'); try { return c && c.width ? `<figure><img src="${c.toDataURL('image/png')}" alt=""><figcaption>${esc(document.querySelector(id + ' .chart-title').textContent)}</figcaption></figure>` : ''; } catch { return ''; } }).join('');
+  const evRows = evs.slice().reverse().map(e => `<tr class="${e.sev}"><td class="t">${tm(e.t)}</td><td><span class="chip ${e.sev}">${e.sev === 'bad' ? 'Critical' : e.sev === 'warn' ? 'Warning' : e.sev === 'good' ? 'Cleared' : 'Info'}</span></td>
+    <td>${esc(e.text)}${e.clip ? `<div class="note">Clip: ${esc(e.clip.split(/[\\/]/).pop())}</div>` : ''}</td><td class="th">${e.thumb ? `<img src="${e.thumb}" alt="">` : ''}</td></tr>`).join('');
+
+  const css = `
+:root{--ink:#16202c;--muted:#5d6876;--line:#e3e7ec;--soft:#f5f7fa;--navy:#14284b;--accent:#1f6feb;--ok:#13804a;--warn:#b26a00;--bad:#c4302b}
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+.page{max-width:980px;margin:24px auto;background:#fff;box-shadow:0 2px 16px rgba(20,32,43,.08);border-radius:6px;overflow:hidden}
+header{background:var(--navy);color:#fff;padding:26px 36px 22px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start}
+.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#a9bbdc;margin-bottom:6px}
+h1{font-size:26px;line-height:1.2;margin:0 0 12px;font-weight:600;text-wrap:balance}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:12.5px;color:#d5dff0}.meta b{color:#fff;font-weight:600;word-break:break-all}
+.verdict{text-align:center;border-radius:8px;padding:12px 18px;min-width:170px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
+.verdict .vl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a9bbdc}.verdict .vv{font-size:22px;font-weight:700;margin:2px 0}
+.verdict .vs{font-size:12px;color:#d5dff0}.verdict.ok .vv{color:#6fe3a2}.verdict.warn .vv{color:#ffc65a}.verdict.bad .vv{color:#ff8a80}
+main{padding:28px 36px 12px}h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);margin:30px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--navy)}
+h2:first-child{margin-top:0}.appendix{margin-top:34px}.summary{font-size:15px;line-height:1.65;max-width:78ch;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kpi{border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:10px 12px;background:#fff}
+.kpi.ok{border-top-color:var(--ok)}.kpi.warn{border-top-color:var(--warn)}.kpi.bad{border-top-color:var(--bad)}
+.kl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.kv{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}.ks{font-size:12px;color:var(--muted)}
+.tl{width:100%;height:auto;display:block}.tl .grid{stroke:#edf0f3}.tl .ax{font-size:10px;fill:#7a8592;font-family:inherit}.tl .hl{fill:none;stroke:var(--accent);stroke-width:2}
+.tl .bps{fill:none;stroke:#9aa6b4;stroke-width:1.2;stroke-dasharray:3 2}.tl .mk-bad{stroke:var(--bad);stroke-width:1.5;opacity:.75}.tl .mk-warn{stroke:var(--warn);stroke-width:1;opacity:.6}
+.legend{font-size:12px;color:var(--muted);display:flex;gap:14px;align-items:center;margin-top:4px}.lg{display:inline-block;width:18px;height:3px;margin-right:4px;vertical-align:middle}
+.lg.hl{background:var(--accent)}.lg.bps{background:repeating-linear-gradient(90deg,#9aa6b4 0 3px,transparent 3px 5px)}.lg.mk{width:3px;height:12px;background:var(--bad)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}.block h3{font-size:14px;margin:0 0 6px;color:var(--ink)}
+.spec{width:100%;border-collapse:collapse;font-size:13px}.spec th{text-align:left;font-weight:400;color:var(--muted);padding:6px 10px 6px 0;width:46%;vertical-align:top;border-bottom:1px solid var(--line)}
+.spec td{padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.note{font-size:11.5px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:transparent;vertical-align:1px}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.picture{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}.picture img{width:100%;border-radius:6px;border:1px solid var(--line)}
+figure{margin:0}figure img{width:100%;border:1px solid var(--line);border-radius:4px}figcaption{font-size:11.5px;color:var(--muted);margin-top:2px}.charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.events{width:100%;border-collapse:collapse;font-size:13px}.events th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:2px solid var(--line)}
+.events td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}.events td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}.events td.th img{width:96px;border-radius:3px;display:block}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#eef1f5;color:var(--muted);white-space:nowrap}
+.chip.bad{background:#fde8e7;color:var(--bad)}.chip.warn{background:#fff3df;color:var(--warn)}.chip.good{background:#e3f5ec;color:var(--ok)}
+.muted{color:var(--muted)}footer{display:flex;justify-content:space-between;gap:12px;padding:14px 36px 22px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);margin-top:20px}
+@media (max-width:760px){header,.cols,.picture,.charts{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}main,header,footer{padding-left:18px;padding-right:18px}}
+@page{size:auto;margin:14mm}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;border-radius:0}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  h2{break-after:avoid}.block,.kpi,figure,tr{break-inside:avoid}.appendix{break-before:page}.kpi,.chip,.dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(name)} · Stream report · ${esc(new Date(ses.t0).toLocaleDateString())}</title><style>${css}</style></head><body><div class="page">
+<header><div><div class="eyebrow">StreamScope · Stream quality report</div><h1>${esc(name)}</h1>
+<div class="meta"><span>Stream</span><b>${esc(stream)}</b><span>Engine</span><b>${esc(engine)}</b><span>Monitored</span><b>${esc(dt(ses.t0))} – ${esc(tm(now))} (${fmt.dur(dur)})</b>${typeof ua !== 'undefined' && ua.computer ? `<span>Computer</span><b>${esc(ua.computer)}</b>` : ''}</div></div>
+<div class="verdict ${vcls}"><div class="vl">Overall</div><div class="vv">${esc(verdict)}</div><div class="vs">${hAvg != null ? `Health ${hAvg} average` : 'No playback measured'}</div></div></header>
+<main>
+<h2>Summary</h2><p class="summary">${sents.join(' ')}</p>
+<h2>Key figures</h2><div class="kpis">
+${kpi('Health', hAvg != null ? String(hAvg) : '—', hMin != null ? `lowest ${hMin}` : '', hAvg == null ? '' : S(hAvg >= 85, hAvg >= 60))}
+${kpi('Average bitrate', fmt.bps(m.sessionAvg), `peak ${fmt.bps(m.peakBps)}`)}
+${kpi('Dropped frames', m.last && m.last.video ? fmt.pct(m.dropPct, 2) : '—', m.last && m.last.video ? `${fmt.num(m.dropped)} frames` : 'no video', m.last && m.last.video ? S(m.dropPct < 0.5, m.dropPct < 2) : '')}
+${kpi('Stalls', String(m.stallCount), fmt.dur(m.stallSec) + ' total', S(m.stallCount === 0, m.rebufferPct < 1))}
+${kpi('Alerts', String(ses.alerts || 0), `${bad} critical · ${pl(warn, 'warning')}`, S(!ses.alerts, !bad))}
+${kpi('Reconnects', String(m.reconnects), 'automatic', S(!m.reconnects, m.reconnects < 3))}
+${kpi('Loudness', isFinite(a.integrated) ? a.integrated.toFixed(1) + ' LUFS' : '—', `target ${ac.spec.target}`, isFinite(a.integrated) && ac.enough ? S(ac.iOk) : '')}
+${kpi('Audio compliance', ac.enough ? (ac.pass ? 'Pass' : 'Fail') : '—', ac.spec.name, ac.enough ? S(ac.pass) : '')}
+</div>
+<h2>Session timeline</h2>${timeline}
+<h2>Details</h2><div class="cols">
+${section('Video & playback', video)}${section('Network', net)}${section('Audio', audio)}${section('Captions', capRows)}
+${section('Transport stream (ETR 290)', tsRows)}${section('SRT link', srtRows)}${section('Ad markers & metadata', adRows)}${section('Monitoring PC', pcRows)}
+</div>
+${thumb ? `<h2>Picture</h2><div class="picture"><img src="${thumb}" alt="Last frame"><p class="muted">Frame captured when the report was made${v ? ` (${v.w}×${v.h})` : ''}.</p></div>` : ''}
+<h2>Event log</h2>${evRows ? `<table class="events"><thead><tr><th>Time</th><th>Type</th><th>Event</th><th></th></tr></thead><tbody>${evRows}</tbody></table>` : '<p class="muted">No events were recorded.</p>'}
+${charts ? `<div class="appendix"><h2>Appendix · last 2 minutes</h2><div class="charts">${charts}</div></div>` : ''}
+</main>
+<footer><span>Generated by StreamScope ${esc(ver)} · by StreamingIdiot</span><span>${esc(dt(now))}</span></footer>
+</div></body></html>`;
 }
 
 // ============================================================ toast: confirms saves, with a button to show the file

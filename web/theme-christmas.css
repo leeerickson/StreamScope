@@ -1,0 +1,133 @@
+/* ============================================================================
+   "Christmas" theme: evergreen panels with gold trim, cranberry red, a dusting of snow (static), candy-cane stripes
+   under panel titles and a snowy edge on the top bar. Active when <html> has class "theme-christmas".
+   ========================================================================== */
+html.theme-christmas {
+  --xm-green: #0f3b2a;
+  --xm-green-2: #155238;
+  --xm-pine: #1d6b48;
+  --xm-red: #d42e3a;
+  --xm-red-2: #ff5260;
+  --xm-gold: #e9c46a;
+  --xm-snow: #f8fbff;
+
+  --bg: #0a2219;
+  --surface-1: rgba(15, 59, 42, .9);
+  --surface-2: rgba(21, 82, 56, .92);
+  --surface-3: #1d6b48;
+  --border: #6f5a2a;
+  --text-primary: var(--xm-snow);
+  --text: var(--xm-snow);
+  --text-secondary: #dcefe4;
+  --text-muted: #a3c7b4;
+  --accent: var(--xm-red);
+  --accent-hover: var(--xm-red-2);
+  --series-1: var(--xm-gold);
+  --series-2: var(--xm-red-2);
+  --grid: #1a4a35;
+  --good: #7be495;
+  --warning: var(--xm-gold);
+  --critical: var(--xm-red-2);
+  --radius: 12px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --festive: Georgia, "Palatino Linotype", serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+html.theme-christmas body {
+  background-color: #0a2219;
+  background-image:
+    radial-gradient(2px 2px at 10% 15%, #fff 50%, transparent 51%), radial-gradient(3px 3px at 25% 60%, rgba(255,255,255,.85) 50%, transparent 51%),
+    radial-gradient(2px 2px at 40% 30%, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 55% 80%, rgba(255,255,255,.8) 50%, transparent 51%),
+    radial-gradient(2px 2px at 70% 20%, #fff 50%, transparent 51%), radial-gradient(3px 3px at 85% 55%, rgba(255,255,255,.75) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 95% 90%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 5% 85%, rgba(255,255,255,.9) 50%, transparent 51%),
+    radial-gradient(ellipse at 50% -20%, rgba(233,196,106,.12), transparent 60%),
+    linear-gradient(180deg, #0c2a1f, #071a13);
+  background-size: 220px 220px, 300px 300px, 260px 260px, 340px 340px, 240px 240px, 380px 380px, 200px 200px, 280px 280px, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+html.theme-christmas .card h3, html.theme-christmas .chart-title, html.theme-christmas .kpi-label, html.theme-christmas .health-label,
+html.theme-christmas .loud-label, html.theme-christmas .brand, html.theme-christmas .subhead, html.theme-christmas .stage-empty-title { font-family: var(--festive); letter-spacing: .03em; text-transform: none; }
+html.theme-christmas .card h3, html.theme-christmas .chart-title { color: var(--xm-gold); font-size: 14px; font-weight: 700; }
+html.theme-christmas .rows dt { color: #b9d8c7; }
+html.theme-christmas .rows dd { color: var(--xm-snow); }
+html.theme-christmas .rows dd.na { color: #5f8a75; }
+html.theme-christmas .kpi-value, html.theme-christmas .loud-val, html.theme-christmas .health-verdict, html.theme-christmas .gauge-num { color: var(--xm-snow); font-family: var(--festive); font-weight: 700; }
+html.theme-christmas .kpi-sub, html.theme-christmas .health-state, html.theme-christmas .hint, html.theme-christmas .legend { color: #a3c7b4; }
+html.theme-christmas .card, html.theme-christmas .chart, html.theme-christmas .kpi, html.theme-christmas .health {
+  background: rgba(15,59,42,.9); border: 1px solid #8a7035; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+}
+/* candy-cane stripe under titles (background of the title itself, so it can't clash with other decorations) */
+html.theme-christmas .card > h3 {
+  padding-bottom: 8px !important; margin-bottom: 7px !important;
+  background: repeating-linear-gradient(-45deg, var(--xm-red) 0 6px, #fff 6px 12px) left bottom / 100% 4px no-repeat;
+}
+html.theme-christmas .card.collapsed > h3 { background: none; padding-bottom: 0 !important; margin-bottom: 0 !important; }
+html.theme-christmas .kpi:nth-child(odd) { border-top: 3px solid var(--xm-red); }
+html.theme-christmas .kpi:nth-child(even) { border-top: 3px solid var(--xm-gold); }
+html.theme-christmas .loud-item { background: rgba(7,26,19,.7); border: 1px solid #2c6a4e; border-radius: 10px; }
+html.theme-christmas .loud-item:nth-child(odd) { border-left: 4px solid var(--xm-red); }
+html.theme-christmas .loud-item:nth-child(even) { border-left: 4px solid var(--xm-gold); }
+html.theme-christmas .rows dd[data-k="Diagnosis"] { background: rgba(7,26,19,.7); border: 1px solid #2c6a4e; border-radius: 10px; }
+html.theme-christmas .caplive { background: #06140e; border: 1px solid #8a7035; border-radius: 10px; }
+/* top bar with a snowy edge */
+html.theme-christmas .topbar { background: linear-gradient(180deg, #a3202c, #8a1a24); border-bottom: 0; position: relative; padding-bottom: 14px; }
+html.theme-christmas .topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 14px; pointer-events: none;
+  background: radial-gradient(circle at 10px 0, #fff 9px, transparent 10px) 0 0 / 22px 14px repeat-x, linear-gradient(#fff, #fff) 0 0 / 100% 4px no-repeat;
+}
+html.theme-christmas .brand { color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+html.theme-christmas .appver { color: #ffd9dc; font-family: var(--font); }
+html.theme-christmas .urlbox, html.theme-christmas .sessbox input { background: rgba(255,255,255,.95); border: 2px solid #fff; border-radius: 999px; }
+html.theme-christmas .urlbox input, html.theme-christmas .sessbox input { color: #10261c; }
+html.theme-christmas #engineSel { color: #10261c; background: transparent; border-left-color: #e6d6d7; }
+html.theme-christmas .badge { background: var(--xm-pine); color: #fff; border-radius: 999px; }
+html.theme-christmas .recent-btn { color: #8a1a24; }
+/* buttons */
+html.theme-christmas .btn { background: var(--xm-green-2); color: #fff; border: 1px solid #2f7a57; border-radius: 999px; }
+html.theme-christmas .btn:hover { background: #1d6b48; border-color: var(--xm-gold); }
+html.theme-christmas .topbar .btn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); }
+html.theme-christmas .topbar .btn:hover { background: rgba(255,255,255,.22); }
+html.theme-christmas .btn.primary, html.theme-christmas .topbar .btn.primary { background: linear-gradient(180deg, #f3d488, var(--xm-gold)); color: #3b2a00; border-color: #fff3c9; font-weight: 700; }
+html.theme-christmas #btnStop { background: #fff; color: var(--xm-red); border-color: #fff; font-weight: 700; }
+html.theme-christmas .btn.on, html.theme-christmas .recbtn.on { background: var(--xm-red); color: #fff; border-color: var(--xm-red-2); }
+html.theme-christmas .dash-btn.on, html.theme-christmas .topbar .btn.on { background: #fff; color: #8a1a24; }
+html.theme-christmas .btn.cc.on-cc { border-color: var(--xm-gold); color: var(--xm-gold); }
+html.theme-christmas .controlbar .btn { padding: 0 6px; font-size: 11.5px; }
+html.theme-christmas .controlbar { gap: 4px; }
+html.theme-christmas .controlbar input[type=range] { min-width: 40px; }
+html.theme-christmas .dvseg { border-color: #2f7a57; border-radius: 999px; }
+html.theme-christmas .dvseg button { background: var(--xm-green-2); color: #fff; min-width: 22px; padding: 0 6px; }
+html.theme-christmas .dvseg button.on { background: var(--xm-gold); color: #3b2a00; }
+html.theme-christmas .clipled { border-radius: 999px; }
+html.theme-christmas .clipled.on { background: var(--xm-red); color: #fff; }
+html.theme-christmas input[type=range], html.theme-christmas input[type=checkbox] { accent-color: var(--xm-red); }
+/* video wrapped like a present: gold ribbon frame */
+html.theme-christmas .stage { border: 3px solid var(--xm-gold); border-radius: 14px; box-shadow: 0 0 0 3px var(--xm-red), 0 10px 26px rgba(0,0,0,.45); }
+html.theme-christmas body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-christmas body.alarm .stage { box-shadow: 0 0 0 3px var(--xm-red-2), 0 0 20px rgba(255,82,96,.6); }
+html.theme-christmas .stage-empty-title { color: var(--xm-gold); font-size: 22px; }
+html.theme-christmas .gauge-track { stroke: #1a4a35; }
+/* side, inputs, misc */
+html.theme-christmas .side { background: rgba(9,34,25,.97); border-left: 1px solid #8a7035; }
+html.theme-christmas .tabs { border-bottom: 1px solid #2c6a4e; }
+html.theme-christmas .tab { color: #a3c7b4; }
+html.theme-christmas .tab.active { color: var(--xm-gold); box-shadow: inset 0 -3px 0 var(--xm-red); }
+html.theme-christmas .dash-bottom { background: transparent; border-top: 1px solid #2c6a4e; }
+html.theme-christmas .log li { color: var(--xm-snow); border-bottom-color: #18432f; }
+html.theme-christmas .log li time { color: var(--xm-gold); }
+html.theme-christmas .opt input[type=number], html.theme-christmas .opt input[type=text], html.theme-christmas .opt input[type=time], html.theme-christmas .optsel,
+html.theme-christmas .srtbar input, html.theme-christmas .srtbar select, html.theme-christmas .mv-head input { background: #06140e; color: var(--xm-snow); border: 1px solid #2f7a57; border-radius: 10px; }
+html.theme-christmas .srtbar { background: rgba(9,34,25,.95); border-bottom: 1px solid #2c6a4e; }
+html.theme-christmas .srt-title { background: var(--xm-red); color: #fff; border-radius: 999px; }
+html.theme-christmas .tip, html.theme-christmas .toast, html.theme-christmas .recent-menu { background: #0c2a1f; border: 1px solid #8a7035; border-radius: 12px; color: var(--xm-snow); }
+html.theme-christmas .toast { border-left: 4px solid var(--xm-red); }
+html.theme-christmas .recent-menu .rm-url, html.theme-christmas .recent-menu .rm-url b { color: var(--xm-snow); }
+html.theme-christmas .mv-tile { background: rgba(15,59,42,.9); border-color: #8a7035; border-radius: 12px; }
+html.theme-christmas .multiview { background: #0a2219; }
+html.theme-christmas .help-box { border-radius: 12px; border-color: #8a7035; }
+html.theme-christmas .statusbar { background: linear-gradient(180deg, #8a1a24, #6d1219); border-top: 2px solid #fff; color: #fff; }
+html.theme-christmas .statusbar .credit { color: #fff; font-family: var(--festive); letter-spacing: .08em; }
+html.theme-christmas .statusbar .pcmini { color: #fff; }
+html.theme-christmas ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-christmas ::-webkit-scrollbar-thumb { background: repeating-linear-gradient(-45deg, var(--xm-red) 0 5px, #fff 5px 10px); border-radius: 999px; }
+html.theme-christmas ::-webkit-scrollbar-track { background: transparent; }

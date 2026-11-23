@@ -1,0 +1,108 @@
+/* ============================================================================
+   "Cinema red" theme: an original streaming-service style (no names, logos or artwork from any service).
+   Near-black background, flat charcoal panels, bold heavy type, a bright red accent and translucent grey secondary
+   buttons. Active when <html> has class "theme-cinema".
+   ========================================================================== */
+html.theme-cinema {
+  --cn-red: #e3242b;
+  --cn-red-2: #ff3d44;
+  --cn-black: #0f0f0f;
+  --cn-panel: #1c1c1c;
+  --cn-panel-2: #242424;
+  --cn-white: #ffffff;
+
+  --bg: var(--cn-black);
+  --surface-1: var(--cn-panel);
+  --surface-2: var(--cn-panel-2);
+  --surface-3: #2e2e2e;
+  --border: #2a2a2a;
+  --text-primary: var(--cn-white);
+  --text: var(--cn-white);
+  --text-secondary: #d2d2d2;
+  --text-muted: #8c8c8c;
+  --accent: var(--cn-red);
+  --accent-hover: var(--cn-red-2);
+  --series-1: var(--cn-red);
+  --series-2: #f5f5f1;
+  --grid: #262626;
+  --good: #46d369;
+  --warning: #f5b800;
+  --critical: var(--cn-red-2);
+  --radius: 4px;
+  --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --heavy: "Arial Black", "Segoe UI Black", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+html.theme-cinema body { background: radial-gradient(ellipse 120% 70% at 50% -20%, #2a0a0b 0%, var(--cn-black) 55%) fixed; }
+html.theme-cinema .card h3, html.theme-cinema .chart-title { color: var(--cn-white); font-weight: 800; font-size: 12.5px; letter-spacing: .01em; text-transform: none; }
+html.theme-cinema .kpi-label, html.theme-cinema .health-label, html.theme-cinema .loud-label { color: #a8a8a8; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+html.theme-cinema .rows dt { color: #a0a0a0; }
+html.theme-cinema .rows dd { color: var(--cn-white); }
+html.theme-cinema .rows dd.na { color: #555; }
+html.theme-cinema .kpi-value, html.theme-cinema .loud-val, html.theme-cinema .health-verdict, html.theme-cinema .gauge-num { color: var(--cn-white); font-weight: 800; }
+html.theme-cinema .kpi-sub, html.theme-cinema .health-state, html.theme-cinema .hint, html.theme-cinema .legend { color: #8c8c8c; }
+/* flat panels that lift slightly on hover, like title cards */
+html.theme-cinema .card, html.theme-cinema .chart, html.theme-cinema .kpi, html.theme-cinema .health {
+  background: var(--cn-panel); border: 0; border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.4); transition: box-shadow .15s, transform .15s;
+}
+html.theme-cinema .kpi:hover, html.theme-cinema .card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.6), 0 0 0 1px #3a3a3a; }
+html.theme-cinema .kpi, html.theme-cinema .health { border-left: 3px solid var(--cn-red); }
+html.theme-cinema .card > h3::before { color: var(--cn-red); }
+html.theme-cinema .loud-item { background: #141414; border: 0; border-left: 3px solid var(--cn-red); border-radius: 3px; }
+html.theme-cinema .rows dd[data-k="Diagnosis"] { background: #141414; border-radius: 3px; }
+html.theme-cinema .caplive { background: #000; border: 0; border-radius: 3px; font-weight: 600; }
+/* top bar: black fading over the content */
+html.theme-cinema .topbar { background: linear-gradient(180deg, #000 0%, rgba(15,15,15,.92) 100%); border-bottom: 0; }
+html.theme-cinema .brand { color: var(--cn-red); font-family: var(--heavy); font-size: 18px; letter-spacing: .02em; text-transform: uppercase; }
+html.theme-cinema .brand-mark { filter: grayscale(1) brightness(.4) sepia(1) hue-rotate(-40deg) saturate(8); }
+html.theme-cinema .appver { color: #777; }
+html.theme-cinema .urlbox, html.theme-cinema .sessbox input { background: rgba(0,0,0,.7); border: 1px solid #3a3a3a; border-radius: 4px; }
+html.theme-cinema .urlbox:focus-within, html.theme-cinema .sessbox input:focus { border-color: #fff; }
+html.theme-cinema .urlbox input, html.theme-cinema .sessbox input { color: #fff; }
+html.theme-cinema .badge { background: var(--cn-red); color: #fff; border-radius: 3px; font-weight: 800; }
+/* buttons: solid red primary, translucent grey secondary */
+html.theme-cinema .btn { background: rgba(109,109,110,.55); color: #fff; border: 0; border-radius: 4px; font-weight: 700; }
+html.theme-cinema .btn:hover { background: rgba(109,109,110,.4); }
+html.theme-cinema .btn.primary { background: var(--cn-red); color: #fff; }
+html.theme-cinema .btn.primary:hover { background: var(--cn-red-2); }
+html.theme-cinema #btnStop { background: #fff; color: #000; }
+html.theme-cinema #btnStop:hover { background: rgba(255,255,255,.8); }
+html.theme-cinema .btn.on, html.theme-cinema .recbtn.on { background: var(--cn-red); color: #fff; }
+html.theme-cinema .dash-btn.on, html.theme-cinema .topbar .btn.on { background: #fff; color: #000; }
+html.theme-cinema .btn.cc.on-cc { background: #fff; color: #000; }
+html.theme-cinema .controlbar .btn { padding: 0 7px; font-size: 11.5px; }
+html.theme-cinema .controlbar { gap: 4px; }
+html.theme-cinema .controlbar input[type=range] { min-width: 40px; }
+html.theme-cinema .dvseg { border: 0; border-radius: 4px; }
+html.theme-cinema .dvseg button { background: rgba(109,109,110,.55); color: #fff; min-width: 22px; padding: 0 6px; }
+html.theme-cinema .dvseg button + button { border-left: 1px solid #0f0f0f; }
+html.theme-cinema .dvseg button.on { background: var(--cn-red); }
+html.theme-cinema .clipled { border-radius: 3px; background: #1c1c1c; color: #555; border-color: #2a2a2a; }
+html.theme-cinema .clipled.on { background: var(--cn-red); color: #fff; }
+html.theme-cinema input[type=range], html.theme-cinema input[type=checkbox] { accent-color: var(--cn-red); }
+/* video */
+html.theme-cinema .stage { border: 0; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
+html.theme-cinema body.alarm .stage { box-shadow: 0 0 0 3px var(--cn-red-2); }
+html.theme-cinema .stage-empty-title { color: #fff; font-family: var(--heavy); font-size: 22px; }
+html.theme-cinema .gauge-track { stroke: #2a2a2a; }
+/* side, inputs, misc */
+html.theme-cinema .side { background: #141414; border-left: 0; box-shadow: -10px 0 30px rgba(0,0,0,.6); }
+html.theme-cinema .tabs { border-bottom: 1px solid #2a2a2a; }
+html.theme-cinema .tab { color: #8c8c8c; font-weight: 700; }
+html.theme-cinema .tab.active { color: #fff; box-shadow: inset 0 -3px 0 var(--cn-red); }
+html.theme-cinema .dash-bottom { background: transparent; border-top: 1px solid #1f1f1f; }
+html.theme-cinema .log li { color: #ddd; border-bottom-color: #222; }
+html.theme-cinema .opt input[type=number], html.theme-cinema .opt input[type=text], html.theme-cinema .opt input[type=time], html.theme-cinema .optsel,
+html.theme-cinema .srtbar input, html.theme-cinema .srtbar select, html.theme-cinema .mv-head input { background: #000; color: #fff; border: 1px solid #3a3a3a; border-radius: 4px; }
+html.theme-cinema .srtbar { background: #141414; border-bottom: 1px solid #2a2a2a; }
+html.theme-cinema .srt-title { background: var(--cn-red); color: #fff; border-radius: 3px; }
+html.theme-cinema .tip, html.theme-cinema .toast, html.theme-cinema .recent-menu { background: #181818; border: 1px solid #2f2f2f; border-radius: 4px; color: #fff; }
+html.theme-cinema .toast { border-left: 3px solid var(--cn-red); }
+html.theme-cinema .mv-tile { background: var(--cn-panel); border: 0; border-radius: 4px; }
+html.theme-cinema .multiview { background: var(--cn-black); }
+html.theme-cinema .statusbar { background: #000; border-top: 1px solid #1f1f1f; color: #b3b3b3; }
+html.theme-cinema .statusbar .credit { color: var(--cn-red); font-family: var(--heavy); text-transform: uppercase; letter-spacing: .1em; }
+html.theme-cinema ::-webkit-scrollbar { width: 9px; height: 9px; }
+html.theme-cinema ::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 4px; }
+html.theme-cinema ::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { html.theme-cinema .card, html.theme-cinema .kpi { transition: none; } }
