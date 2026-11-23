@@ -1591,8 +1591,8 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const theme = ['lcars', 'cockpit', 'nasa', 'cartoon'].includes(name) ? name : 'standard';
-  ['lcars', 'cockpit', 'nasa', 'cartoon'].forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
+  const theme = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro'].includes(name) ? name : 'standard';
+  ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro'].forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;
   st.settings.theme = theme;
   document.querySelectorAll('.theme-pick .btn').forEach(b => {

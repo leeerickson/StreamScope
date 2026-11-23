@@ -88,7 +88,7 @@ function buildProOptions() {
     <div class="rule-pick">${[['video', 'Picture lost / frozen / black'], ['audio', 'Audio silent / clipping / phase'], ['loudness', 'Loudness & true peak'],
       ['network', 'Network / SRT drops'], ['ts', 'Transport stream errors'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events']]
       .map(([k, t]) => `<label class="opt"><span>${t}</span><input type="checkbox" data-rule="${k}"></label>`).join('')}</div>
-    <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after (saved in Documents\\StreamScope\\events).</p>`;
+    <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after; clips are saved in the <b>clips</b> folder inside the save folder (Options → Files &amp; sessions).</p>`;
   opts.insertBefore(al, perf.nextSibling);
 
   const c = pro.cfg;

@@ -1,0 +1,176 @@
+/* ============================================================================
+   "Woodgrain retro" theme: an original look inspired by late-1970s home video-game consoles (no product names,
+   logos or game artwork). Black ribbed plastic, a walnut woodgrain front panel (top and status bars), brushed-chrome
+   switch buttons, orange labels in chunky block capitals, and the saturated colors of early TV games.
+   Active when <html> has class "theme-retro". Uses fonts already on Windows, so nothing is downloaded.
+   ========================================================================== */
+html.theme-retro {
+  --rt-black: #0d0d0d;
+  --rt-plastic: #161616;
+  --rt-rib: #1f1f1f;
+  --rt-orange: #ef7d22;
+  --rt-orange-2: #ffa24a;
+  --rt-wood-1: #6b3e1d;
+  --rt-wood-2: #8a5527;
+  --rt-wood-3: #4e2b12;
+  --rt-chrome-1: #f2f2f2;
+  --rt-chrome-2: #a9a9a9;
+  --rt-red: #e0432b;
+  --rt-yellow: #f2c53d;
+  --rt-green: #5cc24c;
+  --rt-blue: #4f7fe0;
+  --rt-cream: #f5e6c8;
+
+  --bg: #0d0d0d;
+  --surface-1: #121212;
+  --surface-2: #171717;
+  --surface-3: #262626;
+  --border: #3a3a3a;
+  --text-primary: var(--rt-cream);
+  --text: var(--rt-cream);
+  --text-secondary: #d9c7a3;
+  --text-muted: #9b8a6c;
+  --accent: var(--rt-orange);
+  --accent-hover: var(--rt-orange-2);
+  --series-1: var(--rt-orange);
+  --series-2: var(--rt-blue);
+  --grid: #262019;
+  --good: var(--rt-green);
+  --warning: var(--rt-yellow);
+  --critical: var(--rt-red);
+  --radius: 0px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --block: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+  --mono: "Lucida Console", Consolas, "Cascadia Mono", monospace;
+}
+/* walnut woodgrain: layered stripes with soft grain lines */
+html.theme-retro .topbar, html.theme-retro .statusbar {
+  background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,.0) 0 22px, rgba(0,0,0,.10) 23px 25px, rgba(255,255,255,.03) 26px 28px, transparent 29px 61px),
+    repeating-linear-gradient(90deg, transparent 0 140px, rgba(40,18,4,.35) 141px 146px, transparent 147px 310px),
+    linear-gradient(180deg, var(--rt-wood-2), var(--rt-wood-1) 55%, var(--rt-wood-3));
+}
+/* ribbed black plastic body */
+html.theme-retro body {
+  background-color: var(--rt-black);
+  background-image: repeating-linear-gradient(90deg, var(--rt-plastic) 0 6px, var(--rt-rib) 6px 7px, #0a0a0a 7px 8px);
+}
+
+/* ---------- type: chunky block capitals for labels, a terminal face for numbers ---------- */
+html.theme-retro .card h3, html.theme-retro .chart-title, html.theme-retro .kpi-label, html.theme-retro .health-label,
+html.theme-retro .loud-label, html.theme-retro .tab, html.theme-retro .btn, html.theme-retro .badge, html.theme-retro .brand,
+html.theme-retro .subhead, html.theme-retro .stage-empty-title {
+  font-family: var(--block); text-transform: uppercase; letter-spacing: .08em;
+}
+html.theme-retro .card h3, html.theme-retro .chart-title { color: var(--rt-orange); font-size: 11.5px; }
+html.theme-retro .rows dt { color: #b9a681; }
+html.theme-retro .rows dd { color: var(--rt-cream); font-family: var(--mono); font-size: 12px; }
+html.theme-retro .rows dd.na { color: #5f5546; }
+html.theme-retro .kpi-value, html.theme-retro .loud-val, html.theme-retro .health-verdict, html.theme-retro .gauge-num {
+  font-family: var(--mono); color: var(--rt-yellow); text-shadow: 2px 2px 0 #4a2a00;
+}
+html.theme-retro .kpi-sub, html.theme-retro .health-state, html.theme-retro .hint, html.theme-retro .legend { color: #a3916f; }
+
+/* ---------- panels: black plastic with a chrome bezel and a rainbow game-color stripe ---------- */
+html.theme-retro .card, html.theme-retro .chart, html.theme-retro .kpi, html.theme-retro .health {
+  background: #111; border: 3px solid #2c2c2c; border-radius: 0;
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 0 rgba(255,255,255,.05), 0 2px 0 #000;
+}
+/* the stripe is the title's own background, so it can't clash with other ::after decorations (e.g. the drag grip) */
+html.theme-retro .card > h3 {
+  padding-bottom: 7px !important; margin-bottom: 7px !important;
+  background: linear-gradient(90deg, var(--rt-red) 0 25%, var(--rt-orange) 25% 50%, var(--rt-yellow) 50% 75%, var(--rt-green) 75% 100%) left bottom / 100% 4px no-repeat;
+}
+html.theme-retro .card.collapsed > h3 { background: none; padding-bottom: 0 !important; margin-bottom: 0 !important; }
+html.theme-retro .kpi, html.theme-retro .health { border-top: 4px solid var(--rt-orange); }
+html.theme-retro .kpi:nth-child(5n+2) { border-top-color: var(--rt-yellow); }
+html.theme-retro .kpi:nth-child(5n+3) { border-top-color: var(--rt-green); }
+html.theme-retro .kpi:nth-child(5n+4) { border-top-color: var(--rt-blue); }
+html.theme-retro .kpi:nth-child(5n+5) { border-top-color: var(--rt-red); }
+html.theme-retro .loud-item { background: #0a0a0a; border: 2px solid #2c2c2c; border-left: 6px solid var(--rt-orange); border-radius: 0; }
+html.theme-retro .loud-item:nth-child(2) { border-left-color: var(--rt-yellow); }
+html.theme-retro .loud-item:nth-child(3) { border-left-color: var(--rt-green); }
+html.theme-retro .loud-item:nth-child(4) { border-left-color: var(--rt-blue); }
+html.theme-retro .rows dd[data-k="Diagnosis"] { background: #0a0a0a; border: 2px solid #2c2c2c; border-radius: 0; }
+html.theme-retro .caplive { background: #000; border: 2px solid #2c2c2c; border-radius: 0; color: #fff; font-family: var(--mono); }
+
+/* ---------- top bar (woodgrain front panel) ---------- */
+html.theme-retro .topbar { border-bottom: 4px solid #000; box-shadow: 0 2px 0 #2c2c2c; }
+html.theme-retro .brand { color: var(--rt-orange); font-size: 16px; text-shadow: 2px 2px 0 #2a1406; }
+html.theme-retro .brand-mark { filter: sepia(1) saturate(4) hue-rotate(-20deg); }
+html.theme-retro .appver { color: #f0c58f; font-family: var(--font); text-transform: none; letter-spacing: 0; }
+html.theme-retro .urlbox, html.theme-retro .sessbox input { background: #0c0c0c; border: 2px solid #000; border-radius: 0; box-shadow: inset 0 2px 4px rgba(0,0,0,.6); }
+html.theme-retro .urlbox:focus-within, html.theme-retro .sessbox input:focus { border-color: var(--rt-orange); }
+html.theme-retro .urlbox input, html.theme-retro .sessbox input { color: var(--rt-cream); font-family: var(--mono); }
+html.theme-retro #engineSel { color: var(--rt-orange); background: transparent; border-left: 2px solid #000; }
+html.theme-retro .badge { background: var(--rt-orange); color: #000; border-radius: 0; }
+
+/* ---------- buttons: brushed-chrome console switches with orange labels ---------- */
+html.theme-retro .btn {
+  border: 2px solid #000; border-radius: 3px; color: #2a1406; font-size: 11px;
+  background: linear-gradient(180deg, var(--rt-chrome-1) 0%, #d0d0d0 45%, var(--rt-chrome-2) 55%, #c9c9c9 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 #000;
+}
+html.theme-retro .btn:hover { background: linear-gradient(180deg, #fff, #e2e2e2 45%, #bdbdbd 55%, #dcdcdc); }
+html.theme-retro .btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #000; }
+html.theme-retro .btn.primary { background: linear-gradient(180deg, var(--rt-orange-2), var(--rt-orange) 50%, #c95f12); color: #1a0b00; }
+html.theme-retro #btnStop, html.theme-retro .btn.on, html.theme-retro .recbtn.on { background: linear-gradient(180deg, #ff6a50, var(--rt-red) 50%, #a92a15); color: #fff; }
+html.theme-retro .dash-btn.on { background: linear-gradient(180deg, var(--rt-orange-2), var(--rt-orange)); color: #1a0b00; }
+html.theme-retro .btn.cc.on-cc { background: linear-gradient(180deg, #ffe17a, var(--rt-yellow)); }
+html.theme-retro .controlbar .btn { padding: 0 5px; letter-spacing: .02em; font-size: 10px; }
+html.theme-retro .controlbar { gap: 4px; }
+html.theme-retro .controlbar input[type=range] { min-width: 40px; }
+html.theme-retro .dvseg { border: 2px solid #000; border-radius: 3px; }
+html.theme-retro .dvseg button { background: linear-gradient(180deg, #eee, #b5b5b5); color: #2a1406; min-width: 22px; padding: 0 5px; font-family: var(--block); }
+html.theme-retro .dvseg button.on { background: linear-gradient(180deg, var(--rt-orange-2), var(--rt-orange)); color: #1a0b00; }
+html.theme-retro .clipled { border-radius: 0; background: #1a0605; color: #5a2a22; border-color: #000; }
+html.theme-retro .clipled.on { background: var(--rt-red); color: #fff; }
+html.theme-retro input[type=range], html.theme-retro input[type=checkbox] { accent-color: var(--rt-orange); }
+
+/* ---------- video: a chunky TV bezel ---------- */
+html.theme-retro .stage { border: 6px solid #1e1e1e; border-radius: 10px; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; }
+html.theme-retro body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-retro body.alarm .stage { box-shadow: 0 0 0 3px var(--rt-red); }
+html.theme-retro .stage-empty-title { color: var(--rt-orange); text-shadow: 3px 3px 0 #3a1a04; }
+html.theme-retro .gauge-track { stroke: #2a2015; }
+
+/* ---------- side panel, tabs, drawer ---------- */
+html.theme-retro .side { background: #0f0f0f; border-left: 3px solid #000; }
+html.theme-retro .tabs { border-bottom: 3px solid #000; }
+html.theme-retro .tab { color: #a3916f; font-size: 11px; }
+html.theme-retro .tab.active { color: var(--rt-orange); box-shadow: inset 0 -4px 0 var(--rt-orange); }
+html.theme-retro .drawer-close { color: var(--rt-orange); }
+html.theme-retro .dash-bottom { background: transparent; border-top: 3px solid #000; }
+html.theme-retro .log li { border-bottom-color: #1f1a12; color: var(--rt-cream); font-family: var(--mono); }
+html.theme-retro .log li time { color: var(--rt-orange); }
+
+/* ---------- inputs ---------- */
+html.theme-retro .opt input[type=number], html.theme-retro .opt input[type=text], html.theme-retro .opt input[type=time], html.theme-retro .optsel,
+html.theme-retro .srtbar input, html.theme-retro .srtbar select, html.theme-retro .mv-head input {
+  background: #0a0a0a; color: var(--rt-cream); border: 2px solid #333; border-radius: 0; font-family: var(--mono);
+}
+html.theme-retro .srtbar { background: #111; border-bottom: 3px solid #000; }
+html.theme-retro .srt-title { background: var(--rt-orange); color: #000; border-radius: 0; font-family: var(--block); }
+html.theme-retro .tip { background: #000; border: 2px solid var(--rt-orange); border-radius: 0; color: var(--rt-cream); font-family: var(--mono); }
+
+/* ---------- events, toasts, multiview, menus ---------- */
+html.theme-retro .ev-pill { border-radius: 0; font-family: var(--block); }
+html.theme-retro .toast { border-radius: 0; background: #0c0c0c; border: 2px solid #333; border-left: 6px solid var(--rt-orange); }
+html.theme-retro .mv-tile { border-radius: 0; background: #111; border: 3px solid #2c2c2c; }
+html.theme-retro .mv-tile.alarm { border-color: var(--rt-red); }
+html.theme-retro .multiview { background: var(--rt-black); }
+html.theme-retro .recent-menu { background: #0c0c0c; border: 2px solid #333; border-radius: 0; }
+html.theme-retro .help-box { border-radius: 0; border: 3px solid #333; }
+
+/* ---------- status bar (woodgrain strip) ---------- */
+html.theme-retro .statusbar { border-top: 3px solid #000; color: #f6dcb4; font-weight: 600; align-items: center; gap: 10px; text-shadow: 1px 1px 0 #2a1406; }
+html.theme-retro .statusbar::before {
+  content: ""; flex: none; width: 60px; height: 8px;
+  background: linear-gradient(90deg, var(--rt-red) 0 25%, var(--rt-orange) 25% 50%, var(--rt-yellow) 50% 75%, var(--rt-green) 75% 100%);
+}
+html.theme-retro .statusbar .credit { color: var(--rt-orange-2); font-family: var(--block); text-transform: uppercase; letter-spacing: .14em; }
+html.theme-retro .statusbar .pcmini { color: #f6dcb4; }
+
+html.theme-retro ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-retro ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #ddd, #999); border: 2px solid #000; }
+html.theme-retro ::-webkit-scrollbar-track { background: #0a0a0a; }

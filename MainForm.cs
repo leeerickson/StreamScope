@@ -1217,11 +1217,22 @@ public sealed class MainForm : Form
     /// <summary>Folder for this session's files (created if needed), optionally with a subfolder.</summary>
     private string OutDir(string sub = null)
     {
-        string dir = OutRoot;
-        if (_settings.SessionSubfolders && SafeSession.Length > 0) dir = Path.Combine(dir, SafeSession);
-        if (!string.IsNullOrEmpty(sub)) dir = Path.Combine(dir, sub);
-        Directory.CreateDirectory(dir);
-        return dir;
+        string Build(string root)
+        {
+            string d = root;
+            if (_settings.SessionSubfolders && SafeSession.Length > 0) d = Path.Combine(d, SafeSession);
+            if (!string.IsNullOrEmpty(sub)) d = Path.Combine(d, sub);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+        try { return Build(OutRoot); }
+        catch (Exception ex) when (OutRoot != DefaultOutRoot)
+        {
+            // the chosen folder isn't reachable (unplugged drive, offline share, no permission): don't lose the file
+            string d = Build(DefaultOutRoot);
+            Ui(() => PageLog($"The save folder {OutRoot} isn't available ({ex.Message}); saved in {d} instead", "warn"));
+            return d;
+        }
     }
     /// <summary>File name prefix: session name (if any) + kind, e.g. "Morning Show_snapshot".</summary>
     private string FilePrefix(string kind) => SafeSession.Length > 0 ? $"{SafeSession}_{kind}" : kind;
