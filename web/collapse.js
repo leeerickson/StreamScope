@@ -25,7 +25,7 @@ function applyFold(el, on) {
 function fitChartRows() {
   const g = document.getElementById('slotCharts'); if (!g) return;
   const charts = [...g.children].filter(c => c.classList.contains('chart'));
-  const cols = 2, rows = Math.ceil(charts.length / cols) || 1, tpl = [];
+  const cols = document.body.dataset.dvGraphs === 'column' ? 1 : 2, rows = Math.ceil(charts.length / cols) || 1, tpl = [];
   for (let r = 0; r < rows; r++) tpl.push(charts.slice(r * cols, r * cols + cols).every(c => c.classList.contains('collapsed')) ? 'auto' : 'minmax(0, 1fr)');
   g.style.gridTemplateRows = tpl.join(' ');
   requestAnimationFrame(() => Object.values(charts).forEach(() => { }));
