@@ -93,11 +93,11 @@
       <div class="kpi"><div class="kpi-label">Latency (RTT)</div><div class="kpi-value" id="kRtt">—</div><div class="kpi-sub" id="kRttSub">&nbsp;</div></div>
       <div class="kpi"><div class="kpi-label">Packet loss</div><div class="kpi-value" id="kLoss">—</div><div class="kpi-sub" id="kLossSub">&nbsp;</div></div>
       <div class="kpi"><div class="kpi-label">Dropped frames</div><div class="kpi-value" id="kDrop">—</div><div class="kpi-sub" id="kDropSub">&nbsp;</div></div>
-      <div class="kpi" title="Picture quality estimate (0–100) from blockiness, sharpness and noise. Details in the Picture panel."><div class="kpi-label">Picture quality</div><div class="kpi-value" id="kPicQ">—</div><div class="kpi-sub" id="kPicQSub">&nbsp;</div></div>
     </div>
   </section>
 
   <aside class="side">
+    <div class="health-row">
     <div class="health">
       <div class="gauge">
         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -111,6 +111,21 @@
         <div id="scoreLabel" class="health-verdict">Idle</div>
         <div id="scoreState" class="health-state">Not connected</div>
       </div>
+    </div>
+    <div class="health picq" title="Picture quality estimate (0–100) from blockiness, sharpness and noise. Details in the Picture panel.">
+      <div class="gauge">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="gauge-track" cx="32" cy="32" r="27"/>
+          <circle id="picqArc" class="gauge-arc" cx="32" cy="32" r="27"/>
+        </svg>
+        <div id="picqNum" class="gauge-num">—</div>
+      </div>
+      <div class="health-text">
+        <div class="health-label">Picture quality</div>
+        <div id="picqLabel" class="health-verdict">Idle</div>
+        <div id="picqState" class="health-state">&nbsp;</div>
+      </div>
+    </div>
     </div>
 
     <nav class="tabs" role="tablist">

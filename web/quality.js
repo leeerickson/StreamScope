@@ -728,14 +728,22 @@ setInterval(() => {
 // when nothing plays, clear the rows
 setInterval(() => { if (!st.mode || st.userStopped) { Q.qoe = null; qRender(null); } }, 2000);
 
-/** The Picture quality tile next to Dropped frames: just the number (details stay in the Picture panel). */
+/** The Picture quality block next to Stream health: same ring, number and verdict (details stay in the Picture panel). */
 function qPicTile(qs) {
-  const v = document.getElementById('kPicQ'), sub = document.getElementById('kPicQSub'); if (!v) return;
-  const t = !qs ? '—' : qs.v == null ? 'n/a' : String(qs.v);
-  const st2 = !qs ? (pic.enabled ? 'measuring…' : '\u00a0') : qs.v == null ? qs.why : qs.why || 'clean';
-  if (v.textContent !== t) v.textContent = t;
-  if (sub.textContent !== st2) sub.textContent = st2;
-  kpiLevel('#kPicQ', !qs || qs.v == null ? '' : qs.v >= 75 ? '' : qs.v >= 55 ? 'warn' : 'bad');
+  const num = document.getElementById('picqNum'), arc = document.getElementById('picqArc'), lab = document.getElementById('picqLabel'), sub = document.getElementById('picqState');
+  if (!num) return;
+  const playing = !!st.mode && !st.userStopped;
+  const v = qs && qs.v != null ? qs.v : null;
+  const t = v != null ? String(v) : qs ? 'n/a' : '—';
+  const verdict = v != null ? (v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 55 ? 'Fair' : 'Poor') : qs ? 'Graphics' : !playing ? 'Idle' : pic.enabled ? 'Measuring…' : 'Not measured';
+  const state = v != null ? (qs.why ? qs.why[0].toUpperCase() + qs.why.slice(1) : 'Clean picture') : qs ? 'Test pattern / graphics' : !playing ? 'Not connected' : pic.enabled ? 'Analysing the picture' : (st.mode === 'vlc' ? 'n/a with VLC' : st.mode === 'whep' ? 'n/a with WebRTC' : 'Picture checks off');
+  if (num.textContent !== t) num.textContent = t;
+  if (lab.textContent !== verdict) lab.textContent = verdict;
+  if (sub.textContent !== state) sub.textContent = state;
+  const off = v != null ? String(169.6 * (1 - v / 100)) : '169.6', col = v == null ? '' : v >= 75 ? 'var(--good)' : v >= 55 ? 'var(--warning)' : 'var(--critical)';
+  if (arc.style.strokeDashoffset !== off) arc.style.strokeDashoffset = off;
+  if (arc.style.stroke !== col) arc.style.stroke = col;
+  kpiLevel('#picqLabel', v == null ? '' : v >= 75 ? '' : v >= 55 ? 'warn' : 'bad');
 }
 
 // ------------------------------------------------------------ alerts

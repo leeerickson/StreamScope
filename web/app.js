@@ -2037,7 +2037,7 @@ function applyLayout() {
   $('#btnLayout').textContent = data ? 'Video view' : 'Data view';
   $('#btnLayout').title = data ? 'Switch to a large video with a tabbed side panel' : 'Switch to a small video with all data visible';
   if (data) {
-    moveTo(document.querySelector('.health'), $('#slotHealth'));
+    moveTo(document.querySelector('.health-row'), $('#slotHealth'));   // Stream health + Picture quality
     moveTo(document.querySelector('.kpis'), $('#slotKpis'));
     moveTo(document.querySelector('.meters-card'), $('#slotAudio'));
     moveTo(document.querySelector('.caption-card'), $('#slotCaptions'));
