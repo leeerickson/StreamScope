@@ -1,0 +1,154 @@
+/* ============================================================================
+   "Broadcast rack" theme: old studio video equipment. Each panel is a black anodised rack faceplate with a brushed
+   finish and a screw in each corner, labels are white silkscreen, readings glow like vacuum-fluorescent displays in
+   recessed windows, buttons are square rubber keys that light up, the top bar is a brushed-aluminium 1U strip and the
+   picture sits in a thick monitor bezel. Generic gear, no maker's names or logos.
+   Active when <html> has class "theme-rack".
+   ========================================================================== */
+html.theme-rack {
+  --rk-vfd: #6dffd2;           /* vacuum-fluorescent cyan-green */
+  --rk-vfd-glow: 0 0 6px rgba(109,255,210,.55);
+  --rk-amber: #ffb43a;
+  --rk-face: #1b1c1e;
+  --rk-well: #050807;
+  --rk-screw: radial-gradient(circle at 40% 35%, #c9ccd0 0 1.2px, #7d8288 1.6px, #3a3d41 3.2px, rgba(0,0,0,.6) 3.8px, transparent 4.4px);
+  --rk-brush: repeating-linear-gradient(180deg, rgba(255,255,255,.018) 0 1px, rgba(0,0,0,.03) 1px 2px, rgba(255,255,255,.008) 2px 3px);
+  --rk-alu: repeating-linear-gradient(180deg, rgba(255,255,255,.10) 0 1px, rgba(0,0,0,.05) 1px 2px), linear-gradient(180deg, #d4d7db, #a9adb3 55%, #9a9ea4);
+
+  --bg: #121315;
+  --surface-1: #1b1c1e;
+  --surface-2: #1f2023;
+  --surface-3: #2a2c30;
+  --border: #000;
+  --text-primary: #f2f2ee;
+  --text: #f2f2ee;
+  --text-secondary: #d6d6d0;
+  --text-muted: #9a9b97;
+  --accent: var(--rk-vfd);
+  --accent-hover: #a8ffe6;
+  --series-1: #6dffd2;
+  --series-2: #ffb43a;
+  --grid: rgba(109,255,210,.10);
+  --good: #5dff8a;
+  --warning: #ffb000;
+  --critical: #ff4a3a;
+  --radius: 3px;
+  --font: "Helvetica Neue", Arial, "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+/* the rack: dark frame with faint 1U divisions */
+html.theme-rack body {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 43px, rgba(0,0,0,.55) 43px 44px, rgba(255,255,255,.025) 44px 45px),
+    linear-gradient(90deg, #0c0d0e, #17181a 6%, #17181a 94%, #0c0d0e);
+}
+
+/* ---------- faceplates: brushed black anodising, a screw in each corner, bevelled edge ---------- */
+html.theme-rack :is(.card, .chart, .kpi, .health) {
+  background: var(--rk-screw) 4px 4px / 10px 10px no-repeat, var(--rk-screw) calc(100% - 4px) 4px / 10px 10px no-repeat,
+    var(--rk-screw) 4px calc(100% - 4px) / 10px 10px no-repeat, var(--rk-screw) calc(100% - 4px) calc(100% - 4px) / 10px 10px no-repeat,
+    var(--rk-brush), linear-gradient(180deg, #232427, #18191b);
+  border: 1px solid #000;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.8), inset 1px 0 0 rgba(255,255,255,.04), 0 3px 8px rgba(0,0,0,.6);
+}
+/* room for the corner screws (the meters panel keeps its own left padding for the bar meter) */
+html.theme-rack :is(.card:not(.meters-card), .chart) { padding-left: 18px; padding-right: 18px; }
+html.theme-rack .kpi { padding-left: 16px; padding-right: 16px; }
+/* silkscreen labels */
+html.theme-rack .card > h3 { color: #f4f4ef; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; font-size: 10.5px;
+  padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid #f4f4ef33; }
+html.theme-rack .card.collapsed > h3 { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+html.theme-rack .chart-title { color: #f4f4ef; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }
+html.theme-rack :is(.kpi-label, .health-label, .loud-label) { color: #e9e9e3; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; font-size: 9.5px; }
+html.theme-rack .rows dt { color: #b9bab4; text-transform: uppercase; font-size: 10.5px; letter-spacing: .06em; }
+/* readings glow like a VFD */
+html.theme-rack .rows dd { color: var(--rk-vfd); font-family: var(--mono); text-shadow: var(--rk-vfd-glow); }
+html.theme-rack .rows dd.na { color: #2f5a4c; text-shadow: none; }
+html.theme-rack .rows dd.warn { color: var(--warning); text-shadow: 0 0 6px rgba(255,176,0,.55); }
+html.theme-rack .rows dd.bad { color: var(--critical); text-shadow: 0 0 6px rgba(255,74,58,.6); }
+html.theme-rack .loud-val { color: var(--rk-vfd); font-family: var(--mono); font-weight: 500; text-shadow: var(--rk-vfd-glow); }
+html.theme-rack :is(.kpi-value, .gauge-num) { color: var(--rk-vfd); font-family: var(--mono); font-weight: 500; text-shadow: var(--rk-vfd-glow);
+  background: var(--rk-well); border-radius: 2px; padding: 1px 6px; box-shadow: inset 0 2px 4px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.08); display: inline-block; }
+html.theme-rack .health-verdict { color: var(--rk-vfd); font-family: var(--mono); text-shadow: var(--rk-vfd-glow); text-transform: uppercase; letter-spacing: .08em; }
+html.theme-rack :is(.kpi-sub, .health-state, .hint, .legend) { color: #8f908b; }
+/* recessed display windows */
+html.theme-rack :is(.loud-item, .rows dd[data-k="Diagnosis"]) { background: var(--rk-well); border: 1px solid #000; border-radius: 2px;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.08); }
+html.theme-rack .caplive { background: var(--rk-well); color: var(--rk-vfd); font-family: var(--mono); text-shadow: var(--rk-vfd-glow); border: 1px solid #000; border-radius: 2px;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.08); }
+html.theme-rack .chart canvas { background: #040706; border-radius: 2px; box-shadow: inset 0 2px 5px rgba(0,0,0,.9); }
+html.theme-rack :is(.gonio, .spectrum, .vs-canvas) { background: #040706; border-radius: 2px; box-shadow: inset 0 2px 6px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.08); }
+html.theme-rack .gauge-track { stroke: #0b1612; }
+
+/* ---------- top bar: a brushed-aluminium 1U strip with black legends ---------- */
+html.theme-rack .topbar { background: var(--rk-screw) 6px 50% / 10px 10px no-repeat, var(--rk-screw) calc(100% - 6px) 50% / 10px 10px no-repeat, var(--rk-alu);
+  border-bottom: 2px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.35), 0 4px 10px rgba(0,0,0,.6); padding-left: 22px; padding-right: 22px; }
+html.theme-rack .brand { color: #111; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+html.theme-rack .appver { color: #333; }
+html.theme-rack :is(.urlbox, .sessbox input) { background: var(--rk-well); border: 1px solid #000; border-radius: 2px;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.6); }
+html.theme-rack :is(.urlbox input, .sessbox input) { color: var(--rk-vfd); font-family: var(--mono); text-shadow: var(--rk-vfd-glow); }
+html.theme-rack :is(.sessbox input::placeholder, .urlbox input::placeholder) { color: #2f5a4c; text-shadow: none; }
+html.theme-rack #engineSel { color: var(--rk-vfd); background: transparent; border-left-color: #1d2a25; font-family: var(--mono); }
+html.theme-rack .badge { background: #0c1411; color: var(--rk-amber); border: 1px solid #000; border-radius: 2px; font-family: var(--mono); text-shadow: 0 0 5px rgba(255,180,58,.5); }
+
+/* ---------- buttons: square rubber keys; lit when on ---------- */
+html.theme-rack .btn { background: linear-gradient(180deg, #4a4c50, #2e3033); color: #f0f0ea; border: 1px solid #000; border-radius: 3px;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 0 rgba(0,0,0,.45), 0 2px 0 #000, 0 3px 4px rgba(0,0,0,.5); }
+html.theme-rack .btn:hover { background: linear-gradient(180deg, #56585c, #36383b); }
+html.theme-rack .btn:active { transform: translateY(1px); box-shadow: inset 0 2px 3px rgba(0,0,0,.6), 0 1px 0 #000; }
+html.theme-rack .btn.primary { background: linear-gradient(180deg, #8dffb0, #2fbf5f); color: #032010; border-color: #062; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 0 10px rgba(93,255,138,.45), 0 2px 0 #000; }
+html.theme-rack #btnStop { background: linear-gradient(180deg, #ff7a6a, #c42a1c); color: #fff; }
+html.theme-rack :is(.btn.on, .recbtn.on) { background: linear-gradient(180deg, #ff7a6a, #c42a1c); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 10px rgba(255,74,58,.55), 0 2px 0 #000; }
+html.theme-rack :is(.dash-btn.on, .topbar .btn.on, .btn.cc.on-cc) { background: linear-gradient(180deg, #ffd27a, #e09200); color: #2a1800; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 10px rgba(255,180,58,.5), 0 2px 0 #000; }
+html.theme-rack .controlbar .btn { padding: 0 6px; font-size: 10px; letter-spacing: .02em; }
+html.theme-rack .controlbar { gap: 4px; }
+html.theme-rack .controlbar input[type=range] { min-width: 40px; }
+html.theme-rack .dvseg { border: 1px solid #000; border-radius: 3px; overflow: hidden; }
+html.theme-rack .dvseg button { background: linear-gradient(180deg, #4a4c50, #2e3033); color: #ddd; min-width: 22px; padding: 0 6px; font-weight: 700; }
+html.theme-rack .dvseg button.on { background: linear-gradient(180deg, #ffd27a, #e09200); color: #2a1800; }
+html.theme-rack .clipled { border-radius: 2px; background: #2a0907; color: #6b2a24; border-color: #000; font-weight: 700; }
+html.theme-rack .clipled.on { background: #ff3b2a; color: #fff; box-shadow: 0 0 10px rgba(255,59,42,.7); }
+html.theme-rack :is(input[type=range], input[type=checkbox]) { accent-color: var(--rk-amber); }
+html.theme-rack :is(.vs-seg, .chart-span) { border-color: #000; border-radius: 2px; }
+html.theme-rack .chart-span { background: var(--rk-well); color: var(--rk-vfd); font-family: var(--mono); }
+html.theme-rack .vs-seg button.on { background: linear-gradient(180deg, #ffd27a, #e09200); color: #2a1800; }
+html.theme-rack .ic-n { border-radius: 2px; font-family: var(--mono); }
+
+/* ---------- picture: a thick monitor bezel ---------- */
+html.theme-rack .stage { border: 10px solid #26272a; border-radius: 8px; outline: 1px solid #000;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 30px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.7); }
+html.theme-rack body.fs .stage { border: 0; border-radius: 0; outline: 0; box-shadow: none; }
+html.theme-rack body.alarm .stage { border-color: #5a120c; box-shadow: 0 0 0 2px var(--critical), 0 8px 20px rgba(0,0,0,.7); }
+html.theme-rack .stage-empty-title { color: var(--rk-vfd); font-family: var(--mono); letter-spacing: .3em; text-transform: uppercase; text-shadow: var(--rk-vfd-glow); }
+
+/* ---------- side panel, tabs, inputs ---------- */
+html.theme-rack .side { background: var(--rk-brush), #161719; border-left: 2px solid #000; }
+html.theme-rack .tabs { border-bottom: 1px solid #000; }
+html.theme-rack .tab { color: #9a9b97; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; font-size: 11px; }
+html.theme-rack .tab.active { color: var(--rk-amber); box-shadow: inset 0 -2px 0 var(--rk-amber); text-shadow: 0 0 6px rgba(255,180,58,.45); }
+html.theme-rack .dash-bottom { background: transparent; border-top: 1px solid #000; }
+html.theme-rack :is(.opt input[type=number], .opt input[type=text], .opt input[type=time], .optsel, .srtbar input, .srtbar select, .mv-head input) {
+  background: var(--rk-well); color: var(--rk-vfd); font-family: var(--mono); border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 2px 4px rgba(0,0,0,.9);
+}
+html.theme-rack .srtbar { background: var(--rk-brush), #1d1e21; border-bottom: 1px solid #000; }
+html.theme-rack .srt-title { background: #0c1411; color: var(--rk-amber); border: 1px solid #000; border-radius: 2px; font-family: var(--mono); }
+html.theme-rack .tip { background: #0b0c0d; color: #f2f2ee; border: 1px solid #444; border-radius: 3px; box-shadow: 0 8px 20px rgba(0,0,0,.7); }
+html.theme-rack .toast { background: #0b0c0d; color: var(--rk-vfd); border: 1px solid #333; border-radius: 3px; font-family: var(--mono); box-shadow: 0 10px 24px rgba(0,0,0,.7); }
+html.theme-rack .recent-menu { background: #0b0c0d; border: 1px solid #333; border-radius: 3px; box-shadow: 0 12px 28px rgba(0,0,0,.75); }
+html.theme-rack .mv-tile { background: var(--rk-brush), #1b1c1e; border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 3px 8px rgba(0,0,0,.6); }
+html.theme-rack .multiview { background: #101112; }
+html.theme-rack .log li { border-bottom-color: #000; font-family: var(--mono); }
+html.theme-rack .memtop li { border-bottom-color: #000; }
+
+/* ---------- status bar: amber LED readout ---------- */
+html.theme-rack .statusbar { background: #070808; border-top: 2px solid #000; color: var(--rk-amber); font-family: var(--mono); text-shadow: 0 0 5px rgba(255,180,58,.45);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+html.theme-rack .statusbar .credit { color: #9a7a3a; letter-spacing: .14em; text-transform: uppercase; }
+
+html.theme-rack ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-rack ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #55585c, #36383b); border: 1px solid #000; border-radius: 2px; }
+html.theme-rack ::-webkit-scrollbar-track { background: #0c0d0e; }
