@@ -11,9 +11,9 @@
     <AssemblyName>StreamScope</AssemblyName>
     <RootNamespace>StreamScope</RootNamespace>
     <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
-    <Version>1.9.7</Version>
-    <FileVersion>1.9.7.0</FileVersion>
-    <AssemblyVersion>1.9.7.0</AssemblyVersion>
+    <Version>1.9.8</Version>
+    <FileVersion>1.9.8.0</FileVersion>
+    <AssemblyVersion>1.9.8.0</AssemblyVersion>
     <Product>StreamScope</Product>
     <Company>StreamScope</Company>
     <Copyright>Copyright © 2026 StreamScope</Copyright>

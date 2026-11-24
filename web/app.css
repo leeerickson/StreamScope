@@ -684,8 +684,14 @@ body.dash .meter-scope { flex: 1.15 1 0; display: flex; }
 body.dash .meter-scope .scope-row { flex: 1; height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
 body.dash .meters-card { container: meters / inline-size; }
 body.dash .meter-scope { flex: 1 1 0; }
+/* narrow box: phase scope above the spectrum in one column, so the loudness labels still fit (both always shown) */
 @container meters (max-width: 500px) {
-  .meter-scope { flex: 0.55 1 0 !important; }
-  .meter-scope .scope-row { grid-template-columns: minmax(0, 1fr) !important; }
-  .meter-scope .spectrum { display: none; }
+  .meter-scope { flex: 0.75 1 0 !important; }
+  .meter-scope .scope-row { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 6px; }
+}
+/* very narrow box: loudness label above its value, so neither is cut off */
+@container meters (max-width: 400px) {
+  .meters-card .loud-item { flex-direction: column !important; align-items: flex-start !important; justify-content: center !important; gap: 0 !important; padding: 1px 8px !important; }
+  .meters-card .loud-label { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .meters-card .loud-val { font-size: 14px !important; }
 }
