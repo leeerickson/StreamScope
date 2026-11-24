@@ -11,7 +11,7 @@ const PRO_DEFAULTS = {
   notify: true, sound: false, webhook: '', autoClip: true,
   rules: { video: true, audio: true, loudness: true, network: true, ts: true, captions: true, pc: true, ads: true }
 };
-const pro = {
+const pro = { pathRtt: { v: 0, hls: false }, pathJit: 0,
   cfg: (() => { try { const c = JSON.parse(localStorage.getItem('ss-pro') || '{}'); return { ...PRO_DEFAULTS, ...c, rules: { ...PRO_DEFAULTS.rules, ...(c.rules || {}) } }; } catch { return { ...PRO_DEFAULTS }; } })(),
   pc: null, perfState: null, last: null,
   srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', rtcPrev: null, keyWin: [],
@@ -93,7 +93,7 @@ function buildProOptions() {
     <label class="opt"><span>Save a clip on alerts (FFmpeg engine)</span><input type="checkbox" id="optAutoClip"></label>
     <label class="opt"><span>Webhook URL</span><input type="text" id="optWebhook" spellcheck="false" placeholder="https://… (JSON POST, optional)"></label>
     <div class="rule-pick">${[['video', 'Picture lost / frozen / black'], ['audio', 'Audio silent / clipping / phase'], ['loudness', 'Loudness & true peak'],
-      ['network', 'Network / SRT drops'], ['ts', 'Transport stream errors'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events']]
+      ['network', 'Network / SRT drops'], ['path', 'Network path: high latency / jitter'], ['ts', 'Transport stream: continuity, PAT/PMT, sync, PCR, CRC'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events']]
       .map(([k, t]) => `<label class="opt"><span>${t}</span><input type="checkbox" data-rule="${k}"></label>`).join('')}</div>
     <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after; clips are saved in the <b>clips</b> folder inside the save folder (Options → Files &amp; sessions).</p>`;
   opts.insertBefore(al, perf.nextSibling);
@@ -531,8 +531,16 @@ const RULES = [
     test: () => pa.tpNow.length > 0 && dB(Math.max(...pa.tpNow)) > complianceSpec().tp },
   { id: 'loss', cat: 'network', sev: 'warn', onset: 5, text: () => `Packet loss ${(metrics.loss60 || 0).toFixed(1)}%`, test: s => !s.srt && metrics.loss60 > 2 },
   { id: 'srtdrop', cat: 'network', sev: 'bad', onset: 0, text: () => `SRT unrecoverable packet drops (${sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0))} in 10 s)`, test: s => s.srt && sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0)) > 0 },
-  { id: 'ts', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `Transport stream errors: ${t.ccErrors} continuity, ${t.patErrors + t.pmtErrors} PAT/PMT, ${t.syncLoss} sync in 10 s`; },
-    test: s => { if (!s.ts) return false; const t = tsSum(10); return t.ccErrors + t.patErrors + t.pmtErrors + t.syncLoss + t.teiErrors > 0; } },
+  // Transport stream (ETR 290), one alert per kind of error, over the last 10 s
+  { id: 'tscc', cat: 'ts', sev: 'warn', onset: 0, text: () => `TS continuity errors: ${tsSum(10).ccErrors} in 10 s (packets lost)`, test: s => !!s.ts && tsSum(10).ccErrors > 0 },
+  { id: 'tspat', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS PAT/PMT errors: ${t.patErrors + t.pmtErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.patErrors + t.pmtErrors > 0; } },
+  { id: 'tssync', cat: 'ts', sev: 'bad', onset: 0, text: () => { const t = tsSum(10); return `TS sync lost: ${t.syncLoss + t.syncByteErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.syncLoss + t.syncByteErrors > 0; } },
+  { id: 'tspcr', cat: 'ts', sev: 'warn', onset: 2, text: () => { const t = tsSum(10); return `TS PCR errors: ${t.pcrRepErrors} late, ${t.pcrDiscont} jumps in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.pcrRepErrors + t.pcrDiscont > 0; } },
+  { id: 'tstei', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS transport/CRC errors or missing PID: ${t.teiErrors + t.crcErrors + t.pidErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.teiErrors + t.crcErrors + t.pidErrors > 0; } },
+  // Network path: round-trip time (segment load time for HLS) and jitter, sustained for 10 s
+  { id: 'rtt', cat: 'path', sev: 'warn', onset: 10, text: () => pro.pathRtt.hls ? `Slow segment loads (${Math.round(pro.pathRtt.v)} ms)` : `High round-trip time (${Math.round(pro.pathRtt.v)} ms)`,
+    test: s => { const hls = s.engine === 'hls', v = hls ? s.hls && s.hls.loadMs : s.rttMs; pro.pathRtt = { v, hls }; return v != null && v > (hls ? 1500 : 300); } },
+  { id: 'jitter', cat: 'path', sev: 'warn', onset: 10, text: () => `High network jitter (${Math.round(pro.pathJit || 0)} ms)`, test: s => { pro.pathJit = s.jitterMs; return s.jitterMs != null && s.jitterMs > 50; } },
   { id: 'captions', cat: 'captions', sev: 'warn', onset: 0, text: () => 'Captions missing while audio is present', test: () => captions.gapAlert() },
   { id: 'mem', cat: 'pc', sev: 'warn', onset: 10, text: () => `Memory low (${Math.round(100 - pro.pc.memLoad)}% available)`,
     test: () => { const pc = pro.pc; if (!pc || !pc.memTotalGb) return false; const pct = 100 - pc.memLoad; return pct < 15 || pc.memTotalGb * pct / 100 < 2; } },

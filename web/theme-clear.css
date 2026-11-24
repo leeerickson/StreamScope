@@ -1,0 +1,190 @@
+/* ============================================================================
+   "Clear dark" and "Clear light": super clean, high-visibility themes for reading at a glance and from a distance.
+   Pure backgrounds, strong text contrast, bold figures, thick borders, saturated status colours that stay
+   distinguishable, no decoration. Active when <html> has class "theme-cleardark" or "theme-clearlight".
+   Both share the rules below; each sets its own palette.
+   ========================================================================== */
+html.theme-cleardark {
+  --cl-page: #000000;
+  --cl-panel: #0b0b0b;
+  --cl-inset: #161616;
+  --cl-line: #4a4a4a;
+  --cl-line-strong: #8a8a8a;
+  --cl-ink: #ffffff;
+  --cl-ink-2: #e8e8e8;
+  --cl-label: #c4c4c4;
+  --cl-faint: #8c8c8c;
+  --cl-accent: #3d9bff;
+  --cl-accent-ink: #000000;
+  --cl-chip: #1d1d1d;
+  --cl-shadow: none;
+
+  --bg: var(--cl-page);
+  --surface-1: var(--cl-panel);
+  --surface-2: var(--cl-panel);
+  --surface-3: var(--cl-inset);
+  --border: var(--cl-line);
+  --text-primary: var(--cl-ink);
+  --text: var(--cl-ink);
+  --text-secondary: var(--cl-ink-2);
+  --text-muted: var(--cl-label);
+  --accent: var(--cl-accent);
+  --accent-hover: #6cb4ff;
+  --series-1: #00d4ff;
+  --series-2: #ffd000;
+  --grid: #2a2a2a;
+  --good: #2bea6a;
+  --warning: #ffc400;
+  --critical: #ff3b3b;
+  color-scheme: dark;
+}
+html.theme-clearlight {
+  --cl-page: #e8ebef;
+  --cl-panel: #ffffff;
+  --cl-inset: #f1f3f6;
+  --cl-line: #9aa1ab;
+  --cl-line-strong: #4b525c;
+  --cl-ink: #000000;
+  --cl-ink-2: #111418;
+  --cl-label: #3a4049;
+  --cl-faint: #6b727c;
+  --cl-accent: #0050d8;
+  --cl-accent-ink: #ffffff;
+  --cl-chip: #eef1f5;
+  --cl-shadow: 0 1px 2px rgba(0,0,0,.08);
+
+  --bg: var(--cl-page);
+  --surface-1: var(--cl-panel);
+  --surface-2: var(--cl-panel);
+  --surface-3: var(--cl-inset);
+  --border: var(--cl-line);
+  --text-primary: var(--cl-ink);
+  --text: var(--cl-ink);
+  --text-secondary: var(--cl-ink-2);
+  --text-muted: var(--cl-label);
+  --accent: var(--cl-accent);
+  --accent-hover: #1f6af0;
+  --series-1: #0050d8;
+  --series-2: #d24a00;
+  --grid: #dde1e6;
+  --good: #077a2f;
+  --warning: #a65c00;
+  --critical: #c8001e;
+  color-scheme: light;
+}
+:is(html.theme-cleardark, html.theme-clearlight) {
+  --radius: 6px;
+  --font: "Segoe UI", "Segoe UI Variable Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+}
+:is(html.theme-cleardark, html.theme-clearlight) body { background: var(--cl-page); }
+
+/* ---------- type: bigger, bolder, higher contrast ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) :is(.card h3, .chart-title) { color: var(--cl-ink); font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.kpi-label, .health-label, .loud-label) { color: var(--cl-label); font-weight: 700; letter-spacing: .05em; font-size: 11.5px; }
+:is(html.theme-cleardark, html.theme-clearlight) .rows { font-size: 13.5px; }
+:is(html.theme-cleardark, html.theme-clearlight) .rows dt { color: var(--cl-label); font-weight: 500; }
+:is(html.theme-cleardark, html.theme-clearlight) .rows dd { color: var(--cl-ink); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .rows dd.na { color: var(--cl-faint); font-weight: 400; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.kpi-value, .loud-val, .health-verdict, .gauge-num) { color: var(--cl-ink); font-weight: 800; }
+:is(html.theme-cleardark, html.theme-clearlight) .kpi-value { font-size: clamp(18px, 1.55vw, 28px); letter-spacing: -.01em; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.kpi-sub, .health-state, .hint, .legend) { color: var(--cl-label); }
+:is(html.theme-cleardark, html.theme-clearlight) .legend { font-weight: 600; font-size: 11.5px; }
+:is(html.theme-cleardark, html.theme-clearlight) .good .dot, :is(html.theme-cleardark, html.theme-clearlight) .warn .dot, :is(html.theme-cleardark, html.theme-clearlight) .bad .dot { width: 9px; height: 9px; }
+
+/* ---------- panels: flat, clearly separated ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) :is(.card, .chart, .kpi, .health) {
+  background: var(--cl-panel); border: 2px solid var(--cl-line); border-radius: 6px; box-shadow: var(--cl-shadow);
+}
+:is(html.theme-cleardark, html.theme-clearlight) .card > h3 { padding-bottom: 6px; border-bottom: 2px solid var(--cl-line); margin-bottom: 8px; }
+:is(html.theme-cleardark, html.theme-clearlight) .card.collapsed > h3 { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+:is(html.theme-cleardark, html.theme-clearlight) .loud-item { background: var(--cl-inset); border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) .rows dd[data-k="Diagnosis"] { background: var(--cl-inset); border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) .caplive { background: #000; color: #fff; border: 2px solid var(--cl-line-strong); border-radius: 6px; font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) .chart canvas { background: transparent; }
+/* issue highlight: thicker so it reads from across the room */
+:is(html.theme-cleardark, html.theme-clearlight) body:not(.no-issue-hl) :is(.card:has(dd.warn), .kpi.issue-warn, .health.issue-warn) { outline-width: 3px; }
+:is(html.theme-cleardark, html.theme-clearlight) body:not(.no-issue-hl) :is(.card:has(dd.bad), .kpi.issue-bad, .health.issue-bad) { outline-width: 3px; }
+
+/* ---------- top bar ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .topbar { background: var(--cl-panel); border-bottom: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) .brand { color: var(--cl-ink); font-weight: 800; letter-spacing: .02em; }
+:is(html.theme-cleardark, html.theme-clearlight) .appver { color: var(--cl-label); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.urlbox, .sessbox input) { background: var(--cl-inset); border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.urlbox:focus-within, .sessbox input:focus) { border-color: var(--cl-accent); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.urlbox input, .sessbox input) { color: var(--cl-ink); font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) #engineSel { color: var(--cl-ink); background: transparent; border-left: 2px solid var(--cl-line); font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) .badge { background: var(--cl-ink); color: var(--cl-panel); border-radius: 4px; font-weight: 800; }
+
+/* ---------- buttons: solid, obvious ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .btn { background: var(--cl-chip); color: var(--cl-ink); border: 2px solid var(--cl-line); border-radius: 6px; font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .btn:hover { border-color: var(--cl-ink); background: var(--cl-chip); }
+:is(html.theme-cleardark, html.theme-clearlight) .btn.primary { background: var(--cl-accent); color: var(--cl-accent-ink); border-color: var(--cl-accent); }
+:is(html.theme-cleardark, html.theme-clearlight) #btnStop { color: var(--critical); border-color: var(--critical); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.btn.on, .recbtn.on) { background: var(--critical); color: #fff; border-color: var(--critical); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.dash-btn.on, .topbar .btn.on) { background: var(--cl-ink); color: var(--cl-panel); border-color: var(--cl-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .btn.cc.on-cc { background: var(--cl-ink); color: var(--cl-panel); border-color: var(--cl-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .controlbar .btn { padding: 0 6px; font-size: 11.5px; }
+:is(html.theme-cleardark, html.theme-clearlight) .controlbar { gap: 4px; }
+:is(html.theme-cleardark, html.theme-clearlight) .controlbar input[type=range] { min-width: 40px; }
+:is(html.theme-cleardark, html.theme-clearlight) .dvseg { border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) .dvseg button { background: var(--cl-chip); color: var(--cl-ink); min-width: 22px; padding: 0 6px; font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .dvseg button.on { background: var(--cl-accent); color: var(--cl-accent-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .clipled { border: 2px solid var(--cl-line); border-radius: 6px; background: var(--cl-chip); color: var(--cl-faint); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .clipled.on { background: var(--critical); color: #fff; border-color: var(--critical); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(input[type=range], input[type=checkbox]) { accent-color: var(--cl-accent); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.vs-seg, .chart-span) { border: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) .vs-seg button { color: var(--cl-ink); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .vs-seg button.on { background: var(--cl-accent); color: var(--cl-accent-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .chart-span { color: var(--cl-ink); background: var(--cl-inset); font-weight: 700; }
+
+/* ---------- video ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .stage { border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) body.fs .stage { border: 0; border-radius: 0; }
+:is(html.theme-cleardark, html.theme-clearlight) body.alarm .stage { box-shadow: 0 0 0 4px var(--critical); }
+:is(html.theme-cleardark, html.theme-clearlight) .stage-empty-title { color: #fff; font-weight: 800; }
+:is(html.theme-cleardark, html.theme-clearlight) .af-item { font-size: 16px; font-weight: 700; border-left-width: 7px; }
+
+/* ---------- side panel, tabs, inputs ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .side { background: var(--cl-panel); border-left: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) .tabs { border-bottom: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) .tab { color: var(--cl-label); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .tab.active { color: var(--cl-ink); box-shadow: inset 0 -4px 0 var(--cl-accent); }
+:is(html.theme-cleardark, html.theme-clearlight) .drawer-close { color: var(--cl-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .dash-bottom { background: transparent; border-top: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.opt input[type=number], .opt input[type=text], .opt input[type=time], .optsel, .srtbar input, .srtbar select, .mv-head input) {
+  background: var(--cl-inset); color: var(--cl-ink); border: 2px solid var(--cl-line); border-radius: 6px; font-weight: 600;
+}
+:is(html.theme-cleardark, html.theme-clearlight) .opt > span { color: var(--cl-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .srtbar { background: var(--cl-panel); border-bottom: 2px solid var(--cl-line); }
+:is(html.theme-cleardark, html.theme-clearlight) .srt-title { background: var(--cl-ink); color: var(--cl-panel); border-radius: 4px; font-weight: 800; }
+:is(html.theme-cleardark, html.theme-clearlight) .tip { background: var(--cl-panel); color: var(--cl-ink); border: 2px solid var(--cl-line-strong); border-radius: 6px; font-weight: 600; }
+
+/* ---------- log, events, toasts, menus ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .log li { color: var(--cl-ink); border-bottom-color: var(--cl-line); font-size: 12.5px; }
+:is(html.theme-cleardark, html.theme-clearlight) .log li time { color: var(--cl-label); }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.log li.err, .evlist li.bad) { color: var(--critical); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.log li.warn, .evlist li.warn) { color: var(--warning); font-weight: 700; }
+:is(html.theme-cleardark, html.theme-clearlight) .evlist li.good { color: var(--good); }
+:is(html.theme-cleardark, html.theme-clearlight) .evlist li { border-bottom-color: var(--cl-line); color: var(--cl-ink); }
+:is(html.theme-cleardark, html.theme-clearlight) .ev-pill { font-weight: 800; }
+:is(html.theme-cleardark, html.theme-clearlight) .toast { background: var(--cl-panel); color: var(--cl-ink); border: 2px solid var(--cl-line-strong); border-left: 6px solid var(--cl-accent); border-radius: 6px; font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) .recent-menu { background: var(--cl-panel); border: 2px solid var(--cl-line-strong); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) :is(.rec, .rec.recvid) { color: var(--critical); font-weight: 800; }
+:is(html.theme-cleardark, html.theme-clearlight) .mv-tile { background: var(--cl-panel); border: 2px solid var(--cl-line); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) .multiview { background: var(--cl-page); }
+:is(html.theme-cleardark, html.theme-clearlight) .mv-stats { color: var(--cl-ink); font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) .memtop li { border-bottom-color: var(--cl-line); }
+
+/* ---------- status bar ---------- */
+:is(html.theme-cleardark, html.theme-clearlight) .statusbar { background: var(--cl-panel); border-top: 2px solid var(--cl-line); color: var(--cl-ink); font-weight: 600; }
+:is(html.theme-cleardark, html.theme-clearlight) .statusbar .credit { color: var(--cl-label); }
+:is(html.theme-cleardark, html.theme-clearlight) .statusbar .pcmini { color: var(--cl-ink); }
+
+:is(html.theme-cleardark, html.theme-clearlight) ::-webkit-scrollbar { width: 12px; height: 12px; }
+:is(html.theme-cleardark, html.theme-clearlight) ::-webkit-scrollbar-thumb { background: var(--cl-line-strong); border: 3px solid var(--cl-panel); border-radius: 6px; }
+:is(html.theme-cleardark, html.theme-clearlight) ::-webkit-scrollbar-track { background: var(--cl-panel); }
+:is(html.theme-cleardark, html.theme-clearlight) .kpi-value { font-size: clamp(16px, 1.3vw, 26px); }
+:is(html.theme-cleardark, html.theme-clearlight) .caption-card .rows { font-size: 11.5px; line-height: 1.22; }
+:is(html.theme-cleardark, html.theme-clearlight) .caption-card .caplive { min-height: 36px; }
+:is(html.theme-cleardark, html.theme-clearlight) .caption-card > h3 { padding-bottom: 3px; margin-bottom: 4px; }
