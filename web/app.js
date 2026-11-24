@@ -1992,11 +1992,11 @@ function applyLayout() {
     moveTo(document.querySelector('.meters-card'), $('#slotAudio'));
     moveTo(document.querySelector('.caption-card'), $('#slotCaptions'));
     moveTo($('#capTranscript'), document.querySelector('.caption-card'));   // live transcript fills the caption panel
-    ['#chNet', '#chFps', '#chRtt', '#chLoud'].forEach(id => moveTo($(id), $('#slotCharts')));
+    ['#chNet', '#chFps', '#chRtt', '#chLoud', '#chHealth'].forEach(id => moveTo($(id), $('#slotCharts')));   // Health & buffer joins the graphs column
     const order = ['Connection', 'Bandwidth', 'Network path', 'Stream', 'HLS', 'FFmpeg', 'Playback health', 'Audio levels'];
     order.forEach(n => moveTo(document.querySelector(`#pane-stats .card[data-sec="${n}"], #slotCards .card[data-sec="${n}"]`), $('#slotCards')));
     moveTo($('#audioRows').closest('.card'), $('#slotCards'));
-    moveTo($('#chHealth'), $('#slotCards'));
+    if (typeof fitChartRows === 'function') fitChartRows();   // the graph grid now holds five graphs
   } else {
     restoreHomes();
     document.querySelector('.tab[data-tab="stats"]').click();

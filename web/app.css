@@ -751,3 +751,8 @@ body:not(.dash) .vscope-card { display: none !important; }
 @keyframes af-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes af-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .af-item, .af-item.bad .af-dot { animation: none; } }
+
+/* Health & buffer is the fifth graph in the Data view's graphs area */
+body.dash[data-dv-graphs="column"] .dash-charts { grid-template-rows: repeat(5, minmax(0, 1fr)); }
+body.dash .dash-charts { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+body.dash:not([data-dv-graphs="column"]) #slotCharts > #chHealth { grid-column: 1 / -1; }   /* 2×2 grid: full-width last row */
