@@ -52,11 +52,11 @@ function buildProCards() {
       box.querySelector('#btnMemCheck').onclick = () => { send({ type: 'memCheck' }); box.querySelector('#btnMemCheck').textContent = 'Checking…'; };
     }
   }
-  // goniometer + spectrum
-  const sc = document.createElement('section');
-  sc.className = 'card scope-card'; sc.dataset.sec = 'Scope';
-  sc.innerHTML = `<h3>Phase scope &amp; spectrum</h3><div class="scope-row"><canvas id="gonio" class="gonio" title="Goniometer: vertical = mono (L+R), horizontal = side (L−R). A vertical line is mono; a horizontal line means L and R are out of phase."></canvas><canvas id="spectrum" class="spectrum" title="Spectrum of the L+R signal, 20 Hz – 20 kHz"></canvas></div>`;
-  $('#pane-audio').insertBefore(sc, $('#audioRows').closest('.card'));
+  // goniometer + spectrum: inside the meters box, next to the loudness figures
+  const sc = document.createElement('div');
+  sc.className = 'meter-scope';
+  sc.innerHTML = `<div class="scope-row"><canvas id="gonio" class="gonio" title="Goniometer: vertical = mono (L+R), horizontal = side (L−R). A vertical line is mono; a horizontal line means L and R are out of phase."></canvas><canvas id="spectrum" class="spectrum" title="Spectrum of the L+R signal, 20 Hz – 20 kHz"></canvas></div>`;
+  document.querySelector('.meters-card').appendChild(sc);
   // event timeline
   const ev = document.createElement('section');
   ev.className = 'card events-card'; ev.dataset.sec = 'Events';
@@ -152,7 +152,7 @@ applyLayout = function () {
   if (document.body.classList.contains('dash')) {
     const cards = $('#slotCards'), evc = document.querySelector('.card[data-sec="Events"]');
     moveTo(evc, cards); cards.insertBefore(evc, cards.firstChild);
-    ['This PC', 'SRT link', 'Transport stream', 'Encoding', 'Picture', 'Audio compliance', 'Scope']
+    ['This PC', 'SRT link', 'Transport stream', 'Encoding', 'Picture', 'Audio compliance']
       .forEach(n => moveTo(document.querySelector(`.card[data-sec="${n}"]`), $('#slotCards')));
   }
 };

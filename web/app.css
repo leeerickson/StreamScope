@@ -672,3 +672,20 @@ body:not(.no-issue-hl) .card:has(dd.bad) > h3 { color: var(--critical); }
 .memtop li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .memtop li b { white-space: nowrap; }
 .memtop li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* phase scope + spectrum inside the meters box (was its own panel) */
+.meters-card { flex-wrap: wrap; }
+.meter-scope { flex: 1 1 100%; min-width: 0; }
+.meter-scope .scope-row { height: 130px; }
+body.light .meter-scope { display: none; }
+/* data view: to the right of the loudness figures, full height of the box */
+body.dash .meters-card { flex-wrap: nowrap; }
+body.dash .meter-scope { flex: 1.15 1 0; display: flex; }
+body.dash .meter-scope .scope-row { flex: 1; height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+body.dash .meters-card { container: meters / inline-size; }
+body.dash .meter-scope { flex: 1 1 0; }
+@container meters (max-width: 500px) {
+  .meter-scope { flex: 0.55 1 0 !important; }
+  .meter-scope .scope-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .meter-scope .spectrum { display: none; }
+}
