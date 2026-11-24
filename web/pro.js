@@ -679,18 +679,39 @@ function renderFlash() {
   }
   if (!dock) { dock = document.createElement('div'); dock.id = 'alertDock'; dock.className = 'alert-dock'; stage.appendChild(dock); }
   const show = flashAllowed();
-  const html = show ? flash.items.map(i => `<div class="af-item ${i.sev}"><span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${fmtClock(i.t)}</time></div>`).join('') : '';
-  if (box.innerHTML !== html) box.innerHTML = html;
-  box.classList.toggle('show', !!html);
-  // ongoing alerts, newest on top; text re-read from the rule so figures stay current
-  const docked = show ? [...flash.docked.entries()].sort((a, b) => b[1] - a[1]).map(([id, t]) => {
-    const r = RULES.find(x => x.id === id); if (!r) return '';
+  // top banners, also updated in place so the others don't replay their entrance when one leaves
+  const items = show ? flash.items : [], keys = items.map(i => i.t + '|' + i.text);
+  for (const el of [...box.children]) if (!keys.includes(el.dataset.k)) el.remove();
+  items.forEach((i, idx) => {
+    const k = keys[idx];
+    let el = [...box.children].find(c => c.dataset.k === k);
+    if (!el) {
+      el = document.createElement('div'); el.dataset.k = k; el.className = 'af-item ' + i.sev;
+      el.innerHTML = `<span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${fmtClock(i.t)}</time>`;
+    }
+    if (box.children[idx] !== el) box.insertBefore(el, box.children[idx] || null);
+  });
+  box.classList.toggle('show', items.length > 0);
+  // ongoing alerts, newest on top; text re-read from the rule so figures stay current. Items are updated in place
+  // (rebuilding them every second replayed their entrance animation, which looked like flashing).
+  const want = show ? [...flash.docked.entries()].sort((x, y) => y[1] - x[1]).map(([id]) => id).filter(id => RULES.some(r => r.id === id)) : [];
+  for (const el of [...dock.children]) if (!want.includes(el.dataset.rule)) el.remove();
+  want.forEach((id, idx) => {
+    const r = RULES.find(x => x.id === id), since = (pro.active[id] && pro.active[id].since) || flash.docked.get(id);
+    let el = dock.querySelector(`[data-rule="${id}"]`);
+    if (!el) {
+      el = document.createElement('div'); el.dataset.rule = id;
+      el.innerHTML = '<span class="af-dot"></span><span class="af-text"></span><time></time>';
+      el.title = 'Still active since ' + fmtClock(since);
+    }
+    const cls = 'ad-item ' + r.sev; if (el.className !== cls) el.className = cls;
     let text = ''; try { text = r.text(); } catch { }
-    const since = Math.round((Date.now() - (pro.active[id] && pro.active[id].since || t)) / 1000);
-    return `<div class="ad-item ${r.sev}" title="Still active since ${fmtClock(pro.active[id] && pro.active[id].since || t)}"><span class="af-dot"></span><span class="af-text">${esc(text)}</span><time>${fmt.dur(since)}</time></div>`;
-  }).join('') : '';
-  if (dock.innerHTML !== docked) dock.innerHTML = docked;
-  dock.classList.toggle('show', !!docked);
+    const tEl = el.children[1], dEl = el.children[2], dur = fmt.dur(Math.round((Date.now() - since) / 1000));
+    if (tEl.textContent !== text) tEl.textContent = text;
+    if (dEl.textContent !== dur) dEl.textContent = dur;
+    if (dock.children[idx] !== el) dock.insertBefore(el, dock.children[idx] || null);
+  });
+  dock.classList.toggle('show', want.length > 0);
 }
 /** Text for VLC's own on-screen display (the VLC picture is a native window above the page). */
 function flashVlcText() {

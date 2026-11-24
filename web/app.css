@@ -765,6 +765,6 @@ body.dash:not([data-dv-graphs="column"]) #slotCharts > #chHealth { grid-column: 
   background: rgba(12, 12, 14, .8); border-left: 4px solid var(--warning); box-shadow: 0 2px 10px rgba(0,0,0,.4); animation: af-in .3s ease-out; }
 .ad-item.bad { border-left-color: var(--critical); background: rgba(70, 10, 12, .84); }
 .ad-item .af-dot { width: 8px; height: 8px; }
-.ad-item.bad .af-dot { background: var(--critical); animation: af-pulse 1s ease-in-out infinite; }
+.ad-item.bad .af-dot { background: var(--critical); }   /* steady: docked alerts stay calm */
 .ad-item time { flex: none; font-weight: 400; font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
 body.fs .ad-item { font-size: 14px; }
