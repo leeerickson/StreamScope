@@ -627,7 +627,7 @@ function addEvent(sev, text, o = {}) {
   const ev = { t: new Date(), sev, text, thumb: o.thumb ? thumbnail() : null, file: o.file || null, rule: o.rule || null, clip: null };
   pro.events.push(ev); if (pro.events.length > 500) pro.events.shift();
   if (!o.noLog && (sev === 'bad' || sev === 'warn')) log(text, sev === 'bad' ? 'err' : 'warn');
-  if (sev === 'bad' || sev === 'warn') flashAlert(text, sev);
+  if (sev === 'bad' || sev === 'warn') flashAlert(text, sev, o.rule);
   renderEvents();
   return ev;
 }
@@ -637,38 +637,68 @@ function addEventOnce(key, ms, sev, text, cat) {
   const now = performance.now(); if (now - (onceT[key] || -1e9) < ms) return;
   onceT[key] = now; addEvent(sev, text, { thumb: false });
 }
-// ============================================================ alert flash over the video
-// When the Events panel can't be seen (collapsed, another tab, full screen), new alerts appear over the video for 6 s.
-const flash = { items: [], timer: null, vlcShown: false,
+// ============================================================ alerts over the video
+// A new alert shows at the top of the video for 10 s. If its condition is still going after that, it moves to the
+// bottom-left corner, where ongoing alerts stack (newest on top, figures kept current) until each one clears.
+const FLASH_MS = 10000;
+const flash = { items: [], timer: null, vlcShown: false, docked: new Map(),   // docked: rule id -> time it was raised
   mode: (() => { try { return localStorage.getItem('ss-flash') || 'always'; } catch { return 'always'; } })() };   // always | hidden | off
 function eventsVisible() {
   const ev = document.querySelector('.card[data-sec="Events"]');
   return !!ev && !ev.classList.contains('collapsed') && ev.offsetParent !== null && !document.body.classList.contains('fs');
 }
-function flashAlert(text, sev) {
-  if (flash.mode === 'off' || (flash.mode === 'hidden' && eventsVisible()) || !st.mode || st.userStopped) return;
+const flashAllowed = () => flash.mode !== 'off' && !(flash.mode === 'hidden' && eventsVisible()) && !!st.mode && !st.userStopped;
+function flashAlert(text, sev, rule) {
+  if (!flashAllowed()) return;
   const now = Date.now();
-  flash.items = [{ text, sev, t: now }, ...flash.items.filter(i => now - i.t < 6000 && i.text !== text)].slice(0, 3);
+  flash.items = [{ text, sev, t: now, rule: rule || null }, ...flash.items.filter(i => i.text !== text && (!rule || i.rule !== rule))].slice(0, 3);
+  if (rule) flash.docked.delete(rule);
   renderFlash();
-  clearTimeout(flash.timer);
-  flash.timer = setTimeout(function expire() {
-    const n = Date.now(); flash.items = flash.items.filter(i => n - i.t < 6000); renderFlash();
-    if (flash.items.length) flash.timer = setTimeout(expire, 500);
-  }, 500);
 }
+/** Once a second: banners older than 10 s leave the top; those whose alert is still active dock bottom-left. */
+function flashTick() {
+  const now = Date.now(), keep = [];
+  for (const i of flash.items) {
+    if (now - i.t < FLASH_MS) { keep.push(i); continue; }
+    if (i.rule && pro.active[i.rule] && pro.active[i.rule].on) flash.docked.set(i.rule, i.t);
+  }
+  flash.items = keep;
+  for (const id of [...flash.docked.keys()]) if (!(pro.active[id] && pro.active[id].on)) flash.docked.delete(id);
+  if (!st.mode || st.userStopped) { flash.items = []; flash.docked.clear(); }
+  renderFlash();
+}
+setInterval(flashTick, 1000);
+const fmtClock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function renderFlash() {
-  let box = $('#alertFlash');
+  const stage = $('#stage');
+  let box = $('#alertFlash'), dock = $('#alertDock');
   if (!box) {
     box = document.createElement('div'); box.id = 'alertFlash'; box.className = 'alert-flash'; box.title = 'Click to dismiss';
     box.onclick = () => { flash.items = []; renderFlash(); };
-    $('#stage').appendChild(box);
+    stage.appendChild(box);
   }
-  const html = flash.items.map(i => `<div class="af-item ${i.sev}"><span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${new Date(i.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time></div>`).join('');
+  if (!dock) { dock = document.createElement('div'); dock.id = 'alertDock'; dock.className = 'alert-dock'; stage.appendChild(dock); }
+  const show = flashAllowed();
+  const html = show ? flash.items.map(i => `<div class="af-item ${i.sev}"><span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${fmtClock(i.t)}</time></div>`).join('') : '';
   if (box.innerHTML !== html) box.innerHTML = html;
-  box.classList.toggle('show', flash.items.length > 0);
+  box.classList.toggle('show', !!html);
+  // ongoing alerts, newest on top; text re-read from the rule so figures stay current
+  const docked = show ? [...flash.docked.entries()].sort((a, b) => b[1] - a[1]).map(([id, t]) => {
+    const r = RULES.find(x => x.id === id); if (!r) return '';
+    let text = ''; try { text = r.text(); } catch { }
+    const since = Math.round((Date.now() - (pro.active[id] && pro.active[id].since || t)) / 1000);
+    return `<div class="ad-item ${r.sev}" title="Still active since ${fmtClock(pro.active[id] && pro.active[id].since || t)}"><span class="af-dot"></span><span class="af-text">${esc(text)}</span><time>${fmt.dur(since)}</time></div>`;
+  }).join('') : '';
+  if (dock.innerHTML !== docked) dock.innerHTML = docked;
+  dock.classList.toggle('show', !!docked);
 }
 /** Text for VLC's own on-screen display (the VLC picture is a native window above the page). */
-function flashVlcText() { return flash.items.length ? flash.items.map(i => (i.sev === 'bad' ? 'ALERT: ' : 'Warning: ') + i.text).join('  |  ') : ''; }
+function flashVlcText() {
+  if (!flashAllowed()) return '';
+  const top = flash.items.map(i => (i.sev === 'bad' ? 'ALERT: ' : 'Warning: ') + i.text);
+  const ongoing = [...flash.docked.keys()].map(id => { const r = RULES.find(x => x.id === id); try { return r ? 'Ongoing: ' + r.text() : ''; } catch { return ''; } }).filter(Boolean);
+  return [...top, ...ongoing].join('  |  ');
+}
 
 function clipSaved(file) {
   toast('Clip saved (30 s before + 10 s after)', file);
