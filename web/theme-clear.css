@@ -143,7 +143,7 @@ html.theme-clearlight {
 :is(html.theme-cleardark, html.theme-clearlight) body.fs .stage { border: 0; border-radius: 0; }
 :is(html.theme-cleardark, html.theme-clearlight) body.alarm .stage { box-shadow: 0 0 0 4px var(--critical); }
 :is(html.theme-cleardark, html.theme-clearlight) .stage-empty-title { color: #fff; font-weight: 800; }
-:is(html.theme-cleardark, html.theme-clearlight) .af-item { font-size: 16px; font-weight: 700; border-left-width: 7px; }
+:is(html.theme-cleardark, html.theme-clearlight) .af-text { font-size: 16.5px; }
 
 /* ---------- side panel, tabs, inputs ---------- */
 :is(html.theme-cleardark, html.theme-clearlight) .side { background: var(--cl-panel); border-left: 2px solid var(--cl-line); }

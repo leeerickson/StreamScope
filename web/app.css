@@ -736,35 +736,60 @@ body.dash .caption-card .rows::-webkit-scrollbar { width: 6px; }
 /* video scopes are a Data view panel only (not on the Video view's Stats tab) */
 body:not(.dash) .vscope-card { display: none !important; }
 
-/* alert flash over the video (when the Events panel isn't visible) */
-.alert-flash { position: absolute; top: 10px; left: 50%; transform: translate(-50%, -8px); z-index: 20; width: min(92%, 640px);
-  display: flex; flex-direction: column; gap: 6px; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; }
-.alert-flash.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; }
-.af-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; font: 600 14px/1.3 var(--font);
-  color: #fff; background: rgba(12, 12, 14, .82); border-left: 5px solid var(--warning); box-shadow: 0 4px 18px rgba(0,0,0,.45);
-  animation: af-in .3s ease-out; }
-.af-item.bad { border-left-color: var(--critical); background: rgba(70, 10, 12, .86); }
-.af-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--warning); }
-.af-item.bad .af-dot { background: var(--critical); animation: af-pulse 1s ease-in-out infinite; }
-.af-text { flex: 1; min-width: 0; }
-.af-item time { flex: none; font-weight: 400; font-size: 11.5px; opacity: .7; font-variant-numeric: tabular-nums; }
-@keyframes af-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes af-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .af-item, .af-item.bad .af-dot { animation: none; } }
-
 /* Health & buffer is the fifth graph in the Data view's graphs area */
 body.dash[data-dv-graphs="column"] .dash-charts { grid-template-rows: repeat(5, minmax(0, 1fr)); }
 body.dash .dash-charts { grid-template-rows: repeat(3, minmax(0, 1fr)); }
 body.dash:not([data-dv-graphs="column"]) #slotCharts > #chHealth { grid-column: 1 / -1; }   /* 2×2 grid: full-width last row */
 
-/* ongoing alerts, docked bottom-left of the video until they clear */
-.alert-dock { position: absolute; left: 10px; bottom: 10px; z-index: 19; max-width: min(70%, 460px); display: flex; flex-direction: column; gap: 4px;
-  pointer-events: none; opacity: 0; transition: opacity .25s; }
-.alert-dock.show { opacity: 1; }
-.ad-item { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px; font: 600 12px/1.3 var(--font); color: #fff;
-  background: rgba(12, 12, 14, .8); border-left: 4px solid var(--warning); box-shadow: 0 2px 10px rgba(0,0,0,.4); animation: af-in .3s ease-out; }
-.ad-item.bad { border-left-color: var(--critical); background: rgba(70, 10, 12, .84); }
-.ad-item .af-dot { width: 8px; height: 8px; }
-.ad-item.bad .af-dot { background: var(--critical); }   /* steady: docked alerts stay calm */
-.ad-item time { flex: none; font-weight: 400; font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
-body.fs .ad-item { font-size: 14px; }
+/* ============================================================ alerts over the video
+   Top: new alerts (10 s, with a countdown bar). Bottom-left: ongoing alerts until they clear. No blur filters
+   (they can upset WebRTC video in WebView2); nothing repeats in a way that reads as flashing. */
+.alert-flash { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(92%, 660px);
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.alert-flash.show { pointer-events: auto; cursor: pointer; }
+.af-item { --sev: var(--warning); --sev-rgb: 255, 196, 0; position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  gap: 12px; padding: 10px 14px 12px 12px; border-radius: 12px; overflow: hidden; color: #fff;
+  background: linear-gradient(100deg, rgba(var(--sev-rgb), .22), rgba(14, 15, 20, .92) 38%), rgba(14, 15, 20, .9);
+  border: 1px solid rgba(var(--sev-rgb), .55);
+  box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04) inset, 0 0 24px rgba(var(--sev-rgb), .28);
+  animation: af-drop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.af-item.bad { --sev: var(--critical); --sev-rgb: 255, 59, 59; }
+.af-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sev); box-shadow: 0 0 12px var(--sev); }
+.af-item::after { content: ""; position: absolute; inset: 0; pointer-events: none;   /* one light sweep on arrival */
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.14) 45%, transparent 60%); transform: translateX(-100%); animation: af-sweep 1.1s .15s ease-out 1 forwards; }
+.af-icon { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--sev);
+  background: rgba(var(--sev-rgb), .16); box-shadow: 0 0 0 1px rgba(var(--sev-rgb), .5) inset; }
+.af-icon svg { width: 20px; height: 20px; filter: drop-shadow(0 0 6px rgba(var(--sev-rgb), .7)); }
+.af-item.bad .af-icon::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(var(--sev-rgb), .6); animation: af-ring 1.6s ease-out infinite; }
+.af-body { min-width: 0; }
+.af-cat { font: 800 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--sev); margin-bottom: 2px; }
+.af-text { font: 700 15px/1.3 var(--font); color: #fff; overflow-wrap: anywhere; }
+.af-item time { font: 600 11.5px/1 var(--mono); color: rgba(255,255,255,.75); padding: 4px 7px; border-radius: 999px; background: rgba(255,255,255,.08);
+  font-variant-numeric: tabular-nums; align-self: start; }
+.af-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
+.af-bar::after { content: ""; position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, var(--sev), rgba(var(--sev-rgb), .4));
+  animation: af-count var(--af-ms, 10s) linear forwards; }
+.af-item.leaving { animation: af-leave .35s ease-in forwards; }
+@keyframes af-drop { from { transform: translateY(-18px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes af-leave { to { transform: translateY(-10px) scale(.97); opacity: 0; } }
+@keyframes af-sweep { to { transform: translateX(100%); } }
+@keyframes af-ring { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes af-count { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+.alert-dock { position: absolute; left: 12px; bottom: 12px; z-index: 19; max-width: min(72%, 480px); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.ad-item { --sev: var(--warning); --sev-rgb: 255, 196, 0; position: relative; display: flex; align-items: center; gap: 9px; padding: 6px 10px 6px 8px;
+  border-radius: 999px; color: #fff; font: 700 12.5px/1.25 var(--font); overflow: hidden;
+  background: linear-gradient(90deg, rgba(var(--sev-rgb), .24), rgba(14, 15, 20, .9) 45%), rgba(14, 15, 20, .88);
+  border: 1px solid rgba(var(--sev-rgb), .5); box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 16px rgba(var(--sev-rgb), .22);
+  animation: ad-in .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.ad-item.bad { --sev: var(--critical); --sev-rgb: 255, 59, 59; }
+.ad-icon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--sev); }
+.ad-icon svg { width: 16px; height: 16px; filter: drop-shadow(0 0 4px rgba(var(--sev-rgb), .8)); }
+.ad-item .af-text { font: inherit; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-item time { flex: none; font: 600 11px/1 var(--mono); padding: 3px 7px; border-radius: 999px; color: var(--sev); background: rgba(var(--sev-rgb), .14);
+  font-variant-numeric: tabular-nums; }
+.ad-item.leaving { animation: ad-out .3s ease-in forwards; }
+@keyframes ad-in { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ad-out { to { transform: translateX(-16px); opacity: 0; } }
+body.fs .af-text { font-size: 18px; } body.fs .ad-item { font-size: 14.5px; }
+@media (prefers-reduced-motion: reduce) { .af-item, .af-item::after, .af-item.bad .af-icon::after, .ad-item, .af-bar::after { animation: none !important; } }

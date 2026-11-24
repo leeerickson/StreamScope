@@ -669,6 +669,21 @@ function flashTick() {
 }
 setInterval(flashTick, 1000);
 const fmtClock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const AF_ICON = {
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.2 22 20.5H2z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8.2 2.8h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.2z"/><path d="M12 7.5v6"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>'
+};
+const AF_CAT = { video: 'Picture', audio: 'Audio', loudness: 'Loudness', network: 'Network', path: 'Network path', ts: 'Transport stream', captions: 'Captions', pc: 'This PC', ads: 'Ad marker' };
+function afCategory(i) {
+  const r = i.rule && RULES.find(x => x.id === i.rule);
+  return `${r && AF_CAT[r.cat] ? AF_CAT[r.cat] + ' · ' : ''}${i.sev === 'bad' ? 'Alert' : 'Warning'}`;
+}
+/** Removes an element after its leave animation (or at once without animation). */
+function afLeave(el) {
+  if (el.classList.contains('leaving')) return;
+  el.classList.add('leaving');
+  setTimeout(() => el.remove(), 380);
+}
 function renderFlash() {
   const stage = $('#stage');
   let box = $('#alertFlash'), dock = $('#alertDock');
@@ -681,35 +696,39 @@ function renderFlash() {
   const show = flashAllowed();
   // top banners, also updated in place so the others don't replay their entrance when one leaves
   const items = show ? flash.items : [], keys = items.map(i => i.t + '|' + i.text);
-  for (const el of [...box.children]) if (!keys.includes(el.dataset.k)) el.remove();
+  for (const el of [...box.children]) if (!keys.includes(el.dataset.k)) afLeave(el);
   items.forEach((i, idx) => {
     const k = keys[idx];
-    let el = [...box.children].find(c => c.dataset.k === k);
+    let el = [...box.children].find(c => c.dataset.k === k && !c.classList.contains('leaving'));
     if (!el) {
       el = document.createElement('div'); el.dataset.k = k; el.className = 'af-item ' + i.sev;
-      el.innerHTML = `<span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${fmtClock(i.t)}</time>`;
+      const left = Math.max(0, FLASH_MS - (Date.now() - i.t));
+      el.style.setProperty('--af-ms', left + 'ms');
+      el.innerHTML = `<div class="af-icon">${AF_ICON[i.sev] || AF_ICON.warn}</div><div class="af-body"><div class="af-cat">${esc(afCategory(i))}</div><div class="af-text">${esc(i.text)}</div></div><time>${fmtClock(i.t)}</time><div class="af-bar"></div>`;
     }
-    if (box.children[idx] !== el) box.insertBefore(el, box.children[idx] || null);
+    const live = [...box.children].filter(c => !c.classList.contains('leaving'));
+    if (live[idx] !== el) box.insertBefore(el, live[idx] || null);
   });
   box.classList.toggle('show', items.length > 0);
   // ongoing alerts, newest on top; text re-read from the rule so figures stay current. Items are updated in place
   // (rebuilding them every second replayed their entrance animation, which looked like flashing).
   const want = show ? [...flash.docked.entries()].sort((x, y) => y[1] - x[1]).map(([id]) => id).filter(id => RULES.some(r => r.id === id)) : [];
-  for (const el of [...dock.children]) if (!want.includes(el.dataset.rule)) el.remove();
+  for (const el of [...dock.children]) if (!want.includes(el.dataset.rule)) afLeave(el);
   want.forEach((id, idx) => {
     const r = RULES.find(x => x.id === id), since = (pro.active[id] && pro.active[id].since) || flash.docked.get(id);
-    let el = dock.querySelector(`[data-rule="${id}"]`);
+    let el = dock.querySelector(`[data-rule="${id}"]:not(.leaving)`);
     if (!el) {
       el = document.createElement('div'); el.dataset.rule = id;
-      el.innerHTML = '<span class="af-dot"></span><span class="af-text"></span><time></time>';
+      el.innerHTML = `<span class="ad-icon">${AF_ICON[r.sev] || AF_ICON.warn}</span><span class="af-text"></span><time></time>`;
       el.title = 'Still active since ' + fmtClock(since);
     }
-    const cls = 'ad-item ' + r.sev; if (el.className !== cls) el.className = cls;
+    const cls = 'ad-item ' + r.sev; if (!el.classList.contains('leaving') && el.className !== cls) el.className = cls;
     let text = ''; try { text = r.text(); } catch { }
     const tEl = el.children[1], dEl = el.children[2], dur = fmt.dur(Math.round((Date.now() - since) / 1000));
     if (tEl.textContent !== text) tEl.textContent = text;
     if (dEl.textContent !== dur) dEl.textContent = dur;
-    if (dock.children[idx] !== el) dock.insertBefore(el, dock.children[idx] || null);
+    const live = [...dock.children].filter(c => !c.classList.contains('leaving'));
+    if (live[idx] !== el) dock.insertBefore(el, live[idx] || null);
   });
   dock.classList.toggle('show', want.length > 0);
 }
