@@ -631,13 +631,14 @@ function addEventOnce(key, ms, sev, text, cat) {
 }
 // ============================================================ alert flash over the video
 // When the Events panel can't be seen (collapsed, another tab, full screen), new alerts appear over the video for 6 s.
-const flash = { items: [], timer: null, vlcShown: false };
+const flash = { items: [], timer: null, vlcShown: false,
+  mode: (() => { try { return localStorage.getItem('ss-flash') || 'always'; } catch { return 'always'; } })() };   // always | hidden | off
 function eventsVisible() {
   const ev = document.querySelector('.card[data-sec="Events"]');
   return !!ev && !ev.classList.contains('collapsed') && ev.offsetParent !== null && !document.body.classList.contains('fs');
 }
 function flashAlert(text, sev) {
-  if (eventsVisible() || !st.mode || st.userStopped) return;
+  if (flash.mode === 'off' || (flash.mode === 'hidden' && eventsVisible()) || !st.mode || st.userStopped) return;
   const now = Date.now();
   flash.items = [{ text, sev, t: now }, ...flash.items.filter(i => now - i.t < 6000 && i.text !== text)].slice(0, 3);
   renderFlash();

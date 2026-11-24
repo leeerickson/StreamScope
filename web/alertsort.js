@@ -101,3 +101,17 @@ if (typeof saveOrder === 'function') {
     asortTick();
   };
 })();
+
+// Option: Appearance → "Show alerts over the video"
+(() => {
+  const anchor = document.getElementById('optAlertSort');
+  const row = anchor && anchor.closest('label.opt');
+  if (!row || typeof flash === 'undefined') return;
+  const lbl = document.createElement('label');
+  lbl.className = 'opt';
+  lbl.innerHTML = '<span>Show alerts over the video (for 6 s)</span><select id="optFlash" class="optsel"><option value="always">Always</option><option value="hidden">Only when Events is hidden</option><option value="off">Never</option></select>';
+  row.after(lbl);
+  const sel = lbl.querySelector('select');
+  sel.value = flash.mode;
+  sel.onchange = () => { flash.mode = sel.value; try { localStorage.setItem('ss-flash', sel.value); } catch { } };
+})();
