@@ -918,3 +918,5 @@ body.fs .viz-strip, body.wall .viz-strip { display: none; }
 .vs-panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-width: min(940px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .vs-panel img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .vs-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.opt-pair { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.opt-pair .optsel { max-width: 250px; min-width: 0; }

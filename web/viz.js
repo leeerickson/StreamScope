@@ -464,7 +464,7 @@ function vizWallToggle() {
   if (VW.open) { send({ type: 'wallWindow', on: false }); return; }
   if (window.SS_MAC) { vizWall(true); return; }
   VW.asked = Date.now();
-  send({ type: 'wallWindow', on: true });
+  send({ type: 'wallWindow', on: true, screen: pro.cfg.wallScreen || 'auto' });
   setTimeout(() => { if (!VW.open && VW.asked && Date.now() - VW.asked >= 2900) { VW.asked = 0; vizWall(true); toast('Second-screen wall display needs StreamScope 1.13: showing wall mode in this window'); } }, 3000);
 }
 if (host) host.addEventListener('message', e => {
@@ -503,3 +503,28 @@ function vizWallSend() {
     log: pro.events.slice(-8).reverse().map(ev => ({ t: new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), sev: ev.sev, text: ev.text }))
   } });
 }
+
+// ------------------------------------------------------------ setting: which monitor the wall display opens on
+(function vizWallSetting(tries = 0) {
+  if (window.SS_MAC) return;   // the Mac shows wall mode in its own window
+  const anchor = document.getElementById('optAlertSort'), row = anchor && anchor.closest('label.opt');
+  if (!row) { if (tries < 40) setTimeout(() => vizWallSetting(tries + 1), 250); return; }   // the Appearance options are built a moment later
+  row.insertAdjacentHTML('afterend', `<label class="opt" id="optWallRow"><span>Wall display monitor</span>
+    <span class="opt-pair"><select class="optsel" id="optWallScreen" title="Which monitor the wall display (▦ / W) opens on"><option value="auto">Automatic (the other monitor)</option></select>
+    <button class="btn ghost small" id="btnIdentify" title="Show each monitor's number on that monitor for 3 seconds">Identify</button></span></label>`);
+  const sel = document.getElementById('optWallScreen');
+  sel.onchange = () => { pro.cfg.wallScreen = sel.value; proSave(); if (VW.open) { send({ type: 'wallWindow', on: false }); setTimeout(() => send({ type: 'wallWindow', on: true, screen: sel.value }), 400); } };
+  sel.onfocus = () => send({ type: 'screens' });
+  document.getElementById('btnIdentify').onclick = e => { e.preventDefault(); send({ type: 'identifyScreens' }); };
+  if (host) host.addEventListener('message', e => {
+    const m = e.data; if (!m || m.type !== 'screenList') return;
+    const want = pro.cfg.wallScreen || 'auto';
+    const opts = [['auto', `Automatic (the other monitor)`]].concat(m.screens.map(sc => [sc.id,
+      `Display ${sc.number} · ${sc.width}×${sc.height}${sc.primary ? ' · main' : ''}${sc.here ? ' · StreamScope is here' : sc.side ? ' · ' + sc.side : ''}`]));
+    if (want !== 'auto' && !m.screens.some(sc => sc.id === want)) opts.push([want, 'Chosen monitor (not connected now)']);
+    sel.innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    sel.value = want;
+  });
+  send({ type: 'screens' });
+  setInterval(() => { if (document.getElementById('pane-options') && document.getElementById('pane-options').classList.contains('active') && document.activeElement !== sel) send({ type: 'screens' }); }, 10000);   // monitors plugged in / out
+})();

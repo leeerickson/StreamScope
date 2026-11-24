@@ -316,7 +316,9 @@ public sealed class MainForm : Form
                     break;
                 }
                 case "memCheck": RunMemCheck(startup: false); break;
-                case "wallWindow": if ((bool?)m["on"] ?? false) OpenWall(); else _wall?.Close(); break;
+                case "wallWindow": if ((bool?)m["on"] ?? false) OpenWall((string)m["screen"]); else _wall?.Close(); break;
+                case "screens": PostScreens(); break;
+                case "identifyScreens": IdentifyScreens(); break;
                 case "wallData": _wall?.Send(json); break;
                 case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
@@ -1490,19 +1492,64 @@ public sealed class MainForm : Form
         int i = others.FindIndex(s => s.DeviceName == after.DeviceName);
         return i >= 0 && i + 1 < others.Count ? others[i + 1] : (i == others.Count - 1 ? main : others[0]);
     }
-    private static string ScreenName(Screen s, Screen main) => s.DeviceName == main.DeviceName ? "this screen" :
-        $"screen {Array.FindIndex(Screen.AllScreens, x => x.DeviceName == s.DeviceName) + 1} ({s.Bounds.Width}×{s.Bounds.Height})";
-    private void OpenWall()
+    /// <summary>Windows' own display number (\\.\DISPLAY2 → 2), as in Settings → Display; else the position in the list.</summary>
+    private static int ScreenNumber(Screen s)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(s.DeviceName ?? "", @"(\d+)\s*$");
+        return m.Success ? int.Parse(m.Groups[1].Value) : Array.FindIndex(Screen.AllScreens, x => x.DeviceName == s.DeviceName) + 1;
+    }
+    private static string ScreenName(Screen s, Screen main) => $"display {ScreenNumber(s)} ({s.Bounds.Width}×{s.Bounds.Height}){(s.DeviceName == main.DeviceName ? ", the StreamScope screen" : "")}";
+    private void PostScreens()
+    {
+        var main = Screen.FromControl(this);
+        var list = Screen.AllScreens.OrderBy(ScreenNumber).Select(s =>
+        {
+            string side = s.Bounds.X >= main.Bounds.Right ? "right" : s.Bounds.Right <= main.Bounds.X ? "left" : s.Bounds.Y >= main.Bounds.Bottom ? "below" : s.Bounds.Bottom <= main.Bounds.Y ? "above" : "";
+            return new
+            {
+                id = s.DeviceName, number = ScreenNumber(s), width = s.Bounds.Width, height = s.Bounds.Height, primary = s.Primary,
+                here = s.DeviceName == main.DeviceName, side
+            };
+        }).ToList();
+        Post(new { type = "screenList", screens = list });
+    }
+    /// <summary>Shows each monitor's display number in big type on that monitor for 3 seconds.</summary>
+    private void IdentifyScreens()
+    {
+        foreach (var s in Screen.AllScreens)
+        {
+            var f = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false, TopMost = true,
+                BackColor = Color.FromArgb(20, 20, 20), Opacity = 0.92, Size = new Size(320, 240)
+            };
+            f.Location = new Point(s.Bounds.X + (s.Bounds.Width - f.Width) / 2, s.Bounds.Y + (s.Bounds.Height - f.Height) / 2);
+            f.Controls.Add(new Label
+            {
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.White,
+                Font = new Font("Segoe UI", 96, FontStyle.Bold), Text = ScreenNumber(s).ToString()
+            });
+            f.Controls.Add(new Label { Dock = DockStyle.Bottom, Height = 34, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Silver, Font = new Font("Segoe UI", 11), Text = $"{s.Bounds.Width}×{s.Bounds.Height}{(s.Primary ? " · main display" : "")}" });
+            f.Show();
+            var t = new System.Windows.Forms.Timer { Interval = 3000 };
+            t.Tick += (_, _) => { t.Stop(); t.Dispose(); f.Close(); };
+            t.Start();
+        }
+    }
+    private void OpenWall(string pick = null)
     {
         if (_wall != null && !_wall.IsDisposed) { _wall.Activate(); return; }
         var env = _web.CoreWebView2?.Environment;
         if (env == null || _webDir == null) return;
         var main = Screen.FromControl(this);
-        var target = WallScreen();
-        if (target.DeviceName == main.DeviceName) { Post(new { type = "wallState", open = false, single = true }); return; }   // one monitor: the page shows wall mode in its own window
+        // the monitor picked in Options → Appearance, if it's connected; otherwise the first one StreamScope isn't on
+        var chosen = string.IsNullOrEmpty(pick) || pick == "auto" ? null : Screen.AllScreens.FirstOrDefault(s => s.DeviceName == pick);
+        var target = chosen ?? WallScreen();
+        if (chosen == null && target.DeviceName == main.DeviceName) { Post(new { type = "wallState", open = false, single = true }); return; }   // one monitor: the page shows wall mode in its own window
+        if (chosen == null && !string.IsNullOrEmpty(pick) && pick != "auto") PageLog("The monitor chosen for the wall display isn't connected; using another one", "warn");
         Post(new { type = "wallState", open = false, opening = true });
         _wall = new WallWindow(env, HostName, _webDir, OnWallMessage);
-        _wall.PlaceOn(target, fullscreen: target.DeviceName != main.DeviceName);
+        _wall.PlaceOn(target, fullscreen: true);   // full screen on the chosen monitor (Esc closes it)
         _wall.FormClosed += (_, _) => { _wall = null; Post(new { type = "wallState", open = false }); };
         _wall.Show();
         Diagnostics.Write($"Wall display opened on {ScreenName(target, main)}");
@@ -1521,7 +1568,7 @@ public sealed class MainForm : Form
                 if (_wall == null) break;
                 var mainS = Screen.FromControl(this);
                 var next = WallScreen(_wall.Target);
-                _wall.PlaceOn(next, fullscreen: next.DeviceName != mainS.DeviceName);
+                _wall.PlaceOn(next, fullscreen: true);
                 Post(new { type = "wallState", open = true, screen = ScreenName(next, mainS) });
                 break;
         }
