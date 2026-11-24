@@ -3,7 +3,7 @@
 // At-a-glance displays, all drawn from data StreamScope already collects:
 //  health timeline strip (30 min) · sparklines in the tiles · quality ladder · signal-path diagram · picture radar ·
 //  loudness ribbon (10 min) · lip-sync dial · alert heat map (7 days × 24 h) · today's uptime bar · wall mode ·
-//  ambient status glow · day summary card.
+//  day summary card.
 // CPU: one tick a second; each drawing is redrawn only when it is on screen and its data changed (no animation loops).
 // ============================================================================================================
 
@@ -59,21 +59,13 @@ const vizLvlColor = (l, c) => l === 3 ? c.critical : l === 2 ? c.warning : l ===
     <div class="viz-sub">Today (each minute)</div><canvas class="viz-uptime" id="vizUptime" title="Today, minute by minute: green playing, amber brief trouble, red down, grey not monitored"></canvas>
     <div class="viz-sub">Alerts per hour, last 7 days</div><canvas class="viz-heat" id="vizHeat"></canvas>
     <div class="viz-actions"><button class="btn ghost small" id="btnDaySum">Day summary</button></div>`);
-  // 10. wall mode button, 11. glow layer
+  // 10. wall mode button
   const wb = document.createElement('button');
   wb.id = 'btnWall'; wb.className = 'btn ghost'; wb.textContent = '▦';
   wb.title = 'Wall mode: the key figures in big type, for a screen across the room (W; Esc to leave)';
   (document.getElementById('btnKiosk') || document.getElementById('btnLayout')).after(wb);
   wb.onclick = () => vizWall(!document.body.classList.contains('wall'));
-  const glow = document.createElement('div'); glow.id = 'vizGlow'; document.body.appendChild(glow);
   const wall = document.createElement('div'); wall.id = 'vizWall'; wall.hidden = true; document.body.appendChild(wall);
-  // option: ambient glow
-  const anchor = document.getElementById('optAlertSort'), row = anchor && anchor.closest('label.opt');
-  if (row) {
-    row.insertAdjacentHTML('afterend', '<label class="opt"><span>Ambient status glow (window edges in amber / red while there is a problem)</span><input type="checkbox" id="optGlow"></label>');
-    const g = document.getElementById('optGlow'); g.checked = pro.cfg.glow !== false;
-    g.onchange = () => { pro.cfg.glow = g.checked; proSave(); };
-  }
   document.getElementById('btnDaySum') && (document.getElementById('btnDaySum').onclick = () => vizSummary(qDay(), true));
 })();
 
@@ -163,7 +155,6 @@ function vizTick() {
   const today = qDay();
   if (V.lastDay && V.lastDay !== today) { const d = QS.days[V.lastDay]; if (d && d.mon >= 600) vizSummary(V.lastDay, false); }
   V.lastDay = today;
-  vizGlow(lvl);
   vizDraw();
 }
 setInterval(vizTick, 1000);
@@ -391,13 +382,6 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'w' || e.key === 'W') && !e.ctrlKey && !e.metaKey && !e.altKey) vizWall(!document.body.classList.contains('wall'));
   else if (e.key === 'Escape' && document.body.classList.contains('wall')) vizWall(false);
 });
-
-// ------------------------------------------------------------ 11. ambient glow
-function vizGlow(lvl) {
-  const g = document.getElementById('vizGlow'); if (!g) return;
-  const want = pro.cfg.glow === false || document.body.classList.contains('fs') ? '' : lvl === 3 ? 'bad' : lvl === 2 ? 'warn' : '';
-  if (g.dataset.lvl !== want) g.dataset.lvl = want;
-}
 
 // ------------------------------------------------------------ 12. day summary card
 function vizSummary(dayKey, show) {
