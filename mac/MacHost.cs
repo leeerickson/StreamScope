@@ -172,6 +172,7 @@ public sealed class MacHost
                 case "showWindow": break;
                 case "perf": KeepAwake(((bool?)m["on"] ?? false) && ((bool?)m["keepAwake"] ?? true)); break;
                 case "memCheck": RunMemCheck(false); break;
+                case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": Notify((string)m["title"], (string)m["text"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;

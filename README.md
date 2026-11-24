@@ -138,6 +138,20 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.12: delivery, quality and service checks
+
+- **Delivery** panel (HTTP(S) / HLS): stale live playlist, segment timing, delay behind real time (PROGRAM-DATE-TIME),
+  every quality level spot-checked once a minute, keyframes at segment starts, timestamp jumps, CDN cache hits,
+  HTTP errors, DNS / connect / TLS times and the certificate's remaining days, AES-128 key fetches, ad breaks without a
+  return marker, and audio / subtitle languages (with an optional list of expected languages).
+- **Picture**: video levels, colour bars / solid "no signal" screens, letterbox / pillarbox, interlace combing, noise,
+  a picture-quality estimate, HDR signalling, and an optional flashing-light (photosensitivity) check.
+- **Sound**: steady test tone, how steady the loudness is, and A/V timing drift.
+- **Transport stream**: timestamp (PTS) jumps.
+- **Service** panel: viewer-experience score, availability and outages per day, time between failures, and unusual
+  changes from the stream's normal values.
+- Themes: Glass, Broadcast rack, Crimson houndstooth. Full-screen view (F10) and issue counts on panel titles.
+
 ## Broadcast monitoring (1.6)
 
 - **CPU / GPU / RAM readout** at the bottom right of the window (always visible, colored by load; hover for details, click for the This PC panel).

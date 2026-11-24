@@ -1,0 +1,123 @@
+/* ============================================================================
+   "Crimson houndstooth" theme: a collegiate game-day look in deep crimson and white, with a houndstooth pattern,
+   bold block lettering and white stripes. Colours and pattern only: no school names, logos, mascots or slogans.
+   Active when <html> has class "theme-crimson".
+   ========================================================================== */
+html.theme-crimson {
+  --cr: #9e1b32;          /* crimson */
+  --cr-dark: #6d1022;
+  --cr-deep: #2a070e;
+  --cr-grey: #828a8f;
+  --bg: #1a0509;
+  --surface-1: #24080e;
+  --surface-2: #2b0a11;
+  --surface-3: #3a0e18;
+  --border: #5a1424;
+  --text-primary: #ffffff;
+  --text: #ffffff;
+  --text-secondary: #f1e4e6;
+  --text-muted: #c9aab0;
+  --accent: #ffffff;
+  --accent-hover: #ffd9df;
+  --series-1: #ffffff;
+  --series-2: #ff6b81;
+  --grid: rgba(255,255,255,.10);
+  --good: #5ee08a;
+  --warning: #ffc233;
+  --critical: #ff5a5a;
+  --radius: 6px;
+  --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --block: "Arial Black", "Segoe UI Black", Impact, "Helvetica Neue", sans-serif;
+  /* houndstooth tile (crimson on near-black), drawn in SVG */
+  --cr-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 8 8'%3E%3Cpath fill='%239e1b32' fill-opacity='.28' d='M0 0h4v4H0zM4 4h4v4H4zM4 0l4 4V2L6 0zM0 4l4 4H2L0 6zM4 4L2 2h2zM8 0v2L6 0z'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+html.theme-crimson body {
+  background: var(--cr-tooth) repeat, radial-gradient(ellipse 80% 60% at 50% 0%, #3a0c16, transparent 70%), #160408;
+  background-attachment: fixed;
+}
+
+/* ---------- panels: dark crimson with a white top stripe ---------- */
+html.theme-crimson :is(.card, .chart, .kpi, .health) {
+  background: linear-gradient(180deg, #2c0a12, #200609);
+  border: 1px solid #5a1424; border-top: 3px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.theme-crimson .card > h3, html.theme-crimson .chart-title { color: #fff; font-family: var(--block); font-weight: 900; letter-spacing: .08em; text-transform: uppercase; font-size: 11.5px; }
+html.theme-crimson .card > h3 { padding-bottom: 6px; margin-bottom: 8px; border-bottom: 2px solid var(--cr); }
+html.theme-crimson .card.collapsed > h3 { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+html.theme-crimson :is(.kpi-label, .health-label, .loud-label) { color: #f1c9d0; font-family: var(--block); letter-spacing: .1em; text-transform: uppercase; font-size: 10px; }
+html.theme-crimson :is(.kpi-value, .loud-val, .health-verdict, .gauge-num) { color: #fff; font-family: var(--block); font-weight: 900; }
+html.theme-crimson .rows dt { color: #d9b9bf; }
+html.theme-crimson .rows dd { color: #fff; font-weight: 600; }
+html.theme-crimson .rows dd.na { color: #7a4a54; font-weight: 400; }
+html.theme-crimson :is(.kpi-sub, .health-state, .hint, .legend) { color: #c9aab0; }
+html.theme-crimson :is(.loud-item, .rows dd[data-k="Diagnosis"], .caplive) { background: #14040a; border: 1px solid #4a1020; border-radius: 6px; }
+html.theme-crimson :is(.gonio, .spectrum, .vs-canvas) { background: #12030a; border-radius: 6px; }
+html.theme-crimson .gauge-track { stroke: #4a1020; }
+
+/* ---------- top bar: solid crimson with a white pinstripe and houndstooth band ---------- */
+html.theme-crimson .topbar { background: var(--cr-tooth) repeat, linear-gradient(180deg, #b0213b, var(--cr) 60%, var(--cr-dark));
+  border-bottom: 3px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+html.theme-crimson .brand { color: #fff; font-family: var(--block); font-weight: 900; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+html.theme-crimson .appver { color: #ffd9df; }
+html.theme-crimson :is(.urlbox, .sessbox input) { background: #fff; border: 2px solid #fff; border-radius: 6px; }
+html.theme-crimson :is(.urlbox input, .sessbox input) { color: #2a070e; font-weight: 600; }
+html.theme-crimson :is(.urlbox input::placeholder, .sessbox input::placeholder) { color: #9a7a80; }
+html.theme-crimson #engineSel { color: var(--cr-dark); background: transparent; border-left-color: #e6c9ce; font-weight: 700; }
+html.theme-crimson .badge { background: var(--cr); color: #fff; border: 0; border-radius: 4px; font-family: var(--block); }
+
+/* ---------- buttons: white with crimson lettering; crimson when on ---------- */
+html.theme-crimson .btn { background: #fff; color: var(--cr-dark); border: 2px solid #fff; border-radius: 6px; font-family: var(--block); font-weight: 900;
+  text-transform: uppercase; letter-spacing: .05em; font-size: 11px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+html.theme-crimson .btn:hover { background: #ffe9ec; }
+html.theme-crimson .btn:active { transform: translateY(1px); box-shadow: none; }
+html.theme-crimson .btn.primary { background: var(--cr-grey); color: #fff; border-color: #fff; }
+html.theme-crimson #btnStop { background: var(--cr-deep); color: #fff; border-color: #fff; }
+html.theme-crimson :is(.btn.on, .recbtn.on) { background: #ff3b3b; color: #fff; border-color: #fff; }
+html.theme-crimson :is(.dash-btn.on, .topbar .btn.on, .btn.cc.on-cc) { background: var(--cr); color: #fff; border-color: #fff; }
+html.theme-crimson .card .btn, html.theme-crimson .controlbar .btn { border-color: #fff; }
+html.theme-crimson .controlbar .btn { padding: 0 5px; font-size: 9.5px; letter-spacing: 0; border-width: 1px; }
+html.theme-crimson .controlbar { gap: 4px; }
+html.theme-crimson .controlbar input[type=range] { min-width: 40px; }
+html.theme-crimson .dvseg { border: 2px solid #fff; border-radius: 6px; overflow: hidden; }
+html.theme-crimson .dvseg button { background: #fff; color: var(--cr-dark); min-width: 22px; padding: 0 6px; font-weight: 900; }
+html.theme-crimson .dvseg button.on { background: var(--cr); color: #fff; }
+html.theme-crimson .clipled { background: #3a0e18; color: #7a4a54; border-color: #5a1424; }
+html.theme-crimson .clipled.on { background: #ff3b3b; color: #fff; }
+html.theme-crimson :is(input[type=range], input[type=checkbox]) { accent-color: var(--cr); }
+html.theme-crimson :is(.vs-seg, .chart-span) { border-color: #fff; border-radius: 4px; }
+html.theme-crimson .chart-span { background: #fff; color: var(--cr-dark); font-weight: 700; }
+html.theme-crimson .vs-seg button.on { background: var(--cr); color: #fff; }
+
+/* ---------- video ---------- */
+html.theme-crimson .stage { border: 3px solid #fff; border-radius: 8px; box-shadow: 0 0 0 3px var(--cr), 0 12px 30px rgba(0,0,0,.6); }
+html.theme-crimson body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-crimson body.alarm .stage { box-shadow: 0 0 0 4px var(--critical), 0 12px 30px rgba(0,0,0,.6); }
+html.theme-crimson .stage-empty-title { color: #fff; font-family: var(--block); letter-spacing: .2em; text-transform: uppercase; }
+
+/* ---------- side panel, tabs, inputs ---------- */
+html.theme-crimson .side { background: var(--cr-tooth) repeat, #1c060b; border-left: 3px solid #fff; }
+html.theme-crimson .tabs { border-bottom: 2px solid var(--cr); }
+html.theme-crimson .tab { color: #d9b9bf; font-family: var(--block); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+html.theme-crimson .tab.active { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+html.theme-crimson .dash-bottom { background: transparent; border-top: 2px solid var(--cr); }
+html.theme-crimson :is(.opt input[type=number], .opt input[type=text], .opt input[type=time], .optsel, .srtbar input, .srtbar select, .mv-head input) {
+  background: #fff; color: #2a070e; border: 1px solid #fff; border-radius: 4px; font-weight: 600;
+}
+html.theme-crimson .srtbar { background: var(--cr-dark); border-bottom: 2px solid #fff; }
+html.theme-crimson .srt-title { background: #fff; color: var(--cr-dark); border-radius: 4px; font-family: var(--block); }
+html.theme-crimson :is(.tip, .toast, .recent-menu) { background: #24080e; color: #fff; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 10px 26px rgba(0,0,0,.6); }
+html.theme-crimson .mv-tile { background: #24080e; border: 1px solid #5a1424; border-top: 3px solid #fff; border-radius: 6px; }
+html.theme-crimson .multiview { background: #160408; }
+html.theme-crimson .log li { border-bottom-color: #3a0e18; }
+html.theme-crimson .memtop li { border-bottom-color: #3a0e18; }
+
+/* ---------- status bar ---------- */
+html.theme-crimson .statusbar { background: var(--cr); border-top: 3px solid #fff; color: #fff; font-weight: 600; }
+html.theme-crimson .statusbar .credit { color: #ffe1e6; font-family: var(--block); letter-spacing: .14em; text-transform: uppercase; }
+
+html.theme-crimson ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-crimson ::-webkit-scrollbar-thumb { background: var(--cr); border: 2px solid #1a0509; border-radius: 6px; }
+html.theme-crimson ::-webkit-scrollbar-track { background: #1a0509; }

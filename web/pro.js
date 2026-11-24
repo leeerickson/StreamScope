@@ -9,7 +9,7 @@ const PRO_DEFAULTS = {
   recSplit: 60, recKeepDays: 0,
   perf: false, keepAwake: true, gpuPref: false, light: false, srtStats: true, picture: true,
   notify: true, sound: false, webhook: '', autoClip: true,
-  rules: { video: true, audio: true, loudness: true, network: true, ts: true, captions: true, pc: true, ads: true }
+  rules: { video: true, audio: true, loudness: true, network: true, ts: true, captions: true, pc: true, ads: true, delivery: true, quality: true, service: true }
 };
 const pro = { pathRtt: { v: 0, hls: false }, pathJit: 0,
   cfg: (() => { try { const c = JSON.parse(localStorage.getItem('ss-pro') || '{}'); return { ...PRO_DEFAULTS, ...c, rules: { ...PRO_DEFAULTS.rules, ...(c.rules || {}) } }; } catch { return { ...PRO_DEFAULTS }; } })(),
@@ -36,7 +36,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 const PRO_SECTIONS = [
   ['This PC', ['CPU (system / app)', 'GPU (3D / decode)', 'Memory', 'Memory check', 'Network adapter', 'Adapter traffic', 'Wi-Fi', 'Performance mode', 'Bottleneck']],
   ['SRT link', ['SRT state', 'SRT round trip', 'Link capacity (est.)', 'Receive rate', 'Lost / recovered (60 s)', 'Unrecoverable drops', 'Late packets', 'Receive buffer', 'Negotiated latency', 'Decryption']],
-  ['Transport stream', ['TS analysis', '1.1 Sync', '1.3 PAT', '1.4 Continuity', '1.5 PMT', '1.6 PID missing', '2.1 Transport error', '2.2 CRC', '2.3 PCR repetition', 'PCR discontinuity', 'PCR arrival jitter', 'Mux rate / null', 'PIDs']],
+  ['Transport stream', ['TS analysis', '1.1 Sync', '1.3 PAT', '1.4 Continuity', '1.5 PMT', '1.6 PID missing', '2.1 Transport error', '2.2 CRC', '2.3 PCR repetition', 'PCR discontinuity', 'PTS jumps', 'PCR arrival jitter', 'Mux rate / null', 'PIDs']],
   ['Encoding', ['Codec / profile / level', 'Pixel format', 'Color', 'HDR', 'Scan', 'GOP (keyframe interval)', 'Rate control', 'A/V offset (mux)', 'Encoder QP', 'Format changes']],
   ['Picture', ['Picture checks', 'Black picture', 'Frozen picture', 'Blockiness', 'Sharpness', 'Brightness / contrast', 'Frame cadence', 'Presented FPS']],
   ['Audio compliance', ['Compliance', 'True peak (max)', 'True peak (now)', 'Integrated vs target', 'Channels', 'Polarity / phase', 'Clicks / dropouts', 'DC offset']]
@@ -100,7 +100,8 @@ function buildProOptions() {
     <label class="opt"><span>Save a clip on alerts (FFmpeg engine)</span><input type="checkbox" id="optAutoClip"></label>
     <label class="opt"><span>Webhook URL</span><input type="text" id="optWebhook" spellcheck="false" placeholder="https://… (JSON POST, optional)"></label>
     <div class="rule-pick">${[['video', 'Picture lost / frozen / black'], ['audio', 'Audio silent / clipping / phase'], ['loudness', 'Loudness & true peak'],
-      ['network', 'Network / SRT drops'], ['path', 'Network path: high latency / jitter'], ['ts', 'Transport stream: continuity, PAT/PMT, sync, PCR, CRC'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events']]
+      ['network', 'Network / SRT drops'], ['path', 'Network path: high latency / jitter'], ['ts', 'Transport stream: continuity, PAT/PMT, sync, PCR, CRC'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events'],
+      ['delivery', 'Delivery: stale playlist, broken quality levels, keyframes, CDN errors, keys, certificate, ad breaks, languages'], ['quality', 'Picture & sound quality: levels, bars / no signal, combing, flashing, A/V drift, test tone'], ['service', 'Service: outages, low viewer experience, unusual changes from normal']]
       .map(([k, t]) => `<label class="opt"><span>${t}</span><input type="checkbox" data-rule="${k}"></label>`).join('')}</div>
     <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after; clips are saved in the <b>clips</b> folder inside the save folder (Options → Files &amp; sessions).</p>`;
   opts.insertBefore(al, perf.nextSibling);
@@ -202,6 +203,7 @@ function proReset() {
   Object.assign(pro, { srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', fmtCand: null, rtcPrev: null, keyWin: [], events: [], active: {}, lastNotify: {} });
   pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: new RunStat(), cpu: new RunStat(), tl: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
   picReset();
+  if (typeof qReset === 'function') qReset();
   renderEvents();
 }
 
@@ -246,12 +248,13 @@ function proTick(s) {
     }
   }
   trackFormat(s);
+  if (typeof qIngest === 'function') try { qIngest(s); } catch (e) { console.error(e); }
   evaluateAlerts(s);
   renderPro(s);
 }
 const TS_NAMES = { syncLoss: '1.1 TS sync loss', syncByteErrors: '1.2 Sync byte errors', patErrors: '1.3 PAT errors', ccErrors: '1.4 Continuity errors', pmtErrors: '1.5 PMT errors',
-  pidErrors: '1.6 PID missing', teiErrors: '2.1 Transport errors', crcErrors: '2.2 CRC errors', pcrRepErrors: '2.3 PCR repetition', pcrDiscont: 'PCR discontinuities' };
-const TS_KEYS = ['syncLoss', 'syncByteErrors', 'patErrors', 'ccErrors', 'pmtErrors', 'pidErrors', 'teiErrors', 'crcErrors', 'pcrRepErrors', 'pcrDiscont'];
+  pidErrors: '1.6 PID missing', teiErrors: '2.1 Transport errors', crcErrors: '2.2 CRC errors', pcrRepErrors: '2.3 PCR repetition', pcrDiscont: 'PCR discontinuities', ptsJumps: 'Timestamp (PTS) jumps' };
+const TS_KEYS = ['syncLoss', 'syncByteErrors', 'patErrors', 'ccErrors', 'pmtErrors', 'pidErrors', 'teiErrors', 'crcErrors', 'pcrRepErrors', 'pcrDiscont', 'ptsJumps'];
 
 /** Resolution / frame-rate / codec changes in the stream. */
 function trackFormat(s) {
@@ -361,6 +364,7 @@ async function picSample() {
   let diff = null;
   if (pic.prev) { let a = 0; for (let i = 0; i < n; i++) a += Math.abs(Y[i] - pic.prev[i]); diff = a / n; }
   pic.prev = Y; pic.mean = mean; pic.std = std; pic.diff = diff;
+  if (typeof qFrame === 'function') try { qFrame(d, Y, mean, std, el); } catch { }   // more picture checks on the same frame (quality.js)
   const black = mean < 18 && std < 6;
   pic.blackSec = black ? pic.blackSec + dt : 0;
   const decoding = (metrics.last && metrics.last.fpsDecoded > 1);
@@ -387,6 +391,7 @@ async function picSample() {
       const b = (edge / edgeN) / innerAvg;
       pic.blocky = pic.blocky == null ? b : pic.blocky * 0.8 + b * 0.2;
     }
+    if (typeof qCrop === 'function') try { qCrop(L, W); } catch { }   // combing / noise on the same crop (quality.js)
     const lv = lap2 / lapN - (lap / lapN) ** 2;
     pic.sharp = pic.sharp == null ? lv : pic.sharp * 0.8 + lv * 0.2;
   } catch { } finally { crop.close(); }
@@ -571,6 +576,7 @@ const RULES = [
   { id: 'tspat', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS PAT/PMT errors: ${t.patErrors + t.pmtErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.patErrors + t.pmtErrors > 0; } },
   { id: 'tssync', cat: 'ts', sev: 'bad', onset: 0, text: () => { const t = tsSum(10); return `TS sync lost: ${t.syncLoss + t.syncByteErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.syncLoss + t.syncByteErrors > 0; } },
   { id: 'tspcr', cat: 'ts', sev: 'warn', onset: 2, text: () => { const t = tsSum(10); return `TS PCR errors: ${t.pcrRepErrors} late, ${t.pcrDiscont} jumps in 10 s`; }, test: s => { if (!s.ts || s.tsSource === 'output') return false; const t = tsSum(10); return t.pcrRepErrors + t.pcrDiscont > 0; } },   // PCR timing of FFmpeg's own output says nothing about the source
+  { id: 'tspts', cat: 'ts', sev: 'warn', onset: 0, text: () => `TS timestamp jumps: ${tsSum(10).ptsJumps} in 10 s`, test: s => !!s.ts && tsSum(10).ptsJumps > 0 },
   { id: 'tstei', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS transport/CRC errors or missing PID: ${t.teiErrors + t.crcErrors + t.pidErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.teiErrors + t.crcErrors + t.pidErrors > 0; } },
   // Network path: round-trip time (segment load time for HLS) and jitter, sustained for 10 s
   { id: 'rtt', cat: 'path', sev: 'warn', onset: 10, text: () => pro.pathRtt.hls ? `Slow segment loads (${Math.round(pro.pathRtt.v)} ms)` : `High round-trip time (${Math.round(pro.pathRtt.v)} ms)`,
@@ -710,7 +716,7 @@ const AF_ICON = {
   warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.2 22 20.5H2z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>',
   bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8.2 2.8h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.2z"/><path d="M12 7.5v6"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>'
 };
-const AF_CAT = { video: 'Picture', audio: 'Audio', loudness: 'Loudness', network: 'Network', path: 'Network path', ts: 'Transport stream', captions: 'Captions', pc: 'This PC', ads: 'Ad marker' };
+const AF_CAT = { video: 'Picture', audio: 'Audio', loudness: 'Loudness', network: 'Network', path: 'Network path', ts: 'Transport stream', captions: 'Captions', pc: 'This PC', ads: 'Ad marker', delivery: 'Delivery', quality: 'Quality', service: 'Service' };
 function afCategory(i) {
   const r = i.rule && RULES.find(x => x.id === i.rule);
   return `${r && AF_CAT[r.cat] ? AF_CAT[r.cat] + ' · ' : ''}${i.sev === 'bad' ? 'Alert' : 'Warning'}`;
@@ -871,6 +877,7 @@ function renderPro(s) {
     row('2.2 CRC', 'crcErrors', 'PSI table CRC-32 errors');
     row('2.3 PCR repetition', 'pcrRepErrors', 'PCR gaps longer than 40 ms');
     row('PCR discontinuity', 'pcrDiscont', 'PCR jumps not flagged as discontinuities');
+    row('PTS jumps', 'ptsJumps', 'Video timestamps going back more than 0.5 s or forward more than 3 s without a flagged discontinuity (players stall or skip)');
     // analysing FFmpeg's re-packaged output (HLS etc.): its PCR timing is FFmpeg's, not the source's, so show it uncoloured
     if (s.tsSource === 'output') for (const k of ['2.3 PCR repetition', 'PCR discontinuity']) { const dd = rowEls[k]; if (dd) { dd.className = ''; dd.title = 'Measured on FFmpeg\'s output, so it reflects StreamScope\'s re-packaging, not the source. Meaningful for SRT streams.'; } }
     setRow('PCR arrival jitter', t.pcrJitterMs != null ? `${t.pcrJitterMs} ms p-p` : '—', level(t.pcrJitterMs, 10, 40), 'Arrival time vs PCR (network jitter seen by the decoder)');
@@ -906,6 +913,7 @@ function renderPro(s) {
   setRow('Scan', scan);
   let gop = null;
   if (t && t.gopSeconds) gop = t.gopSeconds;
+  else if (typeof Q !== 'undefined' && Q.seg.gop) gop = Q.seg.gop;   // browser HLS: from the segments' own keyframes (quality.js)
   else if (s.engine === 'whep' && pro.keyWin.length >= 2) gop = (pro.keyWin[pro.keyWin.length - 1] - pro.keyWin[0]) / 1000 / (pro.keyWin.length - 1);
   setRow('GOP (keyframe interval)', gop ? `${gop.toFixed(2)} s${s.video && s.video.fps ? ` (${Math.round(gop * s.video.fps)} frames)` : ''}` : '—',
     gop ? (gop <= 2.1 ? 'good' : gop <= 6 ? 'warn' : 'bad') : '', 'Long keyframe intervals slow down startup and recovery after errors. 1–2 s is typical for live.');

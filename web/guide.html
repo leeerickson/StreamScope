@@ -49,7 +49,9 @@ tr:last-child td{border-bottom:0}
   <a href="#ts">Transport stream (ETR 290)</a><a href="#encoding">Encoding</a><a href="#picture">Picture</a><a href="#vscopes">Video scopes</a><a href="#thispc">This PC</a>
   <a href="#ads">Ad markers &amp; metadata</a>
   <div class="h">Audio &amp; captions</div>
-  <a href="#audio">Audio meters &amp; loudness</a><a href="#compliance">Audio compliance</a><a href="#scope">Phase scope &amp; spectrum</a><a href="#captions">Captions</a>
+  <a href="#audio">Audio meters &amp; loudness</a><a href="#compliance">Audio compliance</a>
+  <a href="#delivery">Delivery</a>
+  <a href="#service">Service</a><a href="#scope">Phase scope &amp; spectrum</a><a href="#captions">Captions</a>
   <div class="h">Working with it</div>
   <a href="#graphs">Graphs</a><a href="#alerts">Alerts &amp; events</a><a href="#record">Recording, clips &amp; snapshots</a><a href="#report">Session report</a>
   <a href="#sessions">Sessions &amp; file locations</a><a href="#multiview">Multiview</a><a href="#unattended">Watch list &amp; tray</a><a href="#remote">Phone status page</a>
@@ -220,6 +222,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>2.2 CRC</td><td>Table checksum errors.</td></tr>
 <tr><td>2.3 PCR repetition</td><td>Clock references (PCR) more than 40 ms apart.</td></tr>
 <tr><td>PCR discontinuity</td><td>Clock jumps not flagged as intended.</td></tr>
+<tr><td>PTS jumps</td><td>Video timestamps going back more than 0.5 s or forward more than 3 s without a flagged discontinuity. Players stall or skip on these → warning (needs StreamScope 1.12).</td></tr>
 <tr><td>PCR arrival jitter</td><td>How unevenly clock references arrive (network jitter seen by a decoder). Under 10 ms is good.</td></tr>
 <tr><td>Mux rate / null</td><td>Total TS bitrate and the share of null (padding) packets.</td></tr>
 <tr><td>PIDs</td><td>Elementary streams with their codec and bitrate (hover for all).</td></tr></table>
@@ -233,6 +236,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>GOP (keyframe interval)</td><td>Time between keyframes. 1–2 s is typical for live; long intervals slow startup and error recovery.</td></tr>
 <tr><td>Rate control</td><td>CBR-like or VBR, from how much the video bitrate varies.</td></tr>
 <tr><td>A/V offset (mux)</td><td>Audio timestamp minus video timestamp as multiplexed. Large values mean big encoder buffering.</td></tr>
+<tr><td>A/V timing drift</td><td>How much the gap between audio and video timestamps has changed since the stream started (TS analysis, or the segments themselves with the browser HLS engine). Drift makes lips go out of sync over time: over 120 ms → warning. Sync that is wrong in the content itself needs a test signal to measure.</td></tr>
 <tr><td>Encoder QP</td><td>WebRTC: average quantizer of decoded frames (lower = better quality; above ~35 = heavily compressed).</td></tr>
 <tr><td>Format changes</td><td>Resolution / frame-rate / codec changes during the session (also logged as events).</td></tr></table>
 
@@ -245,7 +249,15 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Sharpness</td><td>Detail in the centre of the picture. Content-dependent: compare the same feed over time; a sudden drop means blur or a lower-quality source.</td></tr>
 <tr><td>Brightness / contrast</td><td>Average and spread of brightness (0–255).</td></tr>
 <tr><td>Frame cadence</td><td>Whether frames are evenly spaced. “Uneven” = judder (frame-rate conversion or timing problems).</td></tr>
-<tr><td>Presented FPS</td><td>Frames shown, and frames skipped by the display.</td></tr></table>
+<tr><td>Presented FPS</td><td>Frames shown, and frames skipped by the display.</td></tr>
+<tr><td>Video levels</td><td>Share of the picture (inside any black bars) at full black and full white. Some is normal; over 25% at full white for 30 s means the picture is over-exposed or the levels are wrong → warning. The browser clamps out-of-range values, so they are counted at the limits.</td></tr>
+<tr><td>Bars / no signal</td><td>Colour bars (standard and HD layouts) or one flat colour (a typical “no signal” screen) on screen for 5 s → warning.</td></tr>
+<tr><td>Picture area</td><td>Full frame, letterbox (bars top and bottom), pillarbox (bars at the sides) or windowbox, with the shape of the picture inside. Changes are logged.</td></tr>
+<tr><td>Combing (interlace)</td><td>Comb-like lines on moving objects: interlaced video shown without deinterlacing, or the wrong field order upstream. Over 3% for 20 s → warning. Grain is allowed for, so a noisy picture doesn't read as combing.</td></tr>
+<tr><td>Noise</td><td>Estimated grain in the centre of the picture, in 8-bit levels: 0 = clean, film grain is often 2–5, over 10 is very noisy.</td></tr>
+<tr><td>Picture quality (est.)</td><td>0–100 from blockiness, sharpness and noise. It depends on the content, so compare a feed with itself over time rather than with other feeds. Graphics and test patterns show n/a.</td></tr>
+<tr><td>HDR signalling</td><td>HDR as labelled in the playlist (VIDEO-RANGE) against what the video itself signals (FFmpeg engine). A mismatch makes players show HDR washed out or SDR too dark → warning.</td></tr>
+<tr><td>Flashing lights</td><td>Optional (Options → Performance, uses a little more CPU): more than three large brightness flashes in a second can trigger seizures in people with photosensitive epilepsy (guidance: ITU-R BT.1702, Ofcom) → alert. An indication only, not a certified test.</td></tr></table>
 
 <h2 id="vscopes">Video scopes</h2>
 <p>The <b>Video scopes</b> panel shows the picture of HLS and FFmpeg streams as broadcast scopes, updated about five times a second. It works while the panel is open and on screen, It is always open (it can't be collapsed). It's part of the Data view, in the top row between the audio meters and the captions (it isn't shown in the Video view).</p>
@@ -302,7 +314,35 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Channels</td><td>Layout, and checks for a silent channel or dual mono (L = R).</td></tr>
 <tr><td>Polarity / phase</td><td>Persistent negative correlation = one channel's polarity is probably inverted; mono listeners lose audio.</td></tr>
 <tr><td>Clicks / dropouts</td><td>Sudden sample jumps (clicks), and short runs of exact digital silence inside audio (lost packets, sync slips).</td></tr>
-<tr><td>DC offset</td><td>A constant offset in the signal (faulty equipment).</td></tr></table>
+<tr><td>DC offset</td><td>A constant offset in the signal (faulty equipment).</td></tr>
+<tr><td>Test tone</td><td>A single steady tone instead of programme sound, for example a 1 kHz line-up tone left running, with its frequency and level → warning after 6 s.</td></tr>
+<tr><td>Loudness near target</td><td>How much of the time the short-term loudness (3 s) stays within ±3 LU of the target, silence left out: a measure of how steady the programme loudness is.</td></tr></table>
+
+<h2 id="delivery">Delivery</h2>
+<p>For HTTP(S) streams. StreamScope reads the HLS playlist itself (whatever engine plays the picture): once per segment duration for the playlist, and once a minute a spot check of every quality level (only the first 64 KB of its newest segment). Hover a row for details.</p>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Playlist updates</td><td>A live playlist must add a segment about every target duration. No new segment for 1.5× the target → warning; 3× → <b>STALE</b> alert: the encoder or packager has frozen, even if players keep looping the last segments. Playlist restarts and a live stream ending (EXT-X-ENDLIST) are logged.</td></tr>
+<tr><td>Segment timing</td><td>Average segment length against the target duration, and how many segments are longer than the target (against the HLS rules; players stall at the live edge).</td></tr>
+<tr><td>Behind real time</td><td>From the clock times in the playlist (PROGRAM-DATE-TIME): how far the picture you see (browser engine) and the newest segment are behind real time. Needs the PC clock to be right.</td></tr>
+<tr><td>All quality levels</td><td>Every quality level in the master playlist, checked once a minute: its playlist loads and its newest segment is real media. A level failing twice in a row → warning. Viewers on weaker connections get the lower levels, so a broken one fails them silently.</td></tr>
+<tr><td>Keyframes at segment start</td><td>Every segment should start with a keyframe, or joining the stream and switching quality show broken pictures. Three of the last 20 without → warning. (MPEG-TS segments; fMP4 shows n/a.) With the browser engine the keyframe spacing also fills in <i>GOP</i> in the Encoding panel.</td></tr>
+<tr><td>Timestamp jumps</td><td>Browser HLS engine: video timestamps jumping between consecutive segments without a discontinuity marker.</td></tr>
+<tr><td>CDN / cache</td><td>From the segment responses: which CDN answers (CloudFront, Cloudflare, Akamai, Fastly…), how often from its cache, and the age of cached copies. Many misses mean the origin server does the work and segments arrive slower.</td></tr>
+<tr><td>HTTP errors (10 min)</td><td>Failed playlist, segment and key requests by status code. Three in 2 minutes → warning.</td></tr>
+<tr><td>DNS / connect / TLS</td><td>Time to look up the server's address, open a connection and set up encryption, checked every 5 minutes by the app (StreamScope 1.12 or later).</td></tr>
+<tr><td>Certificate</td><td>Days left on the server's HTTPS certificate. Under 14 days, expired or invalid → warning.</td></tr>
+<tr><td>Encryption keys</td><td>Not encrypted, AES-128 (the key is fetched every 5 minutes; a failure → alert) or DRM (FairPlay, Widevine, PlayReady: the licence itself isn't checked).</td></tr>
+<tr><td>Ad breaks</td><td>Breaks from the playlist cue markers (CUE-OUT / CUE-IN, SCTE-35 date ranges): the break in progress, breaks without a return marker and breaks of the wrong length. A break still open well past its planned length → warning: viewers are stuck on the ad or slate.</td></tr>
+<tr><td>Languages</td><td>Audio and subtitle languages offered. Put the languages you expect in Options → Performance (e.g. <i>en, es</i>) to be alerted when one is missing.</td></tr></table>
+
+<h2 id="service">Service</h2>
+<table><tr><th>Row</th><th>Meaning</th></tr>
+<tr><td>Viewer experience</td><td>0–100: what a viewer would experience, from startup time, rebuffering, stalls, the quality level reached (browser HLS), quality switching, dropped frames and audio loss. Under 50 for a minute → warning.</td></tr>
+<tr><td>Availability (today)</td><td>Share of the monitored time since midnight that the stream was playing (not stalled or disconnected). A stream that never starts counts as down after 15 s.</td></tr>
+<tr><td>Outages (today)</td><td>Times the stream was down for 5 s or more, and the longest. Each one is logged when it ends.</td></tr>
+<tr><td>Time between failures</td><td>Monitored time divided by the number of outages.</td></tr>
+<tr><td>Unusual changes</td><td>StreamScope learns what is normal for this stream (bitrate, frame rate, segment load time, round-trip time, loudness) over the first two minutes and then slowly; a change held for 30 s → warning. After 10 minutes at a new level, that becomes the new normal.</td></tr>
+<tr><td>Last 7 days</td><td>Availability per day (hover for details). Kept on this PC for 14 days.</td></tr></table>
 
 <h2 id="scope">Phase scope &amp; spectrum</h2>
 <p>Both graphs sit in the meters box with the level meters and loudness figures. In the Data view they are to the right of the loudness figures (when the box is narrow, the phase scope sits above the spectrum); in the Video view they are below the meters on the Audio tab.</p>
@@ -386,7 +426,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
   <li><b>Graph time span:</b> each graph has a menu in its title bar for <b>2, 5, 10, 15 or 30 minutes</b>. Every graph keeps the last 30 minutes, so you can switch at any time and see the past straight away. On the longer spans, each pixel shows the highest and lowest value of the seconds it covers, so a one-second spike or dropout stays visible. Hover for the exact value and how long ago it was. StreamScope remembers the span for each graph.</li>
   <li><b>Graphs (Data view):</b> the five graphs (Bandwidth, Frames per second, Latency, Loudness, Health &amp; buffer) sit on the left. Options → Appearance → <i>Graphs</i>: a narrow column (default), 2 × 2 (Health &amp; buffer full width below), or hidden for the most panel space.</li>
   <li><b>Compact panels</b> fit more rows on screen; <b>Hide rows that don't apply</b> removes “n/a” rows (and panels where nothing applies) for the current engine.</li>
-  <li><b>Theme</b> (Options → Appearance pulldown): Standard, Clear dark and Clear light (high visibility: pure black or white backgrounds, strong contrast, bigger bold figures, thick borders and vivid status colours, made for reading at a glance or from across the room), Starship console (LCARS-style), Hyperspace cockpit (a space-fighter console: starfield, amber targeting readouts, bracketed panels) Christmas (evergreen panels, gold trim, snow and candy-cane stripes), Cinema red (a bold streaming-service style in black and red), Crayon box (a kid's crayon drawing on lined paper: wobbly coloured outlines, handwriting lettering), Digital rain (a phosphor-green hacker terminal with code columns in the background), Broken (deliberately sloppy: crooked taped-on panels, clashing fonts, glitchy text, construction stripes; everything still works), Fairytale (storybook magic: starry violet sky, gold trim, serif type), Orbital (a very clean, light sci-fi look), Woodgrain retro (a late-70s game-console look: ribbed black plastic, walnut woodgrain, chrome switches, chunky orange labels), Glass (a very clean look: translucent panels with a bevelled edge over a softly lit dark background), Broadcast rack (old studio video equipment: black rack faceplates with corner screws, readings glowing like display windows, square keys that light up, an aluminium top strip and a monitor bezel around the picture), Cartoon (a bright, light theme: sky-blue backdrop with clouds, sunny yellow, thick ink outlines and chunky shadows) or NASA (mission-control styling in NASA red, blue and white; while nothing plays, the video area shows NASA's Astronomy Picture of the Day with its title and credit, refreshed daily from NASA's open API).</li>
+  <li><b>Theme</b> (Options → Appearance pulldown): Standard, Crimson houndstooth (a game-day look in deep crimson and white with a houndstooth pattern and bold block lettering), Clear dark and Clear light (high visibility: pure black or white backgrounds, strong contrast, bigger bold figures, thick borders and vivid status colours, made for reading at a glance or from across the room), Starship console (LCARS-style), Hyperspace cockpit (a space-fighter console: starfield, amber targeting readouts, bracketed panels) Christmas (evergreen panels, gold trim, snow and candy-cane stripes), Cinema red (a bold streaming-service style in black and red), Crayon box (a kid's crayon drawing on lined paper: wobbly coloured outlines, handwriting lettering), Digital rain (a phosphor-green hacker terminal with code columns in the background), Broken (deliberately sloppy: crooked taped-on panels, clashing fonts, glitchy text, construction stripes; everything still works), Fairytale (storybook magic: starry violet sky, gold trim, serif type), Orbital (a very clean, light sci-fi look), Woodgrain retro (a late-70s game-console look: ribbed black plastic, walnut woodgrain, chrome switches, chunky orange labels), Glass (a very clean look: translucent panels with a bevelled edge over a softly lit dark background), Broadcast rack (old studio video equipment: black rack faceplates with corner screws, readings glowing like display windows, square keys that light up, an aluminium top strip and a monitor bezel around the picture), Cartoon (a bright, light theme: sky-blue backdrop with clouds, sunny yellow, thick ink outlines and chunky shadows) or NASA (mission-control styling in NASA red, blue and white; while nothing plays, the video area shows NASA's Astronomy Picture of the Day with its title and credit, refreshed daily from NASA's open API).</li>
   <li><b>Highlight panels with an issue</b> (Options → Appearance, on by default): any data panel with an amber row gets an amber outline, and one with a red row gets a red outline, a red tint and a red title, so you can spot problems without reading every row. This works even when the panel is collapsed. Each panel's title bar also shows <b>issue counts</b> at its far right: a red badge with the number of red rows and an amber badge with the number of amber rows, so you can see how much is wrong in a folded panel. The top tiles light up the same way: stream health below 75 (red below 55 or while stalled), frame rate 15% or more below nominal, high round-trip time or slow segment loads, packet loss or TS errors, and dropped frames over 1% (red over 5%).</li>
   <li><b>Settings sections</b> in Options open and close by clicking their titles; they start closed and StreamScope remembers which you opened.</li>
 </ul>
@@ -398,7 +438,9 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>High-performance GPU</td><td>Asks Windows to use the discrete GPU (laptops; after a restart).</td></tr>
 <tr><td>Lightweight mode</td><td>Turns off true peak, scope, picture analysis and GPU counters for older PCs.</td></tr>
 <tr><td>SRT link statistics</td><td>Receive SRT with libsrt (off = FFmpeg receives SRT directly, no link statistics).</td></tr>
-<tr><td>Picture checks</td><td>Black/frozen/blockiness analysis.</td></tr></table>
+<tr><td>Picture checks</td><td>Black/frozen/blockiness analysis and the other picture checks.</td></tr>
+<tr><td>Flashing-light check</td><td>Photosensitivity check (10 tiny frames a second; off by default).</td></tr>
+<tr><td>Expected languages</td><td>Audio languages the stream should carry, e.g. <i>en, es</i>; one missing → alert.</td></tr></table>
 
 <h2 id="updates">Updates</h2>
 <p>Options → Updates: <b>Check now</b>, or a daily automatic check. When a newer version exists, <b>Install</b> downloads it, checks that Windows confirms its signature and that it's signed by the same publisher as your copy, then restarts StreamScope with the new version (the previous one is kept as <code>StreamScope.exe.previous</code>). <b>Update source</b> can point to your own manifest URL instead of GitHub releases.</p>
@@ -409,7 +451,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Files &amp; sessions</td><td>Save folder; subfolder per session; recording split and retention.</td></tr>
 <tr><td>Watch list, remote &amp; updates</td><td>Start with Windows, tray, daily report; phone status page; updates.</td></tr>
 <tr><td>Performance</td><td>See <a href="#performance">Performance</a>.</td></tr>
-<tr><td>Alerts</td><td>Notification, sound, auto-clip, webhook, categories.</td></tr>
+<tr><td>Alerts</td><td>Notification, sound, auto-clip, webhook, categories (including Delivery, Picture &amp; sound quality and Service).</td></tr>
 <tr><td>Playback</td><td>Auto-reconnect; stats overlay; LL-HLS; <b>Play HLS with</b> FFmpeg (recommended) / Browser / VLC.</td></tr>
 <tr><td>Audio monitoring</td><td>Loudness target (R128 −23, A/85 −24, podcast −16, streaming −14); silence threshold; caption gap alert; meters for browser engines and VLC.</td></tr>
 <tr><td>VLC engine</td><td>Network cache; hardware decoder; smooth live playback; force deinterlace.</td></tr>

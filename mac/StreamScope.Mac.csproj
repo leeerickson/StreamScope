@@ -11,9 +11,9 @@
     <AssemblyName>StreamScope</AssemblyName>
     <RootNamespace>StreamScope</RootNamespace>
     <DefineConstants>$(DefineConstants);MACOS</DefineConstants>
-    <Version>1.11.0</Version>
-    <FileVersion>1.11.0.0</FileVersion>
-    <AssemblyVersion>1.11.0.0</AssemblyVersion>
+    <Version>1.12.0</Version>
+    <FileVersion>1.12.0.0</FileVersion>
+    <AssemblyVersion>1.12.0.0</AssemblyVersion>
     <Product>StreamScope</Product>
     <Company>StreamScope</Company>
     <Copyright>Copyright © 2026 StreamScope</Copyright>
@@ -33,7 +33,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- shared with the Windows app -->
-    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../FfmpegEngine.cs;../HlsProxy.cs;../CcExtractor.cs;../MetadataParser.cs;../TsRecorder.cs;../TsAnalyzer.cs;../StatusServer.cs;../NetProbe.cs;../MemoryCheck.cs;../ChildJob.cs" />
+    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../FfmpegEngine.cs;../HlsProxy.cs;../CcExtractor.cs;../MetadataParser.cs;../TsRecorder.cs;../TsAnalyzer.cs;../StatusServer.cs;../NetProbe.cs;../NetCheck.cs;../MemoryCheck.cs;../ChildJob.cs" />
     <EmbeddedResource Include="../web/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

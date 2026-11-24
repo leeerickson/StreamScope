@@ -313,6 +313,7 @@ public sealed class MainForm : Form
                     break;
                 }
                 case "memCheck": RunMemCheck(startup: false); break;
+                case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;

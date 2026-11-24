@@ -863,6 +863,8 @@ function startHls(url) {
           const bad = tsUndecodableAudio(resp.data);
           if (bad && audioCodecUnsupported(bad)) setTimeout(() => hlsAudioFallback(gen, bad, 'found in the stream'), 0);
         }
+        // keyframes, timestamps and CDN headers of every segment (quality.js); before hls.js hands the data to its worker
+        if (gen === hlsS.gen && typeof qSegment === 'function' && resp && resp.data instanceof ArrayBuffer) try { qSegment(resp.data, context, this.loader); } catch { }
         ok(resp, stats, ctx, nd);
       };
       super.load(context, config, callbacks);
@@ -1728,7 +1730,7 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack'];
+  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack', 'crimson'];
   const theme = THEMES.includes(name) ? name : 'standard';
   THEMES.forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;

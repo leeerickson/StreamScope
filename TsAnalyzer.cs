@@ -34,7 +34,8 @@ public sealed class TsAnalyzer
     private int _pcrPid = -1, _videoPid = -1, _audioPid = -1;
 
     // ETR 290 counters (cumulative)
-    public long Packets, SyncLoss, SyncByteErrors, PatErrors, CcErrors, PmtErrors, PidErrors, TeiErrors, CrcErrors, PcrRepErrors, PcrDiscont;
+    public long Packets, SyncLoss, SyncByteErrors, PatErrors, CcErrors, PmtErrors, PidErrors, TeiErrors, CrcErrors, PcrRepErrors, PcrDiscont, PtsJumps;
+    private bool _videoDisc;   // discontinuity flagged on the video PID since its last PTS
     private double _lastPat = -1, _lastPmt = -1, _lastPcrArrival = -1, _lastPatWall = -1;
     private long _lastPcr = -1;
     private readonly Queue<(double arrival, double pcr)> _pcrWin = new();
@@ -149,6 +150,7 @@ public sealed class TsAnalyzer
             }
             p.LastCc = cc;
         }
+        if (discontinuity && pid == _videoPid) _videoDisc = true;
         if (!hasPayload || payloadStart >= o + 188) return;
 
         if (pid == 0 && pusi) ParsePat(b, payloadStart, o + 188, now);
@@ -244,7 +246,19 @@ public sealed class TsAnalyzer
         if ((b[s + 7] & 0x80) == 0) return;   // no PTS
         int q = s + 9;
         long pts = ((long)(b[q] & 0x0E) << 29) | ((long)b[q + 1] << 22) | ((long)(b[q + 2] & 0xFE) << 14) | ((long)b[q + 3] << 7) | ((long)b[q + 4] >> 1);
-        if (pid == _videoPid) { _lastVideoPts = pts; _lastVideoPtsAt = now; }
+        if (pid == _videoPid)
+        {
+            // timestamp jump: video PTS going back more than 0.5 s (B-frame reordering stays well under that) or forward
+            // more than 3 s, without the stream flagging a discontinuity. Players stall or skip on these.
+            if (_lastVideoPts >= 0 && !_videoDisc)
+            {
+                long d = pts - _lastVideoPts;
+                if (d > (1L << 32)) d -= 1L << 33; else if (d < -(1L << 32)) d += 1L << 33;
+                if (d < -45_000 || d > 270_000) PtsJumps++;
+            }
+            _videoDisc = false;
+            _lastVideoPts = pts; _lastVideoPtsAt = now;
+        }
         else { _lastAudioPts = pts; _lastAudioPtsAt = now; }
     }
 
@@ -309,7 +323,7 @@ public sealed class TsAnalyzer
             return new
             {
                 packets = Packets, syncLoss = SyncLoss, syncByteErrors = SyncByteErrors, patErrors = PatErrors, ccErrors = CcErrors, pmtErrors = PmtErrors,
-                pidErrors = PidErrors, teiErrors = TeiErrors, crcErrors = CrcErrors, pcrRepErrors = PcrRepErrors, pcrDiscont = PcrDiscont,
+                pidErrors = PidErrors, teiErrors = TeiErrors, crcErrors = CrcErrors, pcrRepErrors = PcrRepErrors, pcrDiscont = PcrDiscont, ptsJumps = PtsJumps,
                 pcrJitterMs = pcrJitterMs.HasValue ? Math.Round(pcrJitterMs.Value, 1) : (double?)null,
                 totalMbps = Math.Round(total, 3), nullPct = total > 0 ? Math.Round(100 * nullRate / total, 1) : 0,
                 gopSeconds = gop.HasValue ? Math.Round(gop.Value, 2) : (double?)null,
