@@ -695,3 +695,16 @@ body.dash .meter-scope { flex: 1 1 0; }
   .meters-card .loud-label { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .meters-card .loud-val { font-size: 14px !important; }
 }
+
+/* video scopes */
+.vs-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; height: 170px; }
+.vs-box { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.vs-canvas { flex: 1; width: 100%; min-height: 0; contain: size; display: block; border-radius: 6px; background: var(--bg); }
+.vs-cap { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; text-align: center; padding-top: 2px; }
+.vs-note { font-size: 11.5px; color: var(--text-muted); padding-top: 4px; }
+.vs-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.vs-seg button { background: transparent; color: var(--text-muted); border: 0; font: inherit; font-size: 10.5px; padding: 1px 7px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.vs-seg button.on { background: var(--accent); color: #fff; }
+body.light .vscope-card .vs-row { opacity: .4; }
+.vscope-card > h3 { white-space: nowrap; }
+.vs-seg button { white-space: nowrap; }
