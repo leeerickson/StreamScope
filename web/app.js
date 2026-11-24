@@ -1431,7 +1431,13 @@ function render() {
   if (st.mode !== 'vlc') {
     $('#osd').hidden = !osdOn;
     if (osdOn) $('#osd').textContent = osdText(s);
-  } else if (osdOn) send({ type: 'osd', text: osdText(s).replace(/\n/g, '  |  ') });
+  } else {
+    // VLC draws in a native window over the page: alerts flash in its own on-screen text instead
+    const fl = typeof flashVlcText === 'function' ? flashVlcText() : '';
+    if (fl || osdOn) send({ type: 'osd', text: [fl, osdOn ? osdText(s).replace(/\n/g, '  |  ') : ''].filter(Boolean).join('\n') });
+    else if (flash.vlcShown) send({ type: 'osd', text: null });
+    flash.vlcShown = !!fl;
+  }
 
   $('#status').textContent = active ? `${stateText} · ${st.url}` : st.url && st.userStopped ? 'Stopped' : 'Idle — paste a stream URL and press Enter';
   $('#statusRight').textContent = s ? `${fmt.bps(s.netBps)} · ${v ? s.fpsShown.toFixed(0) + ' fps · ' : ''}health ${m.score ?? '—'}` : '';

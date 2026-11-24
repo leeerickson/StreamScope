@@ -619,6 +619,7 @@ function addEvent(sev, text, o = {}) {
   const ev = { t: new Date(), sev, text, thumb: o.thumb ? thumbnail() : null, file: o.file || null, rule: o.rule || null, clip: null };
   pro.events.push(ev); if (pro.events.length > 500) pro.events.shift();
   if (!o.noLog && (sev === 'bad' || sev === 'warn')) log(text, sev === 'bad' ? 'err' : 'warn');
+  if (sev === 'bad' || sev === 'warn') flashAlert(text, sev);
   renderEvents();
   return ev;
 }
@@ -628,6 +629,38 @@ function addEventOnce(key, ms, sev, text, cat) {
   const now = performance.now(); if (now - (onceT[key] || -1e9) < ms) return;
   onceT[key] = now; addEvent(sev, text, { thumb: false });
 }
+// ============================================================ alert flash over the video
+// When the Events panel can't be seen (collapsed, another tab, full screen), new alerts appear over the video for 6 s.
+const flash = { items: [], timer: null, vlcShown: false };
+function eventsVisible() {
+  const ev = document.querySelector('.card[data-sec="Events"]');
+  return !!ev && !ev.classList.contains('collapsed') && ev.offsetParent !== null && !document.body.classList.contains('fs');
+}
+function flashAlert(text, sev) {
+  if (eventsVisible() || !st.mode || st.userStopped) return;
+  const now = Date.now();
+  flash.items = [{ text, sev, t: now }, ...flash.items.filter(i => now - i.t < 6000 && i.text !== text)].slice(0, 3);
+  renderFlash();
+  clearTimeout(flash.timer);
+  flash.timer = setTimeout(function expire() {
+    const n = Date.now(); flash.items = flash.items.filter(i => n - i.t < 6000); renderFlash();
+    if (flash.items.length) flash.timer = setTimeout(expire, 500);
+  }, 500);
+}
+function renderFlash() {
+  let box = $('#alertFlash');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'alertFlash'; box.className = 'alert-flash'; box.title = 'Click to dismiss';
+    box.onclick = () => { flash.items = []; renderFlash(); };
+    $('#stage').appendChild(box);
+  }
+  const html = flash.items.map(i => `<div class="af-item ${i.sev}"><span class="af-dot"></span><span class="af-text">${esc(i.text)}</span><time>${new Date(i.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time></div>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.classList.toggle('show', flash.items.length > 0);
+}
+/** Text for VLC's own on-screen display (the VLC picture is a native window above the page). */
+function flashVlcText() { return flash.items.length ? flash.items.map(i => (i.sev === 'bad' ? 'ALERT: ' : 'Warning: ') + i.text).join('  |  ') : ''; }
+
 function clipSaved(file) {
   toast('Clip saved (30 s before + 10 s after)', file);
   const dir = file.replace(/[\\/][^\\/]+$/, ''); pro.eventsDir = dir;
