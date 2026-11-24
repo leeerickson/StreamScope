@@ -133,7 +133,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Latency (RTT)</td><td>Network round trip to the server (WebRTC: ICE; SRT: SRT's own measurement; others: a probe). For HLS this tile shows <i>Segment TTFB</i>: time to the first byte of a segment.</td></tr>
 <tr><td>Packet loss</td><td>Loss over 60 s. FFmpeg engine: <i>TS errors (60 s)</i>, i.e. continuity errors = lost transport packets. HLS: <i>Live latency</i>, how far behind live you are.</td></tr>
 <tr><td>Dropped frames</td><td>Frames the player had to skip (the PC or decoder couldn't keep up), as a percentage.</td></tr>
-<tr><td>Picture quality</td><td>Next to Stream health, in the same style: the picture-quality estimate (0–100) from the Picture panel, a verdict (Excellent ≥ 90, Good ≥ 75, Fair ≥ 55, Poor) and what lowers it (blocking, soft, noisy). It depends on the content, so compare a feed with itself over time.</td></tr></table>
+<tr><td>Picture quality</td><td>Next to Stream health, in the same style: the picture-quality estimate (0–100) from the Picture panel, a verdict (Excellent ≥ 90, Good ≥ 75, Fair ≥ 55, Poor) and what lowers it (blocking, soft, noisy). The small <b>N</b> badge on its ring is the picture noise. It depends on the content, so compare a feed with itself over time.</td></tr></table>
 
 <h2 id="connection">Connection</h2>
 <table><tr><th>Row</th><th>Meaning</th></tr>
@@ -255,7 +255,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Bars / no signal</td><td>Colour bars (standard and HD layouts) or one flat colour (a typical “no signal” screen) on screen for 5 s → warning.</td></tr>
 <tr><td>Picture area</td><td>Full frame, letterbox (bars top and bottom), pillarbox (bars at the sides) or windowbox, with the shape of the picture inside. Changes are logged.</td></tr>
 <tr><td>Combing (interlace)</td><td>Comb-like lines on moving objects: interlaced video shown without deinterlacing, or the wrong field order upstream. Over 3% for 20 s → warning. Grain is allowed for, so a noisy picture doesn't read as combing.</td></tr>
-<tr><td>Noise</td><td>Estimated grain in the centre of the picture, in 8-bit levels: 0 = clean, film grain is often 2–5, over 10 is very noisy.</td></tr>
+<tr><td>Noise</td><td>Estimated grain in the centre of the picture, in 8-bit levels: 0 = clean, film grain is often 2–5, over 10 is very noisy. Always on screen as the <b>N</b> badge on the Picture quality ring (green under 6, amber 6–10, red over 10). Over 10 for 20 s → warning.</td></tr>
 <tr><td>Picture quality (est.)</td><td>0–100 from blockiness, sharpness and noise. It depends on the content, so compare a feed with itself over time rather than with other feeds. Graphics and test patterns show n/a.</td></tr>
 <tr><td>HDR signalling</td><td>HDR as labelled in the playlist (VIDEO-RANGE) against what the video itself signals (FFmpeg engine). A mismatch makes players show HDR washed out or SDR too dark → warning.</td></tr>
 <tr><td>Flashing lights</td><td>Optional (Options → Performance, uses a little more CPU): more than three large brightness flashes in a second can trigger seizures in people with photosensitive epilepsy (guidance: ITU-R BT.1702, Ofcom) → alert. An indication only, not a certified test.</td></tr></table>

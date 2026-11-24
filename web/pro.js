@@ -101,7 +101,7 @@ function buildProOptions() {
     <label class="opt"><span>Webhook URL</span><input type="text" id="optWebhook" spellcheck="false" placeholder="https://… (JSON POST, optional)"></label>
     <div class="rule-pick">${[['video', 'Picture lost / frozen / black'], ['audio', 'Audio silent / clipping / phase'], ['loudness', 'Loudness & true peak'],
       ['network', 'Network / SRT drops'], ['path', 'Network path: high latency / jitter'], ['ts', 'Transport stream: continuity, PAT/PMT, sync, PCR, CRC'], ['captions', 'Captions missing'], ['pc', 'PC overloaded / weak Wi-Fi'], ['ads', 'Ad markers (SCTE-35) in Events'],
-      ['delivery', 'Delivery: stale playlist, broken quality levels, keyframes, CDN errors, keys, certificate, ad breaks, languages'], ['quality', 'Picture & sound quality: levels, bars / no signal, combing, flashing, A/V drift, test tone'], ['service', 'Service: outages, low viewer experience, unusual changes from normal']]
+      ['delivery', 'Delivery: stale playlist, broken quality levels, keyframes, CDN errors, keys, certificate, ad breaks, languages'], ['quality', 'Picture & sound quality: levels, bars / no signal, combing, noise, flashing, A/V drift, test tone'], ['service', 'Service: outages, low viewer experience, unusual changes from normal']]
       .map(([k, t]) => `<label class="opt"><span>${t}</span><input type="checkbox" data-rule="${k}"></label>`).join('')}</div>
     <p class="hint">Alerts appear in the Events panel with a thumbnail. A clip holds the 30 s before the alert and 10 s after; clips are saved in the <b>clips</b> folder inside the save folder (Options → Files &amp; sessions).</p>`;
   opts.insertBefore(al, perf.nextSibling);

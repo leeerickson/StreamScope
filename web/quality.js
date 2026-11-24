@@ -601,6 +601,7 @@ function qIngest(s) {
   // DNS / connect / TLS / certificate: a few seconds after start, then every 5 minutes
   if (http && metrics.sessionSec > 5 && Date.now() - Q.d.netSentAt > 300000) { Q.d.netSentAt = Date.now(); send({ type: 'netCheck', url }); }
   if (s && s.ts && s.ts.avOffsetMs != null && st.mode !== 'hls') qAvSample(s.ts.avOffsetMs);
+  Q.p.noiseSec = pic.enabled && Q.p.noise != null && Q.p.noise > 10 ? (Q.p.noiseSec || 0) + 1 : 0;   // very noisy, held
   qAudioTick();
   qServiceTick(s);
   qBaselineTick(s);
@@ -744,6 +745,18 @@ function qPicTile(qs) {
   if (arc.style.strokeDashoffset !== off) arc.style.strokeDashoffset = off;
   if (arc.style.stroke !== col) arc.style.stroke = col;
   kpiLevel('#picqLabel', v == null ? '' : v >= 75 ? '' : v >= 55 ? 'warn' : 'bad');
+  // noise badge in the corner: always visible while the picture is analysed
+  const nb = document.getElementById('picqNoise');
+  if (nb) {
+    const nz = playing && pic.enabled && Q.p.noise != null ? Q.p.noise : null;
+    const show = nz != null;
+    if (nb.hidden === show) nb.hidden = !show;
+    if (show) {
+      const txt = 'N ' + nz.toFixed(1), lv = nz > 10 ? 'bad' : nz > 6 ? 'warn' : 'good';
+      if (nb.textContent !== txt) nb.textContent = txt;
+      if (nb.dataset.lvl !== lv) nb.dataset.lvl = lv;
+    }
+  }
 }
 
 // ------------------------------------------------------------ alerts
@@ -758,6 +771,7 @@ RULES.push(
   { id: 'lang', cat: 'delivery', sev: 'warn', onset: 5, text: () => 'Expected language missing: ' + Q.d.langMissing.join(', '), test: () => Q.d.isHls && Q.d.langMissing.length > 0 },
   { id: 'bars', cat: 'quality', sev: 'warn', onset: 0, text: () => Q.p.barsSec >= 5 ? 'Colour bars instead of programme' : `Solid colour ${Q.p.solidHex} on screen (no signal?)`, test: () => pic.enabled && (Q.p.barsSec >= 5 || Q.p.solidSec >= 5) },
   { id: 'levels', cat: 'quality', sev: 'warn', onset: 0, text: () => `Picture over-exposed: ${Math.round(Q.p.lvlClip)}% at full white`, test: () => pic.enabled && Q.p.clipSec >= 30 },
+  { id: 'noise', cat: 'quality', sev: 'warn', onset: 0, text: () => `Picture very noisy (noise ${Q.p.noise.toFixed(1)})`, test: () => pic.enabled && Q.p.noiseSec >= 20 },
   { id: 'combing', cat: 'quality', sev: 'warn', onset: 0, text: () => `Interlace combing visible (${Q.p.comb.toFixed(1)}%)`, test: () => pic.enabled && Q.p.combSec >= 20 },
   { id: 'flash', cat: 'quality', sev: 'bad', onset: 0, text: () => `Hazardous flashing: ${Q.p.flash.rate} flashes per second`, test: () => Q.p.flash.on && Q.p.flash.rate > 3 },
   { id: 'hdr', cat: 'quality', sev: 'warn', onset: 5, text: () => 'HDR labelling mismatch between playlist and stream', test: () => /Mismatch/.test((rowEls['HDR signalling'] || {}).textContent || '') },

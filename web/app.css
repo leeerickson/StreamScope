@@ -845,3 +845,11 @@ body.dash .dash-kpirow .health-row .health-label { font-size: 10.5px; }
   body.dash .dash-kpirow .health-row .health-label { font-size: 9.5px; }
   body.dash .dash-kpirow .health-row .health-state { font-size: 11px; }
 }
+
+/* noise badge sitting on the bottom of the Picture quality ring */
+.picq-noise { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); padding: 0 5px; border-radius: 8px; white-space: nowrap;
+  font: 700 9.5px/14px var(--font, system-ui); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none;
+  background: var(--good); color: #04210f; box-shadow: 0 0 0 2px var(--surface-1, #111), 0 1px 2px rgba(0,0,0,.35); }
+.picq-noise[data-lvl="warn"] { background: var(--warning); color: #241600; }
+.picq-noise[data-lvl="bad"] { background: var(--critical); color: #fff; }
+@media (max-width: 1500px) { body.dash .picq-noise { font-size: 8.5px; line-height: 12px; padding: 0 4px; bottom: -5px; } }
