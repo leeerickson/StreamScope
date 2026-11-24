@@ -138,6 +138,7 @@ public sealed class MacHost
                     PostFolder();
                     Post(new { type = "startup", watch = _watch && firstLoad, autostart = AutoStartOn(), version = AppVersion, computer = Environment.MachineName });
                     if (firstLoad) PageLog($"StreamScope {AppVersion} for Mac · interface: {_uiSource}");
+                    if (firstLoad) RunMemCheck(true);
                     break;
                 case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
                 case "state": Diagnostics.SetState((string)m["action"], (string)m["engine"], false); break;
@@ -169,6 +170,7 @@ public sealed class MacHost
                 case "updInstall": Post(new { type = "updError", message = "Download the new Mac version and replace StreamScope.app." }); break;
                 case "showWindow": break;
                 case "perf": KeepAwake(((bool?)m["on"] ?? false) && ((bool?)m["keepAwake"] ?? true)); break;
+                case "memCheck": RunMemCheck(false); break;
                 case "notify": Notify((string)m["title"], (string)m["text"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
@@ -686,6 +688,18 @@ public sealed class MacHost
         }
         if (_csv.BaseStream.Position == 0 && m["header"] is JsonArray h) _csv.WriteLine(string.Join(",", h.Select(Cell)));
         if (m["row"] is JsonArray row) _csv.WriteLine(string.Join(",", row.Select(Cell)));
+    }
+
+    /// <summary>Memory check; the Mac's figures come from the system monitor (its first sample needs a moment at start).</summary>
+    private void RunMemCheck(bool startup)
+    {
+        var pids = HelperPids().ToList();
+        Task.Run(async () =>
+        {
+            if (startup) await Task.Delay(3000);
+            var r = MemoryCheck.Run(() => { var s = _sys?.Last; return s == null || s.MemTotalGb <= 0 ? (0, 0) : (s.MemTotalGb, s.MemTotalGb * (100 - s.MemLoad) / 100); }, pids);
+            Later(() => { PageLog(MemoryCheck.Describe(r), r.Low ? "warn" : ""); Post(new { type = "memCheck", startup, result = r }); });
+        });
     }
 
     // ================================================================= timers, shutdown

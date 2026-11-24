@@ -249,6 +249,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>CPU (system / app)</td><td>Whole-PC CPU use, and StreamScope's own (including its browser and FFmpeg processes).</td></tr>
 <tr><td>GPU (3D / decode)</td><td>Busiest 3D engine and video-decode engine; StreamScope's share.</td></tr>
 <tr><td>Memory</td><td>Memory in use and StreamScope's share.</td></tr>
+<tr><td>Memory check</td><td>Runs when StreamScope starts and when you press <b>Check memory</b>: available memory and the six programs using the most (grouped, with process counts). Low means under 15 % or under 2 GB free; StreamScope then shows a warning at start, and during a session the <i>Memory low</i> alert (PC category) fires after 10 s and logs the biggest users. To free memory, close programs you don't need. StreamScope deliberately doesn't "clean" RAM: trimming other programs' memory only pushes it to the page file and makes them stutter when used again.</td></tr>
 <tr><td>Network adapter / Adapter traffic</td><td>Link type and speed; all traffic received by the adapter vs the stream. Much more than the stream = other downloads compete.</td></tr>
 <tr><td>Wi-Fi</td><td>Signal %, RSSI (dBm), link rate and network name. Below 45 % causes loss.</td></tr>
 <tr><td>Performance mode</td><td>Which performance settings are active.</td></tr>

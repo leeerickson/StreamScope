@@ -27,7 +27,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 // ============================================================ extra stats cards
 const PRO_SECTIONS = [
-  ['This PC', ['CPU (system / app)', 'GPU (3D / decode)', 'Memory', 'Network adapter', 'Adapter traffic', 'Wi-Fi', 'Performance mode', 'Bottleneck']],
+  ['This PC', ['CPU (system / app)', 'GPU (3D / decode)', 'Memory', 'Memory check', 'Network adapter', 'Adapter traffic', 'Wi-Fi', 'Performance mode', 'Bottleneck']],
   ['SRT link', ['SRT state', 'SRT round trip', 'Link capacity (est.)', 'Receive rate', 'Lost / recovered (60 s)', 'Unrecoverable drops', 'Late packets', 'Receive buffer', 'Negotiated latency', 'Decryption']],
   ['Transport stream', ['TS analysis', '1.1 Sync', '1.3 PAT', '1.4 Continuity', '1.5 PMT', '1.6 PID missing', '2.1 Transport error', '2.2 CRC', '2.3 PCR repetition', 'PCR discontinuity', 'PCR arrival jitter', 'Mux rate / null', 'PIDs']],
   ['Encoding', ['Codec / profile / level', 'Pixel format', 'Color', 'HDR', 'Scan', 'GOP (keyframe interval)', 'Rate control', 'A/V offset (mux)', 'Encoder QP', 'Format changes']],
@@ -44,6 +44,13 @@ function buildProCards() {
     if (t === 'Audio compliance') $('#pane-audio').insertBefore(sec, $('#audioRows').closest('.card'));
     else pane.appendChild(sec);
     sec.querySelectorAll('dd').forEach(dd => rowEls[dd.dataset.k] = dd);
+    if (t === 'This PC') {
+      // memory check: the biggest memory users and a button to look again (closing programs is what frees memory)
+      const box = document.createElement('div'); box.className = 'memcheck';
+      box.innerHTML = `<button class="btn ghost small" id="btnMemCheck" title="See how much memory is available and which programs use the most">Check memory</button><ol class="memtop" id="memTop"></ol>`;
+      sec.appendChild(box);
+      box.querySelector('#btnMemCheck').onclick = () => { send({ type: 'memCheck' }); box.querySelector('#btnMemCheck').textContent = 'Checking…'; };
+    }
   }
   // goniometer + spectrum
   const sc = document.createElement('section');
@@ -115,6 +122,7 @@ if (host) host.addEventListener('message', e => {
   const m = e.data;
   if (m.id && m.id !== 'main') return;
   switch (m.type) {
+    case 'memCheck': showMemCheck(m.result, m.startup); break;
     case 'sysStats': pro.pc = m.pc; pro.perfState = m.perf; if (pro.session) pro.session.cpu.push(m.pc.cpuSystem || 0); renderPcMini(m.pc); break;
     case 'clipSaved': clipSaved(m.file); break;
     case 'fileSaved':
@@ -525,6 +533,8 @@ const RULES = [
   { id: 'ts', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `Transport stream errors: ${t.ccErrors} continuity, ${t.patErrors + t.pmtErrors} PAT/PMT, ${t.syncLoss} sync in 10 s`; },
     test: s => { if (!s.ts) return false; const t = tsSum(10); return t.ccErrors + t.patErrors + t.pmtErrors + t.syncLoss + t.teiErrors > 0; } },
   { id: 'captions', cat: 'captions', sev: 'warn', onset: 0, text: () => 'Captions missing while audio is present', test: () => captions.gapAlert() },
+  { id: 'mem', cat: 'pc', sev: 'warn', onset: 10, text: () => `Memory low (${Math.round(100 - pro.pc.memLoad)}% available)`,
+    test: () => { const pc = pro.pc; if (!pc || !pc.memTotalGb) return false; const pct = 100 - pc.memLoad; return pct < 15 || pc.memTotalGb * pct / 100 < 2; } },
   { id: 'cpu', cat: 'pc', sev: 'warn', onset: 10, text: () => `PC overloaded (CPU ${Math.round(pro.pc.cpuSystem)}%)`, test: () => pro.pc && pro.pc.cpuSystem > 92 },
   { id: 'wifi', cat: 'pc', sev: 'warn', onset: 10, text: () => `Weak Wi-Fi signal (${pro.pc.wifiSignal}%)`, test: () => pro.pc && pro.pc.wifiSignal != null && pro.pc.wifiSignal < 35 },
   { id: 'health', cat: 'video', sev: 'bad', onset: 10, text: () => `Stream health low (${metrics.score})`, test: () => metrics.score != null && metrics.score < 45 }
@@ -552,6 +562,7 @@ function evaluateAlerts(s) {
 }
 function raiseAlert(r) {
   let text = r.text();
+  if (r.id === 'mem') send({ type: 'memCheck' });   // log which programs are using the memory
   pro.session && pro.session.alerts++;
   const ev = addEvent(r.sev, text, { thumb: true, rule: r.id, noLog: r.id === 'silence' || r.id === 'captions' });
   const now = Date.now();
@@ -1014,6 +1025,19 @@ ${charts ? `<div class="appendix"><h2>Appendix · last 2 minutes</h2><div class=
 }
 
 // ============================================================ toast: confirms saves, with a button to show the file
+/** Result of a memory check from the host (at start, from the button, or when the low-memory alert fires). */
+function showMemCheck(r, startup) {
+  if (!r) return;
+  pro.mem = { ...r, t: Date.now() };
+  const btn = $('#btnMemCheck'); if (btn) btn.textContent = 'Check memory';
+  const size = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+  setRow('Memory check', `${r.low ? 'Low' : 'OK'}: ${r.availGb.toFixed(1)} GB of ${Math.round(r.totalGb)} GB free (${Math.round(r.availPct)}%) · checked ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+    r.low ? 'bad' : 'good', 'Available memory when last checked. Closing programs you don\'t need is what frees memory.');
+  const ol = $('#memTop');
+  if (ol) ol.innerHTML = (r.top || []).map(a => `<li><span>${esc(a.name)}${a.count > 1 ? ` <span class="muted">×${a.count}</span>` : ''}${a.ours && !/StreamScope/.test(a.name) ? ' <span class="muted">(StreamScope)</span>' : ''}</span><b>${size(a.mb)}</b></li>`).join('');
+  if (r.low && startup) toast(`Memory is low: ${r.availGb.toFixed(1)} GB free. See This PC → Memory check for the programs using the most.`, null, true);
+}
+
 function toast(text, file, bad) {
   let box = $('#toasts');
   if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; document.body.appendChild(box); }

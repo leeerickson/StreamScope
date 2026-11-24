@@ -662,3 +662,13 @@ body:not(.no-issue-hl) .card:has(dd.bad), body:not(.no-issue-hl) .kpi.issue-bad,
   background-image: linear-gradient(color-mix(in srgb, var(--critical) 9%, transparent), color-mix(in srgb, var(--critical) 9%, transparent));
 }
 body:not(.no-issue-hl) .card:has(dd.bad) > h3 { color: var(--critical); }
+
+/* This PC → memory check */
+.memcheck { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.memcheck .btn { align-self: flex-start; }
+.memtop { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.memtop:empty { display: none; }
+.memtop li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; border-bottom: 1px solid var(--grid); }
+.memtop li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.memtop li b { white-space: nowrap; }
+.memtop li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

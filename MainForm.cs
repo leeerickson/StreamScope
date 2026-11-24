@@ -260,6 +260,7 @@ public sealed class MainForm : Form
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
+                    if (firstLoad) RunMemCheck(startup: true);
                     if (firstLoad) PageLog("WebRTC video decoding: " + (_webRtcSwAtStart ? "software" : "hardware (graphics card)"));
                     break;
                 case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
@@ -309,6 +310,7 @@ public sealed class MainForm : Form
                     PageLog(on ? "High-performance GPU preference set (takes effect after restarting StreamScope)" : "GPU preference cleared (Windows decides)");
                     break;
                 }
+                case "memCheck": RunMemCheck(startup: false); break;
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
@@ -345,6 +347,18 @@ public sealed class MainForm : Form
     }
 
     private bool _initSent, _smooth, _deint, _webRtcSwAtStart;
+
+    /// <summary>Memory check (at start and from This PC → Check memory): logs available memory and the biggest users.</summary>
+    private void RunMemCheck(bool startup)
+    {
+        var pids = HelperPids().ToList();
+        Task.Run(() => MemoryCheck.Run(null, pids)).ContinueWith(t => Ui(() =>
+        {
+            if (t.IsFaulted) { Diagnostics.Write("memory check failed: " + t.Exception?.GetBaseException().Message); return; }
+            PageLog(MemoryCheck.Describe(t.Result), t.Result.Low ? "warn" : "");
+            Post(new { type = "memCheck", startup, result = t.Result });
+        }));
+    }
 
     private void ReportPreviousCrash(Diagnostics.Marker c)
     {
