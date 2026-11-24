@@ -61,6 +61,7 @@ public sealed class MacHost
         if (File.Exists(icon)) _win.SetIconFile(icon);
         new Thread(SendLoop) { IsBackground = true, Name = "page messages" }.Start();
         _sys = new MacSystemMonitor(HelperPids);
+        Diagnostics.StartMemoryLog();
         _sysTimer = new Timer(_ => { lock (_gate) SysTick(); }, null, 2000, 2000);
         _ffTimer = new Timer(_ => { lock (_gate) FfTick(); }, null, 1000, 1000);
         _win.WaitForClose();
@@ -213,7 +214,8 @@ public sealed class MacHost
         {
             TranscodeVideo = transcode,
             SrtLatencyMs = (int?)srt?["latency"], SrtPassphrase = (string)srt?["passphrase"], SrtKeyLength = (int?)srt?["keyLength"] ?? 0, SrtStreamId = (string)srt?["streamId"],
-            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion)
+            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion),
+            Light = id != "main"
         };
         if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase))
             PageLog("SRT link statistics need libsrt, which the Mac version doesn't include yet; FFmpeg receives SRT if its build supports it", "warn");
@@ -413,6 +415,7 @@ public sealed class MacHost
         string safe = Regex.Replace(reason ?? "clip", @"[^A-Za-z0-9_-]+", "_");
         string file = Path.Combine(dir, $"{FilePrefix("clip")}_{DateTime.Now:yyyyMMdd_HHmmss}_{safe}.ts");
         s.Engine.Ring.SaveClip(file, 10);
+        _ = Task.Run(() => TsRecorder.PruneClips(dir));
         Post(new { type = "clipSaved", id, file });
         PageLog("Clip saved (last 30 s + next 10 s): " + file);
     }

@@ -81,9 +81,9 @@ public sealed class CcExtractor
             _pesPts = pts;
             if (FirstVideoDts < 0 && pts >= 0) FirstVideoDts = dts >= 0 ? dts : pts;
             int hdr = p + 9 + b[p + 8];
-            for (int k = hdr; k < end; k++) _pes.Add(b[k]);
+            if (hdr < end) _pes.AddRange(new ReadOnlySpan<byte>(b, hdr, end - hdr));   // bulk copy, not byte by byte
         }
-        else if (_pesPts >= 0) for (int k = p; k < end; k++) _pes.Add(b[k]);
+        else if (_pesPts >= 0) _pes.AddRange(new ReadOnlySpan<byte>(b, p, end - p));
         if (_pes.Count > 4_000_000) _pes.Clear();
     }
 

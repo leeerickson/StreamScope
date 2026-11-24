@@ -21,6 +21,8 @@ internal static class Program
     private const string VlcVersion = "3.0.21";
 
     public static bool WatchMode;
+    private static bool _dialogOpen;
+    private static DateTime _lastDialog = DateTime.MinValue;
 
     [STAThread]
     private static void Main(string[] args)
@@ -33,7 +35,11 @@ internal static class Program
         Application.ThreadException += (_, e) =>
         {
             string f = Diagnostics.WriteCrashFile("UI thread exception", e.Exception);
-            MessageBox.Show(e.Exception.Message + "\n\nDetails saved to:\n" + f, "StreamScope error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            // unattended PCs: one dialog at a time and at most every 10 minutes; the rest only go to the log
+            if (_dialogOpen || DateTime.UtcNow - _lastDialog < TimeSpan.FromMinutes(10)) return;
+            _dialogOpen = true; _lastDialog = DateTime.UtcNow;
+            try { MessageBox.Show(e.Exception.Message + "\n\nDetails saved to:\n" + f, "StreamScope error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            finally { _dialogOpen = false; }
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

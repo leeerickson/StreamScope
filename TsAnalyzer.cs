@@ -257,6 +257,10 @@ public sealed class TsAnalyzer
             // PID error: an elementary stream announced in the PMT not seen for 5 s
             foreach (var p in _pids.Values)
                 if ((p.Kind == "video" || p.Kind == "audio") && p.Packets > 0 && now - p.LastSeen > 5) { PidErrors++; p.LastSeen = now; }
+            // forget PIDs not seen for a minute that aren't announced streams (corrupt packets create random PIDs,
+            // which would otherwise pile up and be serialised every second for hours)
+            foreach (var stale in _pids.Values.Where(p => p.Kind is not ("video" or "audio" or "PAT" or "PMT") && now - p.LastSeen > 60).Select(p => p.Id).ToList())
+                _pids.Remove(stale);
             // PAT absent for over a second while the stream itself moved on (not just paused)
             if (_lastPatWall >= 0 && now - _lastPatWall > 1.0 && StreamTime(now) - _lastPat > 1.0) { PatErrors++; _lastPatWall = now; _lastPat = StreamTime(now); }
 
@@ -347,8 +351,16 @@ public sealed class TsRing
 
     public void Add(byte[] buf, int len)
     {
+        if (_seconds <= 0) return;   // ring disabled (Multiview tiles never save clips)
         var copy = new byte[len];
         Buffer.BlockCopy(buf, 0, copy, 0, len);
+        AddOwned(copy);
+    }
+    /// <summary>Adds a chunk the caller won't modify again (no extra copy).</summary>
+    public void AddOwned(byte[] copy)
+    {
+        if (_seconds <= 0) return;
+        int len = copy.Length;
         double now = _clock.Elapsed.TotalSeconds;
         lock (_lock)
         {

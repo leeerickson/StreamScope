@@ -41,7 +41,7 @@ public sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer _vlcTimer = new() { Interval = 1000 };
 
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = true, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) };   // picks up DNS changes on long runs
     private readonly Dictionary<string, string> _whepResources = new();
     private SystemMonitor _sys;
     private readonly System.Windows.Forms.Timer _sysTimer = new() { Interval = 2000 };
@@ -145,6 +145,7 @@ public sealed class MainForm : Form
         };
         core.Navigate($"https://{HostName}/index.html");
         StartSystemMonitor();
+        Diagnostics.StartMemoryLog();
     }
 
     /// <summary>Copies the embedded web UI to %LOCALAPPDATA% so WebView2 can serve it.</summary>
@@ -267,6 +268,7 @@ public sealed class MainForm : Form
                 case "state":
                     Diagnostics.SetState((string)m["action"], (string)m["engine"], (bool?)m["tap"]);
                     Performance.UpdatePlaying((string)m["action"] != "idle" || _ffs.Count > 0);
+                    if (_sys != null) _sys.Playing = (string)m["action"] != "idle" || _ffs.Count > 0;
                     if (Performance.Enabled) { RefreshWebPids(); Performance.ApplyToProcesses(HelperPids()); }
                     break;
                 case "saveSettings":
@@ -687,14 +689,23 @@ public sealed class MainForm : Form
     private static string _ffVersion;
     private bool _srtStats = true;
 
+    /// <summary>Per view: bumped by every FfPlay/FfStop, so a start that is still awaiting (FFmpeg unpack, SRT connect)
+    /// can tell it was superseded and back out instead of leaving a second session running.</summary>
+    private readonly Dictionary<string, int> _ffGen = new();
+    private int BumpGen(string id) { int g = (_ffGen.TryGetValue(id, out var v) ? v : 0) + 1; _ffGen[id] = g; return g; }
+    private bool Stale(string id, int gen) => !_ffGen.TryGetValue(id, out var v) || v != gen;
+
     private async Task FfPlay(string id, string url, JsonNode srt, bool transcode)
     {
         FfStop(id);
+        int gen = BumpGen(id);
         if (id == "main") VlcStop();
         PageLog(id == "main" ? "Starting FFmpeg…" : $"[{id}] starting FFmpeg…");
         string exe = await Task.Run(EnsureFfmpeg);
+        if (Stale(id, gen)) return;
         if (exe == null) { Post(new { type = "ffUnavailable", id, reason = "ffmpeg.exe is not available" }); return; }
         _ffVersion ??= await Task.Run(() => FfmpegVersion(exe));
+        if (Stale(id, gen)) return;
         var opts = new FfmpegEngine.Options
         {
             TranscodeVideo = transcode,
@@ -702,7 +713,8 @@ public sealed class MainForm : Form
             SrtPassphrase = (string)srt?["passphrase"],
             SrtKeyLength = (int?)srt?["keyLength"] ?? 0,
             SrtStreamId = (string)srt?["streamId"],
-            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion)
+            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion),
+            Light = id != "main"   // Multiview tiles
         };
         var session = new FfSession { Id = id, Url = url };
 
@@ -711,6 +723,7 @@ public sealed class MainForm : Form
         if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase) && _srtStats)
         {
             string dllDir = await Task.Run(EnsureSrtLibrary);
+            if (Stale(id, gen)) return;
             if (dllDir != null && SrtReceiver.TryLoad(dllDir))
             {
                 var rx = new SrtReceiver();
@@ -721,6 +734,7 @@ public sealed class MainForm : Form
                         LatencyMs = opts.SrtLatencyMs ?? 1000, Passphrase = opts.SrtPassphrase, KeyLength = opts.SrtKeyLength, StreamId = opts.SrtStreamId
                     };
                     await Task.Run(() => rx.Connect(url, so));
+                    if (Stale(id, gen)) { rx.Dispose(); return; }   // stopped or restarted while connecting
                     session.Srt = rx;
                     opts.InputFromStdin = true;
                     PageLog($"{(id == "main" ? "" : $"[{id}] ")}SRT connected (libsrt): link statistics enabled");
@@ -742,13 +756,17 @@ public sealed class MainForm : Form
         if (IsHttpHls(url))
         {
             var (ps, local) = HlsRelay.Open(url);
-            ps.CueTag = (tag, _) => eng.Metadata.PlaylistTag(tag);
-            ps.SegmentData = eng.Metadata.Feed;
+            // ad markers / ID3 are only shown for the main player; relay requests can run in parallel, so serialise
+            if (id == "main")
+            {
+                ps.CueTag = (tag, _) => { lock (eng.Metadata) eng.Metadata.PlaylistTag(tag); };
+                ps.SegmentData = (b, n) => { lock (eng.Metadata) eng.Metadata.Feed(b, n); };
+            }
             session.Proxy = ps;
             input = local;
         }
         try { eng.Start(exe, input, opts); }
-        catch (Exception ex) { eng.Dispose(); session.Srt?.Dispose(); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
+        catch (Exception ex) { eng.Dispose(); session.Srt?.Dispose(); if (session.Proxy != null) HlsRelay.Close(session.Proxy); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
         if (session.Proxy != null) _ = Task.Delay(4000).ContinueWith(_ => Ui(() => { if (!session.Stopped && session.Proxy.Variant != null) PageLog($"HLS quality: {session.Proxy.Variant}"); }));
         session.Engine = eng;
         if (session.Srt != null)
@@ -760,7 +778,15 @@ public sealed class MainForm : Form
             });
         }
         session.Probe = NetProbe.TryCreate(url);
+        if (_ffs.ContainsKey(id)) FfStop(id, keepGen: true);   // never two sessions for one view
         _ffs[id] = session;
+        RefreshFfPids();
+        // a recording that was waiting for this stream to come back carries on in the new session
+        if (id == "main" && _recMode == "tee" && _rec != null)
+        {
+            eng.Recorder = _rec;
+            if (_recOrphanSince != null) { _recOrphanSince = null; PageLog("Recording continues after the reconnect"); }
+        }
         if (id == "main") Diagnostics.SetState("FFmpeg playing " + url, "ffmpeg", false);
         Performance.UpdatePlaying(true);
         if (Performance.Enabled) Performance.ApplyToProcesses(HelperPids());
@@ -798,22 +824,32 @@ public sealed class MainForm : Form
         }
     }
 
-    private void FfStop(string id = null)
+    private void FfStop(string id = null, bool keepGen = false)
     {
-        var ids = id == null ? _ffs.Keys.ToList() : new List<string> { id };
+        var ids = id == null ? _ffs.Keys.Union(_ffGen.Keys).ToList() : new List<string> { id };
         foreach (var k in ids)
         {
+            if (!keepGen) BumpGen(k);   // cancels a start that is still awaiting
             if (!_ffs.Remove(k, out var s)) continue;
             s.Stopped = true;
             s.Probe?.Dispose();
             if (s.Proxy != null) HlsRelay.Close(s.Proxy);
-            if (k == "main" && _recMode == "tee") RecStop("the stream stopped");
+            if (k == "main" && _recMode == "tee")
+            {
+                // Usually a reconnect: keep the recording open and hand it to the next session. Pressing Stop sends
+                // recStop separately; if no stream comes back within 30 s, the recording is closed.
+                if (s.Engine != null) s.Engine.Recorder = null;
+                var mark = _recOrphanSince = DateTime.Now;
+                _ = Task.Delay(30000).ContinueWith(_ => Ui(() => { if (_recMode == "tee" && _recOrphanSince == mark) RecStop("the stream didn't come back within 30 s"); }));
+            }
             var srt = s.Srt; var eng = s.Engine;
             Task.Run(() => { try { srt?.Dispose(); } catch { } try { eng?.Dispose(); } catch { } });
             if (k == "main") Diagnostics.SetState("idle", "", false);
         }
+        RefreshFfPids();
         if (_ffs.Count == 0) _ffTimer.Stop();
     }
+    private DateTime? _recOrphanSince;
 
     // ================================================================= HLS relay + recording
     private static HlsProxy _hlsRelay;
@@ -842,6 +878,7 @@ public sealed class MainForm : Form
         {
             _rec = new TsRecorder(() => Path.Combine(_recDir, stamp() + ".ts"), split);
             _rec.FileClosed = f => Ui(() => Post(new { type = "fileSaved", prefix = "recording", file = f }));
+            _rec.Failed = err => Ui(() => { if (_recMode == "tee") { PageLog("Recording stopped: couldn't write the file (" + err + ")", "err"); RecStop("write error"); } });
             s.Engine.Recorder = _rec;
             _recMode = "tee"; _recFile = _rec.CurrentFile;
         }
@@ -862,33 +899,53 @@ public sealed class MainForm : Form
                 var srt = m["srt"];
                 input = FfmpegEngine.BuildInputUrl(url, new FfmpegEngine.Options { SrtLatencyMs = (int?)srt?["latency"], SrtPassphrase = (string)srt?["passphrase"], SrtKeyLength = (int?)srt?["keyLength"] ?? 0, SrtStreamId = (string)srt?["streamId"] });
             }
-            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardError = true };
-            foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-i", input, "-map", "0:v?", "-map", "0:a?", "-c", "copy" }) psi.ArgumentList.Add(a);
-            if (split > 0)
+            // each (re)start writes a new file, so a restart after a dropout never overwrites what was recorded
+            _recStartProc = () =>
             {
-                _recFile = Path.Combine(_recDir, FilePrefix("rec") + "_%Y%m%d_%H%M%S.ts");
-                foreach (var a in new[] { "-f", "segment", "-segment_time", (split * 60).ToString(), "-reset_timestamps", "1", "-strftime", "1", _recFile }) psi.ArgumentList.Add(a);
-            }
-            else
-            {
-                _recFile = Path.Combine(_recDir, stamp() + ".ts");
-                foreach (var a in new[] { "-f", "mpegts", _recFile }) psi.ArgumentList.Add(a);
-            }
-            try
-            {
-                _recProc = System.Diagnostics.Process.Start(psi);
-                _recProc.EnableRaisingEvents = true;
-                var p = _recProc;
-                _recProc.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Diagnostics.Write("recorder: " + e.Data); };
-                _recProc.BeginErrorReadLine();
-                _recProc.Exited += (_, _) => Ui(() => { if (_recProc == p && _recMode == "proc") { PageLog("Recording stopped: the recorder lost the stream", "warn"); RecStop(null); } });
-            }
+                var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardError = true };
+                foreach (var a in new[] { "-hide_banner", "-loglevel", "error", "-i", input, "-map", "0:v?", "-map", "0:a?", "-c", "copy" }) psi.ArgumentList.Add(a);
+                if (split > 0)
+                {
+                    _recFile = Path.Combine(_recDir, FilePrefix("rec") + "_%Y%m%d_%H%M%S.ts");
+                    foreach (var a in new[] { "-f", "segment", "-segment_time", (split * 60).ToString(), "-reset_timestamps", "1", "-strftime", "1", _recFile }) psi.ArgumentList.Add(a);
+                }
+                else
+                {
+                    _recFile = Path.Combine(_recDir, stamp() + ".ts");
+                    foreach (var a in new[] { "-f", "mpegts", _recFile }) psi.ArgumentList.Add(a);
+                }
+                var p = System.Diagnostics.Process.Start(psi);
+                ChildJob.Track(p);
+                p.EnableRaisingEvents = true;
+                p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Diagnostics.Write("recorder: " + e.Data); };
+                p.BeginErrorReadLine();
+                p.Exited += (_, _) => Ui(() =>
+                {
+                    if (_recProc != p || _recMode != "proc") return;
+                    // lost the stream: try again (new file) with a growing pause, for as long as the user is recording
+                    _recRetries++;
+                    int wait = Math.Min(60, 5 * _recRetries);
+                    PageLog($"The recorder lost the stream; trying again in {wait} s (a new file is started)", "warn");
+                    _ = Task.Delay(wait * 1000).ContinueWith(_ => Ui(() =>
+                    {
+                        if (_recMode != "proc" || _recProc != p) return;
+                        try { _recProc = _recStartProc(); PageLog("Recording resumed: " + (split > 0 ? _recDir : _recFile)); }
+                        catch (Exception ex) { PageLog("Recording couldn't restart: " + ex.Message, "err"); RecStop(null); }
+                    }));
+                });
+                return p;
+            };
+            try { _recRetries = 0; _recProc = _recStartProc(); }
             catch (Exception ex) { PageLog("Recording failed to start: " + ex.Message, "err"); _recProc = null; Post(new { type = "recStatus", on = false }); return; }
             _recMode = "proc";
         }
         PageLog($"Recording to {(_recMode == "proc" && split > 0 ? _recDir : _recFile)}" + (split > 0 ? $" (new file every {split} min)" : ""));
         PostRecStatus();
     }
+
+    private Func<System.Diagnostics.Process> _recStartProc;
+    private DateTime _recSizeAt; private long _recSizeBytes;
+    private int _recRetries;
 
     private void RecChunk(string b64)
     {
@@ -903,13 +960,14 @@ public sealed class MainForm : Form
         _recMode = null;
         try
         {
-            if (mode == "tee") { foreach (var s in _ffs.Values) if (s.Engine?.Recorder == _rec) s.Engine.Recorder = null; _rec?.Dispose(); file = _rec?.CurrentFile ?? file; _rec = null; }
+            if (mode == "tee") { _recOrphanSince = null; foreach (var s in _ffs.Values) if (s.Engine?.Recorder == _rec) s.Engine.Recorder = null; _rec?.Dispose(); file = _rec?.CurrentFile ?? file; _rec = null; }
             else if (mode == "webm") { _recWebm?.Dispose(); _recWebm = null; }
             else if (mode == "proc")
             {
                 var p = _recProc; _recProc = null;
                 if (_recProxy != null) { var rp = _recProxy; _recProxy = null; Task.Delay(3000).ContinueWith(_ => HlsRelay.Close(rp)); }
-                Task.Run(() => { try { p.StandardInput.Write('q'); p.StandardInput.Flush(); if (!p.WaitForExit(5000)) p.Kill(); } catch { } try { p.Dispose(); } catch { } });
+                void finish() { try { p.StandardInput.Write('q'); p.StandardInput.Flush(); if (!p.WaitForExit(5000)) p.Kill(); } catch { } try { p.Dispose(); } catch { } }
+                if (p != null) { if (_exiting || reason == "closing") finish(); else Task.Run(finish); }
                 if (file != null && file.Contains('%')) file = dir;
             }
         }
@@ -928,7 +986,16 @@ public sealed class MainForm : Form
             if (_recMode == "tee" && _rec != null) { bytes = _rec.Bytes; file = _rec.CurrentFile; }
             else if (_recMode == "webm") bytes = _recWebmBytes;
             else if (_recDir != null)
-                foreach (var f in new DirectoryInfo(_recDir).GetFiles(FilePrefix("rec") + "_*")) if (f.LastWriteTime >= _recT0.AddSeconds(-2)) bytes += f.Length;
+            {
+                // scanning the folder (possibly a network share) every 2 s is costly: refresh the size every 10 s
+                if ((DateTime.Now - _recSizeAt).TotalSeconds >= 10)
+                {
+                    long b = 0;
+                    foreach (var f in new DirectoryInfo(_recDir).GetFiles(FilePrefix("rec") + "_*")) if (f.LastWriteTime >= _recT0.AddSeconds(-2)) b += f.Length;
+                    _recSizeBytes = b; _recSizeAt = DateTime.Now;
+                }
+                bytes = _recSizeBytes;
+            }
         }
         catch { }
         Post(new { type = "recStatus", on = true, mode = _recMode, file, bytes, seconds = (int)(DateTime.Now - _recT0).TotalSeconds });
@@ -942,6 +1009,7 @@ public sealed class MainForm : Form
         string safe = Regex.Replace(reason ?? "clip", @"[^A-Za-z0-9_-]+", "_");
         string file = Path.Combine(dir, $"{FilePrefix("clip")}_{DateTime.Now:yyyyMMdd_HHmmss}_{safe}.ts");
         s.Engine.Ring.SaveClip(file, 10);
+        _ = Task.Run(() => { int n = TsRecorder.PruneClips(dir); if (n > 0) Ui(() => PageLog($"Deleted {n} old clip(s) to keep the clips folder under 300 files / 3 GB")); });
         Post(new { type = "clipSaved", id, file });
         PageLog("Clip saved (last 30 s + next 10 s): " + file);
     }
@@ -969,11 +1037,14 @@ public sealed class MainForm : Form
     /// <summary>Process ids of WebView2 and FFmpeg helpers (for Performance mode and CPU stats).</summary>
     private IEnumerable<int> HelperPids()
     {
-        var list = new List<int>();
-        foreach (var s in _ffs.Values) { int p = s.Engine?.ProcessId ?? 0; if (p > 0) list.Add(p); }
+        // called from the system monitor's thread too: read snapshots, never the live session dictionary
+        var list = new List<int>(_ffPids);
         list.AddRange(_webPids);
         return list;
     }
+    private volatile int[] _ffPids = Array.Empty<int>();
+    /// <summary>UI thread only: publishes the FFmpeg process ids for other threads.</summary>
+    private void RefreshFfPids() => _ffPids = _ffs.Values.Select(x => x.Engine?.ProcessId ?? 0).Where(p => p > 0).ToArray();
     private volatile int[] _webPids = Array.Empty<int>();
 
     private void RefreshWebPids()
@@ -1111,6 +1182,7 @@ public sealed class MainForm : Form
     {
         base.OnResize(e);
         if (_minToTray && WindowState == FormWindowState.Minimized && Visible) HideToTray(null);
+        UpdateWinState();
     }
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -1287,6 +1359,9 @@ public sealed class MainForm : Form
         {
             if (++n % 5 == 1) { RefreshWebPids(); if (Performance.Enabled) Performance.ApplyToProcesses(HelperPids()); }
             PostRecStatus();
+            // status page pictures are only worth making while someone has the page open
+            bool viewers = _status != null && DateTime.UtcNow - _status.LastRequest < TimeSpan.FromSeconds(30);
+            if (viewers != _statusViewers) { _statusViewers = viewers; Post(new { type = "remoteViewers", active = viewers }); }
             Post(new
             {
                 type = "sysStats", pc = _sys.Last,
@@ -1384,6 +1459,19 @@ public sealed class MainForm : Form
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
+
+    // Minimised or hidden in the tray: tell the page (it stops drawing meters/scopes/graphs; monitoring and alerts
+    // carry on) and let the browser trim its memory.
+    private bool _winHidden, _statusViewers;
+    private void UpdateWinState()
+    {
+        bool hidden = WindowState == FormWindowState.Minimized || !Visible;
+        if (hidden == _winHidden) return;
+        _winHidden = hidden;
+        Post(new { type = "winState", hidden });
+        try { if (_web.CoreWebView2 != null) _web.CoreWebView2.MemoryUsageTargetLevel = hidden ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; } catch { }
+    }
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); UpdateWinState(); }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {

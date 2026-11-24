@@ -18,6 +18,7 @@ public sealed class TsRecorder : IDisposable
     public long Bytes { get; private set; }
     public DateTime Started { get; } = DateTime.Now;
     public int Files { get; private set; }
+    public Action<string> Failed;   // raised when writing fails (disk full, share gone) and the recording stopped
     public Action<string> FileClosed;
 
     public TsRecorder(Func<string> nextPath, int splitMinutes)
@@ -34,7 +35,19 @@ public sealed class TsRecorder : IDisposable
         _fileStart = DateTime.Now; Files++;
     }
 
+    // Writes happen on the recorder's own thread: a slow disk or network share must not hold up the stream.
+    private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _queue = new(2000);   // ~128 MB at most
+    private Thread _writer;
+    private volatile bool _overflow;
+    /// <summary>Queues data for writing (called on the stream thread; never blocks).</summary>
     public void Feed(byte[] buf, int len)
+    {
+        if (_overflow || _queue.IsAddingCompleted) return;
+        if (_writer == null) lock (_lock) if (_writer == null) { _writer = new Thread(() => { foreach (var c in _queue.GetConsumingEnumerable()) Write(c, c.Length); }) { IsBackground = true, Name = "recorder" }; _writer.Start(); }
+        var copy = new byte[len]; Buffer.BlockCopy(buf, 0, copy, 0, len);
+        if (!_queue.TryAdd(copy)) { _overflow = true; try { Failed?.Invoke("the disk can't keep up with the stream"); } catch { } }
+    }
+    private void Write(byte[] buf, int len)
     {
         lock (_lock)
         {
@@ -55,9 +68,10 @@ public sealed class TsRecorder : IDisposable
                 while (i + 188 <= len) { WritePacket(buf, i); i += 188; }
                 if (i < len) { Buffer.BlockCopy(buf, i, _carry, 0, len - i); _carryLen = len - i; }
             }
-            catch { Close(); }
+            catch (Exception ex) { Close(); try { Failed?.Invoke(ex.Message); } catch { } }   // disk full, share gone…
         }
     }
+
 
     private void WritePacket(byte[] b, int o)
     {
@@ -78,7 +92,13 @@ public sealed class TsRecorder : IDisposable
         FileClosed?.Invoke(CurrentFile);
     }
 
-    public void Dispose() { lock (_lock) Close(); }
+    public void Dispose()
+    {
+        // finish writing what is queued (bounded wait), then close the file
+        try { _queue.CompleteAdding(); } catch { }
+        try { _writer?.Join(5000); } catch { }
+        lock (_lock) Close();
+    }
 
     /// <summary>Deletes recordings older than <paramref name="days"/> in <paramref name="root"/> and its subfolders.</summary>
     public static int Cleanup(string root, int days)
@@ -93,6 +113,25 @@ public sealed class TsRecorder : IDisposable
             if (ext is not (".ts" or ".webm" or ".mp4")) continue;
             try { if (File.GetLastWriteTime(f) < cutoff) { File.Delete(f); n++; } } catch { }
         }
+        return n;
+    }
+
+    /// <summary>Keeps a clips folder within limits (newest kept): at most <paramref name="maxFiles"/> clips and
+    /// <paramref name="maxBytes"/> in total. Auto-clips on every alert would otherwise fill the disk over days.</summary>
+    public static int PruneClips(string dir, int maxFiles = 300, long maxBytes = 3L << 30)
+    {
+        int n = 0;
+        try
+        {
+            var files = new DirectoryInfo(dir).GetFiles("*.ts").OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+            long total = 0;
+            for (int i = 0; i < files.Count; i++)
+            {
+                total += files[i].Length;
+                if (i >= maxFiles || total > maxBytes) { try { files[i].Delete(); n++; } catch { } }
+            }
+        }
+        catch { }
         return n;
     }
 }

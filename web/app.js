@@ -36,6 +36,23 @@ const level = (v, good, warn) => v == null ? '' : v <= good ? 'good' : v <= warn
 // page whenever anything changed since the last read; charts and meters asked many times per frame, which
 // cost a large share of the UI thread and made playback uneven. The cache is cleared when the theme changes.
 const _cssv = new Map();
+// ============================================================ UI pause
+// Drawing (meters, scopes, video scopes, graphs, CSS animations) stops while nobody can see it: the page hidden, the
+// window minimised or in the tray (the host tells us), or Multiview covering the main page. Monitoring, metrics,
+// graph data and alerts carry on; the graphs redraw on return.
+const ui = { winHidden: false, wasPaused: false };
+function uiPaused() { return document.hidden || ui.winHidden || document.body.classList.contains('mv'); }
+function updateUiPaused() {
+  // animations freeze only when nothing can be seen (Multiview is on this page and keeps its own animations)
+  document.documentElement.classList.toggle('ui-paused', document.hidden || ui.winHidden);
+  const p = uiPaused();
+  if (p === ui.wasPaused) return;
+  ui.wasPaused = p;
+  if (!p && typeof charts !== 'undefined') Object.values(charts).forEach(c => { try { c.draw(); } catch { } });
+}
+document.addEventListener('visibilitychange', updateUiPaused);
+setInterval(updateUiPaused, 1000);   // also catches Multiview opening/closing
+
 function cssv(name) {
   let v = _cssv.get(name);
   if (v === undefined) { v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); _cssv.set(name, v); }
@@ -110,7 +127,7 @@ class Chart {
       if (d.length > this.cap) d.shift();
     });
     this.renderLegend();
-    if (sizeOf(this.canvas).w > 0) this.draw();
+    if (sizeOf(this.canvas).w > 0 && !uiPaused()) this.draw();   // data keeps coming; drawing waits until visible
   }
   clear() { this.data = this.series.map(() => []); this.renderLegend(); this.draw(); }
   renderLegend() {
@@ -365,14 +382,16 @@ function setRow(k, text, lvl = '', title) {
   const dd = rowEls[k]; if (!dd) return;
   const v = dd.lastElementChild;
   if (v.textContent !== text) v.textContent = text;
-  dd.className = (lvl || '') + (text === '—' || text.startsWith('n/a') ? ' na' : '');
-  dd.title = title || text;
+  // only touch the DOM when something changed (about 60 rows are refreshed every second)
+  const cls = (lvl || '') + (text === '—' || text.startsWith('n/a') ? ' na' : ''), tip = title || text;
+  if (dd.className !== cls) dd.className = cls;
+  if (dd.title !== tip) dd.title = tip;
 }
 
 // ============================================================ logging
 const logAll = [];   // every line since start (or since Clear), for "Copy all logs"; the list on screen keeps the last 600
-function log(msg, kind = '') {
-  send({ type: 'logLine', msg: (kind ? kind + ': ' : '') + msg });
+function log(msg, kind = '', fromHost = false) {
+  if (!fromHost) send({ type: 'logLine', msg: (kind ? kind + ': ' : '') + msg });   // host lines are already in its log
   logAll.push(`${fmt.time()}  ${kind ? kind + ': ' : ''}${msg}`); if (logAll.length > 20000) logAll.shift();
   const li = document.createElement('li');
   if (kind) li.className = kind;
@@ -522,6 +541,13 @@ function teardown() {
   if (rtcVideo.srcObject) { rtcVideo.srcObject = null; try { rtcVideo.load(); } catch { } }
 }
 
+/** Called when playback (re)starts: the reconnect back-off resets only after 30 s of stable playing, so a stream
+    that plays for a second and drops again backs off (1, 2, 3 … 10 s) instead of restarting every second. */
+function markPlaying() {
+  clearTimeout(st.stableTimer);
+  const s0 = st.session;
+  st.stableTimer = setTimeout(() => { if (st.session === s0 && !st.userStopped) st.reconnectAttempt = 0; }, 30000);
+}
 function maybeReconnect(reason) {
   if (st.userStopped || !st.settings.autoReconnect || !st.url || isLocal(st.url)) return;
   st.reconnectAttempt++;
@@ -552,8 +578,8 @@ function showStageMsg(text) {
 // can be detected and repaired by re-attaching the stream.
 function watchRendering() {
   if (!rtcVideo.requestVideoFrameCallback) return;
-  const gen = rtc.gen;
-  const cb = () => { if (gen !== rtc.gen) return; rtc.painted = (rtc.painted || 0) + 1; rtcVideo.requestVideoFrameCallback(cb); };
+  const tok = rtc.paintTok = {};   // a repair starts a new chain; older chains stop (they used to double the count)
+  const cb = () => { if (tok !== rtc.paintTok) return; rtc.painted = (rtc.painted || 0) + 1; rtcVideo.requestVideoFrameCallback(cb); };
   rtcVideo.requestVideoFrameCallback(cb);
 }
 
@@ -595,7 +621,7 @@ async function startWhep(url) {
     const s = pc.connectionState;
     log('WebRTC ' + s, s === 'failed' ? 'err' : s === 'disconnected' ? 'warn' : '');
     clearTimeout(rtc.discTimer);
-    if (s === 'connected') { st.reconnectAttempt = 0; showStageMsg(null); }
+    if (s === 'connected') { markPlaying(); showStageMsg(null); }
     if (s === 'failed') maybeReconnect('WebRTC connection failed');
     if (s === 'disconnected') rtc.discTimer = setTimeout(() => {
       if (gen === rtc.gen && pc.connectionState === 'disconnected') maybeReconnect('WebRTC disconnected');
@@ -925,11 +951,12 @@ function startHls(url) {
       // hls.js refused every quality level: see whether the playlist's audio codec is the reason
       hlsS.dead = true;
       fetch(url).then(r => r.text()).then(txt => {
+        if (gen !== hlsS.gen || st.userStopped) return;   // the user moved on meanwhile
         const codecs = [...txt.matchAll(/CODECS="([^"]+)"/gi)].flatMap(m => m[1].split(','));
         const bad = codecs.find(audioCodecUnsupported);
         if (bad) hlsAudioFallback(gen, bad, 'from the playlist');
         else { log('Browser HLS could not play this stream (unsupported codecs); trying VLC…', 'warn'); play(true, 'vlc'); }
-      }).catch(() => play(true, 'vlc'));
+      }).catch(() => { if (gen === hlsS.gen && !st.userStopped) play(true, 'vlc'); });
       return;
     }
     log(`HLS fatal: ${d.type} / ${d.details}${code}`, 'err');
@@ -978,7 +1005,7 @@ function startHls(url) {
   hlsS.t = performance.now();
 }
 video.addEventListener('waiting', () => { if (st.mode === 'hls' && hlsS.framesSeen) hlsS.waiting++; });
-video.addEventListener('playing', () => { if (st.mode === 'hls') { showStageMsg(null); st.reconnectAttempt = 0; } });
+video.addEventListener('playing', () => { if (st.mode === 'hls') { showStageMsg(null); markPlaying(); } });
 
 function pollHls(gen) {
   const hls = hlsS.hls;
@@ -1049,7 +1076,7 @@ function hlsWatchdog(hls) {
   } else if (hlsS.frozen === 9) {
     hlsS.recoveries++;
     log('Playback frozen 9 s: reloading the stream', 'err');
-    if (st.settings.autoReconnect) { st.reconnectAttempt++; play(true); }
+    maybeReconnect('playback frozen');   // through the back-off like every other reconnect
   }
 }
 
@@ -1122,6 +1149,7 @@ function ffAttach(streamUrl) {
     liveBufferLatencyChasing: !pulled, liveBufferLatencyMaxLatency: pulled ? 12 : 2.0, liveBufferLatencyMinRemain: pulled ? 3 : 0.6,
     autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15
   });
+  if (ffS.player && ffS.player !== player) { try { ffS.player.pause(); ffS.player.unload(); ffS.player.detachMediaElement(); ffS.player.destroy(); } catch { } }   // a duplicate ffReady must not leave a second player running
   ffS.player = player;
   player.on(mpegts.Events.MEDIA_INFO, info => {
     if (gen !== ffS.gen) return;
@@ -1143,7 +1171,7 @@ function ffAttach(streamUrl) {
   ffS.timer = setInterval(() => pollFfmpeg(gen), 1000);
 }
 video.addEventListener('waiting', () => { if (st.mode === 'ffmpeg' && ffS.framesSeen) ffS.waiting++; });
-video.addEventListener('playing', () => { if (st.mode === 'ffmpeg') { showStageMsg(null); st.reconnectAttempt = 0; } });
+video.addEventListener('playing', () => { if (st.mode === 'ffmpeg') { showStageMsg(null); markPlaying(); } });
 
 function pollFfmpeg(gen) {
   if (gen !== ffS.gen || !ffS.active) return;
@@ -1232,7 +1260,7 @@ function diagnose(s, m) {
     const srtLat = (st.settings.srt && st.settings.srt.latency) || SRT_DEFAULT_LATENCY;
     if (isSrt(st.url) && rtt != null && srtLat < 4 * rtt)
       out.push([`SRT latency ${srtLat} ms is below 4× RTT (${Math.round(rtt)} ms): set SRT latency to ≥ ${Math.ceil(4 * rtt / 50) * 50} ms`, 'bad']);
-    if (s.ff.cc60 > 0) out.push([`Packet loss on the link (${s.ff.cc60} TS errors in 60 s): raise SRT latency (now ${srtLat} ms)`, 'bad']);
+    if (s.ff.cc60 > 0) out.push([isSrt(st.url) ? `Packet loss on the link (${s.ff.cc60} TS errors in 60 s): raise SRT latency (now ${srtLat} ms)` : `Packets missing in the stream (${s.ff.cc60} TS errors in 60 s): the source or the network is losing data`, 'bad']);
     if (s.ff.speed != null && s.ff.speed < 0.95 && metrics.sessionSec > 10) out.push(['Stream arriving slower than real-time: the network can\'t sustain this bitrate', 'bad']);
     if (s.video && /hev|hvc|h265/i.test(s.video.codec || '') && !s.ff.transcode && metrics.shown === 0 && metrics.sessionSec > 8)
       out.push(['HEVC video isn\'t decoding: turn on Options → FFmpeg → Re-encode video to H.264', 'bad']);
@@ -1404,7 +1432,7 @@ function render() {
 
   // network path
   setRow('Round-trip time', s && s.rttMs != null ? `${fmt.ms(s.rttMs)} · ${s.rttSource || ''}` : s && s.engine === 'vlc' && hostOf(st.url) === '—' ? 'n/a (no remote host)' : '—',
-    s && s.rttMs != null ? level(s.rttMs, 60, 150) : '');
+    s && s.rttMs != null ? level(s.rttMs, 300, 800) : '');   // same limits as the Latency tile and the Network path alert
   setRow('Network jitter', s && s.jitterMs != null ? `${fmt.ms(s.jitterMs, 1)} · ${s.jitterSource === 'rtp' ? 'RTP' : 'probe'}` : '—', s && s.jitterMs != null ? level(s.jitterMs, 15, 40) : '');
   setRow('Packet loss (60 s)', s && loss != null ? `${fmt.pct(loss, 2)} · ${s.engine === 'whep' ? 'RTP' : 'probe'}` : '—', s && loss != null ? level(loss, 0.1, 2) : '');
   setRow('Packets lost (total)', s && s.engine === 'whep' ? `${fmt.num(m.pktsLost)} of ${fmt.num(m.pktsRecv + m.pktsLost)}` : s ? `n/a (${engName(s.engine)})` : '—', s && s.engine === 'whep' ? (m.recent('rtploss', m.pktsLost) ? 'warn' : 'good') : '');
@@ -1587,7 +1615,7 @@ function onHost(m) {
     case 'vlcSample': if (st.mode === 'vlc' && !st.userStopped) vlcSample(m); break;
     case 'vlcEvent':
       if (st.mode !== 'vlc' || st.userStopped) break;
-      if (m.ev === 'playing') { st.vlcState = 'Playing'; st.reconnectAttempt = 0; showStageMsg(null); log('Playing'); }
+      if (m.ev === 'playing') { st.vlcState = 'Playing'; markPlaying(); showStageMsg(null); log('Playing'); }
       else if (m.ev === 'error') { st.vlcState = 'Error'; log('Playback error', 'err'); showStageMsg('Playback error'); maybeReconnect('playback error'); }
       else if (m.ev === 'end') { st.vlcState = 'Ended'; log('End of stream', 'warn'); showStageMsg('End of stream'); maybeReconnect('end of stream'); }
       else if (m.ev === 'restart') { play(true); return; }
@@ -1610,7 +1638,8 @@ function onHost(m) {
       break;
     case 'whepAnswer': if (rtc.answerWait) { rtc.answerWait.resolve(m.sdp); rtc.answerWait = null; } break;
     case 'whepError': if (rtc.answerWait) { rtc.answerWait.reject(new Error(m.message)); rtc.answerWait = null; } break;
-    case 'log': log(m.msg, m.kind || ''); break;
+    case 'log': log(m.msg, m.kind || '', true); break;
+    case 'winState': ui.winHidden = !!m.hidden; updateUiPaused(); break;
     case 'fileChosen': $('#url').value = m.path; updateBadge(); play(); break;
     case 'csvStatus':
       st.recording = !!m.on;
@@ -1870,10 +1899,14 @@ function attachAudioSource() {
     // element's next source (WebRTC/HLS showed no picture). The video track is only disabled.
     if (!aud.cs || aud.csGen !== st.session) {
       try {
-        // A fresh capture per stream (tracks of an old capture end when the source changes).
+        // A fresh capture per stream (tracks of an old capture end when the source changes; reusing one capture
+        // left the meters dead on most later streams). The previous capture is let go: its listener is removed
+        // and its tracks disabled (never stopped, see above), so it doesn't pile up over hours of reconnects.
+        if (aud.cs) { try { aud.cs.removeEventListener('addtrack', aud.csOnAdd); aud.cs.getTracks().forEach(t => { t.enabled = false; }); } catch { } }
         aud.cs = video.captureStream(); aud.csGen = st.session;
         aud.cs.getVideoTracks().forEach(t => { t.enabled = false; });
-        aud.cs.addEventListener('addtrack', e => { if (e.track.kind === 'video') e.track.enabled = false; else attachAudioSource(); });
+        aud.csOnAdd = e => { if (e.track.kind === 'video') e.track.enabled = false; else attachAudioSource(); };
+        aud.cs.addEventListener('addtrack', aud.csOnAdd);
       } catch { aud.cs = null; }
     }
     tracks = aud.cs ? aud.cs.getAudioTracks() : [];
@@ -1934,6 +1967,9 @@ function animateMeters(t) {
   animateMeters.last = t;
   const now = performance.now(), dt = (now - lastMeterT) / 1000; lastMeterT = now;
   const a = audioStats, live = a.active() && st.mode && !st.userStopped;
+  if (uiPaused()) return;
+  // nothing playing and the bars have fallen to zero: draw that once, then stop until audio comes back
+  if (!live && (a.disp || []).every(v => !(v > 1e-4))) { if (animateMeters.idle) return; animateMeters.idle = true; } else animateMeters.idle = false;
   // ballistics: fall back 24 dB/s toward the latest block peak
   for (let c = 0; c < a.ch; c++) {
     const target = live ? (a.peak[c] || 0) : 0;
@@ -2216,6 +2252,6 @@ charts.rtt = new Chart($('#chRtt'), { title: 'Latency', unit: ' ms', decimals: 0
 charts.health = new Chart($('#chHealth'), { title: 'Health & buffer', unit: '%', decimals: 0, fixedMax: 100, series: [{ name: 'Health', color: '--series-1' }, { name: 'Buffer', color: '--series-2' }] });
 charts.loud = new Chart($('#chLoud'), { title: 'Loudness', unit: '', decimals: 1, fixedMin: -60, fixedMax: 0, series: [{ name: 'Momentary', color: '--series-1' }, { name: 'Short-term', color: '--series-2' }] });
 render();
-setInterval(() => { if (!st.mode || st.userStopped) render(); renderAudio(); renderCaptions(); }, 250);
+setInterval(() => { if (!st.mode || st.userStopped) render(); if (!uiPaused()) renderAudio(); renderCaptions(); }, 250);
 requestAnimationFrame(animateMeters);
 if (host) send({ type: 'ready' }); else applySettingsToUi();

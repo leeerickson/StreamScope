@@ -16,7 +16,7 @@ namespace StreamScope;
 /// </summary>
 public sealed class HlsProxy : IDisposable
 {
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = true, AutomaticDecompression = DecompressionMethods.All })
+    private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = true, AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
     { Timeout = TimeSpan.FromSeconds(20) };
 
     public sealed class Session
@@ -150,11 +150,37 @@ public sealed class HlsProxy : IDisposable
                 await Respond(ns, 200, "application/vnd.apple.mpegurl", body, keepAlive);
                 return true;
             }
-            // media: stream through, copying to the segment analyser
-            byte[] data = await resp.Content.ReadAsByteArrayAsync();
-            Interlocked.Add(ref s.Bytes, data.Length);
-            try { s.SegmentData?.Invoke(data, data.Length); } catch { }
-            await Respond(ns, 200, ct, data, keepAlive);
+            // media: stream through in 64 KB pieces from a pooled buffer, feeding the segment analyser as it goes.
+            // (Reading whole segments into new multi-MB arrays forced a full garbage collection every few seconds
+            // and held back the start of each segment until it had fully downloaded.)
+            long? size = resp.Content.Headers.ContentLength;
+            if (size == null)
+            {
+                byte[] data = await resp.Content.ReadAsByteArrayAsync();   // no length given: buffer (rare)
+                Interlocked.Add(ref s.Bytes, data.Length);
+                try { s.SegmentData?.Invoke(data, data.Length); } catch { }
+                await Respond(ns, 200, ct, data, keepAlive);
+                return true;
+            }
+            string head = $"HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nContent-Length: {size}\r\nConnection: {(keepAlive ? "keep-alive" : "close")}\r\nCache-Control: no-cache\r\n\r\n";
+            await ns.WriteAsync(Encoding.ASCII.GetBytes(head));
+            byte[] buf = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                using var src = await resp.Content.ReadAsStreamAsync(_cts.Token);
+                long sent = 0;
+                int n;
+                while ((n = await src.ReadAsync(buf.AsMemory(0, 64 * 1024), _cts.Token)) > 0)
+                {
+                    await ns.WriteAsync(buf.AsMemory(0, n), _cts.Token);
+                    sent += n;
+                    try { s.SegmentData?.Invoke(buf, n); } catch { }
+                }
+                Interlocked.Add(ref s.Bytes, sent);
+                if (sent != size) return false;   // short read: the length promised is wrong now, close the connection
+            }
+            finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
+            await ns.FlushAsync();
             return true;
         }
     }
@@ -214,7 +240,11 @@ public sealed class HlsProxy : IDisposable
             if (line.Length == 0) { sb.Append('\n'); continue; }
             if (line[0] == '#')
             {
-                if (IsCueTag(line) && s.SeenTags.Add(line)) { try { s.CueTag?.Invoke(line, playlistUri.AbsoluteUri); } catch { } if (s.SeenTags.Count > 2000) s.SeenTags.Clear(); }
+                if (IsCueTag(line))
+                {
+                    bool fresh; lock (s.SeenTags) { fresh = s.SeenTags.Add(line); if (s.SeenTags.Count > 2000) s.SeenTags.Clear(); }   // playlists can be fetched in parallel
+                    if (fresh) { try { s.CueTag?.Invoke(line, playlistUri.AbsoluteUri); } catch { } }
+                }
                 line = UriAttr.Replace(line, mm => $"URI=\"{LocalUrl(s, new Uri(playlistUri, mm.Groups[1].Value))}\"");
                 sb.Append(line).Append('\n');
                 continue;

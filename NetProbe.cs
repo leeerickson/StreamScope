@@ -33,6 +33,10 @@ public sealed class NetProbe : IDisposable
         if (uri.IsFile || string.IsNullOrEmpty(uri.Host)) return null;
         string host = uri.Host.Trim('[', ']');
         if (host == "@" || host.Length == 0) return null;
+        // SRT / UDP / RTP run over UDP: a TCP connect to that port always fails and would read as 100 % loss,
+        // so those are probed with ping only
+        string scheme = uri.Scheme.ToLowerInvariant();
+        if (scheme is "srt" or "udp" or "rtp") return new NetProbe(host, 0);
         int port = uri.Port > 0 ? uri.Port : uri.Scheme.ToLowerInvariant() switch
         {
             "rtsp" => 554,

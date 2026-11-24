@@ -21,6 +21,13 @@ function proSave() { try { localStorage.setItem('ss-pro', JSON.stringify(pro.cfg
 function proSendPerf() { send({ type: 'perf', on: !!pro.cfg.perf, keepAwake: pro.cfg.keepAwake !== false, srtStats: pro.cfg.srtStats !== false, light: !!pro.cfg.light }); }
 
 const sessName = () => ((st.settings && st.settings.sessionName) || '').trim();
+/** Running statistics (count, sum, min, max) in constant memory. Session arrays used to grow by one value per
+    second forever, and Math.min(...array) failed beyond ~130 000 values (about 35 hours), breaking the reports. */
+class RunStat {
+  constructor() { this.n = 0; this.sum = 0; this.min = Infinity; this.max = -Infinity; }
+  push(v) { if (v == null || !isFinite(v)) return; this.n++; this.sum += v; if (v < this.min) this.min = v; if (v > this.max) this.max = v; }
+  get avg() { return this.n ? this.sum / this.n : null; }
+}
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const round = (v, d = 0) => v == null || !isFinite(v) ? null : +v.toFixed(d);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -123,7 +130,10 @@ if (host) host.addEventListener('message', e => {
   if (m.id && m.id !== 'main') return;
   switch (m.type) {
     case 'memCheck': showMemCheck(m.result, m.startup); break;
-    case 'sysStats': pro.pc = m.pc; pro.perfState = m.perf; if (pro.session) pro.session.cpu.push(m.pc.cpuSystem || 0); renderPcMini(m.pc); break;
+    case 'sysStats':
+      pro.pc = m.pc; pro.perfState = m.perf;
+      if (pro.session && st.mode && !st.userStopped && m.pc) pro.session.cpu.push(m.pc.cpuSystem);   // only while a stream plays
+      renderPcMini(m.pc); break;
     case 'clipSaved': clipSaved(m.file); break;
     case 'fileSaved':
       if (m.prefix === 'report') { addEvent('info', 'Session report saved', { file: m.file }); toast('Session report saved', m.file); }
@@ -136,7 +146,11 @@ if (host) host.addEventListener('message', e => {
 
 // ============================================================ hooks into app.js
 const _ingest = ingest;
-ingest = function (s) { _ingest(s); proTick(s); };
+// keep the pieces independent: an error in one (e.g. an unexpected null from the host) mustn't stop the others
+ingest = function (s) {
+  try { _ingest(s); } catch (e) { console.error('ingest', e); }
+  try { proTick(s); } catch (e) { console.error('alerts', e); }
+};
 const _play = play;
 play = function (isReconnect = false, forceEngine = null) {
   if (!isReconnect) proReset();
@@ -186,7 +200,7 @@ audioStats.reset = function () { _areset(); proAudioReset(); };
 // ============================================================ session
 function proReset() {
   Object.assign(pro, { srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', fmtCand: null, rtcPrev: null, keyWin: [], events: [], active: {}, lastNotify: {} });
-  pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: [], bps: [], cpu: [], tl: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
+  pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: new RunStat(), cpu: new RunStat(), tl: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
   picReset();
   renderEvents();
 }
@@ -194,8 +208,25 @@ function proReset() {
 function proTick(s) {
   pro.last = s;
   const ses = pro.session;
-  if (ses && s.connected) { ses.health.push(metrics.score); ses.bps.push(s.netBps || 0); }
-  if (ses) { (ses.tl || (ses.tl = [])).push([Date.now(), s.connected ? metrics.score : null, s.connected ? (s.netBps || 0) : null]); if (ses.tl.length > 200000) ses.tl.splice(0, ses.tl.length - 200000); }
+  if (ses && s.connected) ses.health.push(metrics.score);
+  if (ses) {
+    const tl = ses.tl || (ses.tl = []);
+    tl.push([Date.now(), s.connected ? metrics.score : null, s.connected ? (s.netBps || 0) : null]);
+    // keep every second for the last 2 hours; older seconds are thinned to one point per minute (lowest health,
+    // average bitrate), so a multi-day session stays small
+    if (tl.length > 9000 && !(tl.thinnedAt > Date.now() - 600000)) {
+      const cut = Date.now() - 7200000, old = [], keep = [];
+      for (const p of tl) (p[0] < cut && !p.thin ? old : keep).push(p);
+      const thin = [];
+      for (let i = 0; i < old.length;) {
+        const m0 = Math.floor(old[i][0] / 60000); let hMin = null, bSum = 0, bN = 0, t = old[i][0];
+        for (; i < old.length && Math.floor(old[i][0] / 60000) === m0; i++) { const p = old[i]; if (p[1] != null) hMin = hMin == null ? p[1] : Math.min(hMin, p[1]); if (p[2] != null) { bSum += p[2]; bN++; } }
+        const q = [t, hMin, bN ? bSum / bN : null]; q.thin = true; thin.push(q);
+      }
+      ses.tl = keep.filter(p => p.thin).concat(thin).sort((a, b) => a[0] - b[0]).concat(keep.filter(p => !p.thin));
+      ses.tl.thinnedAt = Date.now();
+    }
+  }
   if (s.srt) {
     pro.srtWin.push(s.srt); if (pro.srtWin.length > 60) pro.srtWin.shift();
     if (ses) { ses.srtTot.lost += s.srt.pktLoss || 0; ses.srtTot.retrans += s.srt.pktRetrans || 0; ses.srtTot.drop += s.srt.pktDrop || 0; }
@@ -241,7 +272,7 @@ function trackFormat(s) {
   if (++pro.fmtCand.n < 3) return;
   pro.fmtCand = null;
   if (pro.fmtKey) {
-    pro.formats.push({ t: Date.now(), from: pro.fmtKey, to: key });
+    pro.formats.push({ t: Date.now(), from: pro.fmtKey, to: key }); if (pro.formats.length > 200) pro.formats.shift();
     addEvent('warn', `Format changed: ${pro.fmtKey} → ${key}`, { thumb: true });
   }
   pro.fmtKey = key;
@@ -405,7 +436,7 @@ function proAudio(b) {
   if (b.dropouts) addEventOnce('dropout', 3000, 'warn', `Audio dropout (${b.dropouts} gap${b.dropouts > 1 ? 's' : ''} of digital silence)`, 'audio');
   if (b.clicks > 2) addEventOnce('click', 10000, 'warn', 'Audio clicks / glitches detected', 'audio');
   if (b.dc) pa.dc = b.dc;
-  if (b.scope) pa.scope = b.scope;
+  if (b.scope) { pa.scope = b.scope; pa.scopeSeq = (pa.scopeSeq || 0) + 1; }
   // per-channel level over the last 5 s for silent-channel checks
   pa.chWin.push(b.peak.slice()); if (pa.chWin.length > 50) pa.chWin.shift();
   if (b.corr != null) {
@@ -467,8 +498,12 @@ function drawScope(now) {
   if (now - scopeT < 50) return;   // 20 fps is plenty for a scope
   scopeT = now;
   const gc = $('#gonio');
-  if (!gc || pro.cfg.light || document.hidden || sizeOf(gc).w === 0) return;
+  if (!gc || pro.cfg.light || uiPaused() || sizeOf(gc).w === 0) return;
   const sc = pa.scope, live = audioStats.active() && st.mode && !st.userStopped, css = cssColors();
+  // new scope data arrives 5 times a second: draw only when it has (or when playback starts/stops, to clear)
+  const key = (live ? pa.scopeSeq : -1) + '|' + sizeOf(gc).w + '|' + sizeOf(gc).h;
+  if (key === drawScope.key) return;
+  drawScope.key = key;
   const g = fitCanvas(gc);
   if (g) {
     const { x, w, h } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 6;
@@ -506,7 +541,7 @@ function drawScope(now) {
       const f1 = fMin * Math.pow(fMax / fMin, b / bars), f2 = fMin * Math.pow(fMax / fMin, (b + 1) / bars);
       const k1 = Math.max(1, Math.floor(f1 / rate * FFT_N)), k2 = Math.max(k1, Math.ceil(f2 / rate * FFT_N));
       let m = 0; for (let k = k1; k <= k2 && k < mag.length; k++) m = Math.max(m, mag[k]);
-      specSmooth[b] = Math.max(m, (specSmooth[b] || 0) * 0.85);
+      specSmooth[b] = Math.max(m, (specSmooth[b] || 0) * 0.55);   // per new block (5/s), same fall speed as before
       const db = dB(specSmooth[b]), lv = Math.max(0, Math.min(1, (db + 90) / 90));
       const bw = w / bars;
       x.fillStyle = db > -6 ? css.critical : db > -20 ? css.warning : css.good;
@@ -535,7 +570,7 @@ const RULES = [
   { id: 'tscc', cat: 'ts', sev: 'warn', onset: 0, text: () => `TS continuity errors: ${tsSum(10).ccErrors} in 10 s (packets lost)`, test: s => !!s.ts && tsSum(10).ccErrors > 0 },
   { id: 'tspat', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS PAT/PMT errors: ${t.patErrors + t.pmtErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.patErrors + t.pmtErrors > 0; } },
   { id: 'tssync', cat: 'ts', sev: 'bad', onset: 0, text: () => { const t = tsSum(10); return `TS sync lost: ${t.syncLoss + t.syncByteErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.syncLoss + t.syncByteErrors > 0; } },
-  { id: 'tspcr', cat: 'ts', sev: 'warn', onset: 2, text: () => { const t = tsSum(10); return `TS PCR errors: ${t.pcrRepErrors} late, ${t.pcrDiscont} jumps in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.pcrRepErrors + t.pcrDiscont > 0; } },
+  { id: 'tspcr', cat: 'ts', sev: 'warn', onset: 2, text: () => { const t = tsSum(10); return `TS PCR errors: ${t.pcrRepErrors} late, ${t.pcrDiscont} jumps in 10 s`; }, test: s => { if (!s.ts || s.tsSource === 'output') return false; const t = tsSum(10); return t.pcrRepErrors + t.pcrDiscont > 0; } },   // PCR timing of FFmpeg's own output says nothing about the source
   { id: 'tstei', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS transport/CRC errors or missing PID: ${t.teiErrors + t.crcErrors + t.pidErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.teiErrors + t.crcErrors + t.pidErrors > 0; } },
   // Network path: round-trip time (segment load time for HLS) and jitter, sustained for 10 s
   { id: 'rtt', cat: 'path', sev: 'warn', onset: 10, text: () => pro.pathRtt.hls ? `Slow segment loads (${Math.round(pro.pathRtt.v)} ms)` : `High round-trip time (${Math.round(pro.pathRtt.v)} ms)`,
@@ -543,7 +578,7 @@ const RULES = [
   { id: 'jitter', cat: 'path', sev: 'warn', onset: 10, text: () => `High network jitter (${Math.round(pro.pathJit || 0)} ms)`, test: s => { pro.pathJit = s.jitterMs; return s.jitterMs != null && s.jitterMs > 50; } },
   { id: 'captions', cat: 'captions', sev: 'warn', onset: 0, text: () => 'Captions missing while audio is present', test: () => captions.gapAlert() },
   { id: 'mem', cat: 'pc', sev: 'warn', onset: 10, text: () => `Memory low (${Math.round(100 - pro.pc.memLoad)}% available)`,
-    test: () => { const pc = pro.pc; if (!pc || !pc.memTotalGb) return false; const pct = 100 - pc.memLoad; return pct < 15 || pc.memTotalGb * pct / 100 < 2; } },
+    test: () => { const pc = pro.pc; if (!pc || !pc.memTotalGb) return false; const pct = 100 - pc.memLoad; return pct < 8 || pc.memTotalGb * pct / 100 < 1; } },   // Windows runs fine at 10–15 % free; warn when it's really short
   { id: 'cpu', cat: 'pc', sev: 'warn', onset: 10, text: () => `PC overloaded (CPU ${Math.round(pro.pc.cpuSystem)}%)`, test: () => pro.pc && pro.pc.cpuSystem > 92 },
   { id: 'wifi', cat: 'pc', sev: 'warn', onset: 10, text: () => `Weak Wi-Fi signal (${pro.pc.wifiSignal}%)`, test: () => pro.pc && pro.pc.wifiSignal != null && pro.pc.wifiSignal < 35 },
   { id: 'health', cat: 'video', sev: 'bad', onset: 10, text: () => `Stream health low (${metrics.score})`, test: () => metrics.score != null && metrics.score < 45 }
@@ -626,6 +661,7 @@ function thumbnail() {
 function addEvent(sev, text, o = {}) {
   const ev = { t: new Date(), sev, text, thumb: o.thumb ? thumbnail() : null, file: o.file || null, rule: o.rule || null, clip: null };
   pro.events.push(ev); if (pro.events.length > 500) pro.events.shift();
+  if (pro.events.length > 100) pro.events[pro.events.length - 101].thumb = null;   // pictures for the latest 100 events only (memory)
   if (!o.noLog && (sev === 'bad' || sev === 'warn')) log(text, sev === 'bad' ? 'err' : 'warn');
   if (sev === 'bad' || sev === 'warn') flashAlert(text, sev, o.rule);
   renderEvents();
@@ -741,6 +777,7 @@ function flashVlcText() {
 }
 
 function clipSaved(file) {
+  if (!file) return;
   toast('Clip saved (30 s before + 10 s after)', file);
   const dir = file.replace(/[\\/][^\\/]+$/, ''); pro.eventsDir = dir;
   const ev = pro.pendingClip; pro.pendingClip = null;
@@ -833,6 +870,8 @@ function renderPro(s) {
     row('2.2 CRC', 'crcErrors', 'PSI table CRC-32 errors');
     row('2.3 PCR repetition', 'pcrRepErrors', 'PCR gaps longer than 40 ms');
     row('PCR discontinuity', 'pcrDiscont', 'PCR jumps not flagged as discontinuities');
+    // analysing FFmpeg's re-packaged output (HLS etc.): its PCR timing is FFmpeg's, not the source's, so show it uncoloured
+    if (s.tsSource === 'output') for (const k of ['2.3 PCR repetition', 'PCR discontinuity']) { const dd = rowEls[k]; if (dd) { dd.className = ''; dd.title = 'Measured on FFmpeg\'s output, so it reflects StreamScope\'s re-packaging, not the source. Meaningful for SRT streams.'; } }
     setRow('PCR arrival jitter', t.pcrJitterMs != null ? `${t.pcrJitterMs} ms p-p` : '—', level(t.pcrJitterMs, 10, 40), 'Arrival time vs PCR (network jitter seen by the decoder)');
     setRow('Mux rate / null', `${t.totalMbps.toFixed(2)} Mbps · ${t.nullPct}% null`);
     const pids = (t.pids || []).filter(p => p.mbps > 0 || p.kind === 'video' || p.kind === 'audio').slice(0, 10)
@@ -960,11 +999,11 @@ function saveReport(open) {
 
 /** A print-ready HTML report of the session: verdict, summary, key figures, full-session timeline, details, events. */
 function buildReport() {
-  const ses = pro.session || { t0: Date.now(), health: [], bps: [], cpu: [], tl: [], srtTot: {}, alerts: 0, url: st.url };
+  const ses = pro.session || { t0: Date.now(), health: new RunStat(), cpu: new RunStat(), tl: [], srtTot: {}, alerts: 0, url: st.url };
   const m = metrics, a = audioStats, ac = compliance(), ts = pro.tsPrev || null;
   const now = Date.now(), dur = (now - ses.t0) / 1000;
-  const hs = ses.health.filter(v => v != null);
-  const hAvg = hs.length ? Math.round(sum(hs) / hs.length) : null, hMin = hs.length ? Math.min(...hs) : null;
+  const hs = ses.health && ses.health.n != null ? ses.health : new RunStat();
+  const hAvg = hs.n ? Math.round(hs.avg) : null, hMin = hs.n ? hs.min : null;
   const evs = pro.events;
   const bad = evs.filter(e => e.sev === 'bad').length, warn = evs.filter(e => e.sev === 'warn').length;
   const name = sessName() || hostOf(ses.url || st.url || '') || 'Stream';
@@ -1063,7 +1102,7 @@ function buildReport() {
     row('Unrecoverable drops', fmt.num(ses.srtTot.drop || 0), S(!ses.srtTot.drop))
   ].join('') : '';
   const pcRows = pro.pc ? [
-    row('CPU (average / peak)', ses.cpu.length ? `${Math.round(sum(ses.cpu) / ses.cpu.length)}% / ${Math.round(Math.max(...ses.cpu))}%` : '—', ses.cpu.length ? S(Math.max(...ses.cpu) < 85, Math.max(...ses.cpu) < 95) : ''),
+    row('CPU (average / peak)', ses.cpu.n ? `${Math.round(ses.cpu.avg)}% / ${Math.round(ses.cpu.max)}%` : '—', ses.cpu.n ? S(ses.cpu.max < 85, ses.cpu.max < 95) : ''),
     row('Memory in use', `${Math.round(pro.pc.memLoad)}% of ${pro.pc.memTotalGb.toFixed(0)} GB`),
     row('Network', `${pro.pc.nicType || '—'}${pro.pc.nicSpeedMbps ? ' · ' + pro.pc.nicSpeedMbps + ' Mbps link' : ''}${pro.pc.wifiSignal != null ? ' · Wi-Fi ' + pro.pc.wifiSignal + '%' : ''}`),
     row('Performance mode', pro.cfg.perf ? 'On' : 'Off')

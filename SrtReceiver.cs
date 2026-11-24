@@ -121,7 +121,7 @@ public sealed class SrtReceiver : IDisposable
     // ---------------- session ----------------
     private int _sock = -1;
     private readonly CancellationTokenSource _cts = new();
-    private readonly IntPtr _perf = Marshal.AllocHGlobal(2048);   // larger than CBytePerfMon in any 1.5.x build
+    private IntPtr _perf = Marshal.AllocHGlobal(2048);   // larger than CBytePerfMon in any 1.5.x build
     private Stats _last = new();
     private long _recvTotal; private int _lossTotal, _dropTotal;
 
@@ -287,12 +287,14 @@ public sealed class SrtReceiver : IDisposable
         }
     }
 
+    private int _disposed;
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;   // safe to call twice (no double free)
         _cts.Cancel();
         try { if (_sock >= 0) _close(_sock); } catch { }
         _sock = -1;
         Thread.Sleep(50);
-        Marshal.FreeHGlobal(_perf);
+        if (_perf != IntPtr.Zero) { Marshal.FreeHGlobal(_perf); _perf = IntPtr.Zero; }
     }
 }

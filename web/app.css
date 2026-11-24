@@ -793,3 +793,6 @@ body.dash:not([data-dv-graphs="column"]) #slotCharts > #chHealth { grid-column: 
 @keyframes ad-out { to { transform: translateX(-16px); opacity: 0; } }
 body.fs .af-text { font-size: 18px; } body.fs .ad-item { font-size: 14.5px; }
 @media (prefers-reduced-motion: reduce) { .af-item, .af-item::after, .af-item.bad .af-icon::after, .ad-item, .af-bar::after { animation: none !important; } }
+
+/* nothing animates while the window can't be seen (minimised, in the tray, hidden behind Multiview) */
+html.ui-paused *, html.ui-paused *::before, html.ui-paused *::after { animation-play-state: paused !important; }

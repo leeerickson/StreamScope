@@ -28,8 +28,8 @@ public static class MemoryCheck
         public bool Ours { get; set; }
     }
 
-    /// <summary>Low when under 15 % or under 2 GB is available (whichever is reached first on this PC).</summary>
-    public static bool IsLow(double availGb, double availPct) => availPct < 15 || availGb < 2;
+    /// <summary>Low when under 8 % or under 1 GB is available.</summary>
+    public static bool IsLow(double availGb, double availPct) => availPct < 8 || availGb < 1;   // Windows runs fine at 10–15 % free
 
     // Windows' own processes that can't (or shouldn't) be closed are left out of the list
     private static readonly HashSet<string> Skip = new(StringComparer.OrdinalIgnoreCase)

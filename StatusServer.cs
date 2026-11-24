@@ -18,6 +18,8 @@ public sealed class StatusServer : IDisposable
     private volatile string _json = "{}";
     private readonly Dictionary<string, byte[]> _thumbs = new();
     public int Port { get; }
+    /// <summary>When the page (or its picture) was last requested: pictures are only made while someone is looking.</summary>
+    public DateTime LastRequest { get; private set; } = DateTime.MinValue;
 
     public StatusServer(int port, string pin)
     {
@@ -77,6 +79,7 @@ public sealed class StatusServer : IDisposable
             var parts = first.Split(' ');
             if (parts.Length < 2 || parts[0] != "GET") { await Send(ns, 405, "text/plain", "GET only"u8.ToArray()); return; }
             var uri = new Uri("http://x" + parts[1]);
+            LastRequest = DateTime.UtcNow;
             string pinGiven = System.Web.HttpUtility.ParseQueryString(uri.Query)["pin"];
             string cookie = req.Split("\r\n").FirstOrDefault(l => l.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase)) ?? "";
             bool authed = _pin == null || pinGiven == _pin || cookie.Contains("sspin=" + Uri.EscapeDataString(_pin));

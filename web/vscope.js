@@ -46,7 +46,7 @@ function vsNote(text) {
 
 async function vsTick() {
   const card = document.querySelector('.vscope-card');
-  if (!card || card.hidden || !vs.visible || document.hidden || vs.busy) return;
+  if (!card || card.hidden || !vs.visible || vs.busy || uiPaused()) return;
   if (pro.cfg.light) return vsNote('Off in Lightweight mode.');
   if (!st.mode || st.userStopped) return vsNote('Shows the picture of HLS and FFmpeg streams while they play.');
   if (st.mode === 'whep') return vsNote('Not available for WebRTC: reading its picture can stop it displaying in WebView2.');
@@ -54,6 +54,9 @@ async function vsTick() {
   const el = curVideo();
   if (!el || !el.videoWidth || el.readyState < 2) return vsNote('Waiting for the picture…');
   vsNote('');
+  // a paused or unchanged picture gives the same scopes: don't read the frame again
+  if (el.paused || el.currentTime === vs.lastCT) return;
+  vs.lastCT = el.currentTime;
   vs.busy = true;
   try {
     const bm = await createImageBitmap(el, { resizeWidth: vs.W, resizeHeight: vs.H, resizeQuality: 'low' });

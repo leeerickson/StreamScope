@@ -93,18 +93,22 @@ public sealed class SystemMonitor : IDisposable
         try { foreach (var p in _pids() ?? Array.Empty<int>()) pids.Add(p); } catch { }
         double cpu = 0, mem = 0;
         var seen = new HashSet<int>();
-        foreach (int pid in pids)
+        // one snapshot of all processes (GetProcessById + WorkingSet64 took a full system snapshot per process)
+        Process[] all = Array.Empty<Process>();
+        try { all = Process.GetProcesses(); } catch { }
+        foreach (var proc in all)
         {
             try
             {
-                using var proc = Process.GetProcessById(pid);
+                if (!pids.Contains(proc.Id)) continue;
                 var t = proc.TotalProcessorTime;
-                if (_pCpu.TryGetValue(pid, out var prev)) cpu += (t - prev).TotalSeconds;
-                _pCpu[pid] = t; seen.Add(pid);
+                if (_pCpu.TryGetValue(proc.Id, out var prev)) cpu += (t - prev).TotalSeconds;
+                _pCpu[proc.Id] = t; seen.Add(proc.Id);
                 mem += proc.WorkingSet64;
             }
             catch { }
         }
+        foreach (var proc in all) proc.Dispose();
         foreach (var gone in _pCpu.Keys.Where(k => !seen.Contains(k)).ToList()) _pCpu.Remove(gone);
         s.CpuApp = Math.Clamp(100.0 * cpu / (elapsed * s.Cores), 0, 100);
         s.MemAppMb = mem / 1048576.0;
@@ -122,7 +126,10 @@ public sealed class SystemMonitor : IDisposable
     private void SampleGpu(Snapshot s, HashSet<int> pids)
     {
         s.Gpu3d = _g3d; s.GpuDecode = _gDec; s.GpuApp = _gApp;
-        if (SkipGpu || _gpuUnavailable || _tick++ % 2 != 0) return;   // every 4 s
+        // reading every GPU engine counter of every process is expensive: every 10 s, and only while something plays;
+        // after a failure, try again in 5 minutes instead of giving up for good
+        if (SkipGpu || !Playing || _tick++ % 5 != 0) return;
+        if (_gpuUnavailable) { if (DateTime.UtcNow < _gpuRetry) return; _gpuUnavailable = false; }
         try
         {
             if (_gpuCat == null)
@@ -160,8 +167,11 @@ public sealed class SystemMonitor : IDisposable
             s.GpuDecode = _gDec = decode.Count > 0 ? Math.Min(100, decode.Values.Max()) : null;
             s.GpuApp = _gApp = Math.Min(100, app);
         }
-        catch { _gpuUnavailable = true; }
+        catch { _gpuUnavailable = true; _gpuRetry = DateTime.UtcNow.AddMinutes(5); _gpuCat = null; }
     }
+    private DateTime _gpuRetry;
+    /// <summary>Set by the host while a stream plays (GPU load is only read then).</summary>
+    public bool Playing { get; set; }
 
     private long _pNicRx; private string _pNicId;
 

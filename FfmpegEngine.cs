@@ -23,6 +23,8 @@ public sealed class FfmpegEngine : IDisposable
         public string SrtStreamId { get; set; }
         /// <summary>Read MPEG-TS from stdin (fed by <see cref="WriteInput"/>, e.g. from the libsrt receiver) instead of the URL.</summary>
         public bool InputFromStdin { get; set; }
+        /// <summary>Multiview tiles: no clip buffer, captions or ad-marker parsing (tiles show none of them).</summary>
+        public bool Light { get; set; }
         /// <summary>FFmpeg's major version (0 = unknown); newer options are only passed to versions that have them.</summary>
         public int FfmpegMajor { get; set; }
     }
@@ -57,7 +59,7 @@ public sealed class FfmpegEngine : IDisposable
 
     /// <summary>Analyzer and clip buffer on the TS this engine sees (input TS when fed via stdin, else FFmpeg's output).</summary>
     public TsAnalyzer Analyzer { get; } = new();
-    public TsRing Ring { get; } = new(30);
+    public TsRing Ring { get; private set; } = new(30);
     /// <summary>CEA-608 captions from FFmpeg's output (the timeline the page's player uses).</summary>
     public CcExtractor Captions { get; } = new();
     /// <summary>SCTE-35 / ID3 from the original stream (fed with SRT input, or by the HLS relay).</summary>
@@ -85,6 +87,7 @@ public sealed class FfmpegEngine : IDisposable
     public bool HasClient => _clients.Count > 0;
 
     private Process _proc;
+    private bool _light;
     private readonly System.Diagnostics.Stopwatch _startClock = System.Diagnostics.Stopwatch.StartNew();
     private TcpListener _listener;
     private readonly List<Client> _clients = new();
@@ -175,6 +178,8 @@ public sealed class FfmpegEngine : IDisposable
             CreateNoWindow = true, StandardErrorEncoding = Encoding.UTF8
         };
         _stdinInput = o.InputFromStdin;
+        _light = o.Light;
+        if (o.Light) Ring = new TsRing(0);
         string input = o.InputFromStdin ? url : BuildInputUrl(url, o);
         foreach (var arg in BuildArgs(input, o)) psi.ArgumentList.Add(arg);
         _proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -185,6 +190,7 @@ public sealed class FfmpegEngine : IDisposable
             Exited?.Invoke(code);
         };
         _proc.Start();
+        ChildJob.Track(_proc);   // ends with StreamScope, even after a crash
         if (_stdinInput) { var t = new Thread(PumpStdin) { IsBackground = true, Name = "ffmpeg stdin" }; t.Start(); }
         Log?.Invoke($"FFmpeg receiving {Redact(input)}", "");
         _ = Task.Run(PumpStdout);
@@ -198,8 +204,8 @@ public sealed class FfmpegEngine : IDisposable
         var copy = new byte[len];
         Buffer.BlockCopy(buf, 0, copy, 0, len);
         Analyzer.Feed(copy, len);
-        Ring.Add(copy, len);
-        Metadata.Feed(copy, len);
+        Ring.AddOwned(copy);   // the copy is ours: no second copy for the clip buffer
+        if (!_light) Metadata.Feed(copy, len);
         if (!_inputQueue.TryAdd(copy)) Interlocked.Increment(ref _inputDrops);
     }
     private long _inputDrops;
@@ -234,7 +240,7 @@ public sealed class FfmpegEngine : IDisposable
                 if (n <= 0) break;
                 Interlocked.Add(ref _bytesOut, n);
                 if (!_stdinInput) { Analyzer.Feed(buf, n); Ring.Add(buf, n); }
-                Captions.Feed(buf, n);
+                if (!_light) Captions.Feed(buf, n);
                 Recorder?.Feed(buf, n);
                 Client[] clients;
                 lock (_clients) clients = _clients.ToArray();
@@ -300,14 +306,36 @@ public sealed class FfmpegEngine : IDisposable
         c.Close();
     }
 
+    /// <summary>
+    /// One connection to the page. Data is queued and written by the connection's own thread, so a slow or stalled
+    /// reader can never hold up FFmpeg's output (which would back up into FFmpeg and stall or drop the stream for
+    /// everyone). A reader that falls ~16 MB behind is dropped; the page reconnects.
+    /// </summary>
     private sealed class Client
     {
         private readonly TcpClient _tcp;
         private readonly NetworkStream _ns;
+        private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _q = new(256);
+        private volatile bool _dead;
         public bool Aligned;
-        public Client(TcpClient tcp, NetworkStream ns) { _tcp = tcp; _ns = ns; _ns.WriteTimeout = 5000; }
-        public bool TrySend(byte[] b, int o, int n) { try { _ns.Write(b, o, n); return true; } catch { return false; } }
-        public void Close() { try { _tcp.Close(); } catch { } }
+        public Client(TcpClient tcp, NetworkStream ns)
+        {
+            _tcp = tcp; _ns = ns; _ns.WriteTimeout = 10000;
+            new Thread(WriteLoop) { IsBackground = true, Name = "relay client" }.Start();
+        }
+        public bool TrySend(byte[] b, int o, int n)
+        {
+            if (_dead) return false;
+            var copy = new byte[n]; Buffer.BlockCopy(b, o, copy, 0, n);
+            return _q.TryAdd(copy);
+        }
+        private void WriteLoop()
+        {
+            try { foreach (var chunk in _q.GetConsumingEnumerable()) _ns.Write(chunk, 0, chunk.Length); }
+            catch { }
+            _dead = true;
+        }
+        public void Close() { _dead = true; try { _q.CompleteAdding(); } catch { } try { _tcp.Close(); } catch { } }
     }
 
     // ---------------- stderr: progress + warnings ----------------
@@ -359,9 +387,10 @@ public sealed class FfmpegEngine : IDisposable
         if (_startClock.Elapsed.TotalSeconds < 15 && (low.Contains("non-existing pps") || low.Contains("non-existing sps") || low.Contains("no frame!") ||
             low.Contains("decode_slice_header error") || low.Contains("missing picture in access unit"))) return;
         // FFmpeg repeats some warnings constantly: log the first and then every 100th.
-        string key = Regex.Replace(line, @"@ (0x)?[0-9a-fA-F]+|0x[0-9a-f]+|[-\d.]+", "#");
+        // the key ignores numbers, addresses, URLs and quoted text, so "the same warning" collapses into one entry
+        string key = Regex.Replace(line, @"'[^']*'|""[^""]*""|\S+://\S+|/h/\S+|@ (0x)?[0-9a-fA-F]+|0x[0-9a-f]+|[-\d.]+", "#");
         int n;
-        lock (_repeat) { _repeat.TryGetValue(key, out n); _repeat[key] = ++n; }
+        lock (_repeat) { if (_repeat.Count > 500) _repeat.Clear(); _repeat.TryGetValue(key, out n); _repeat[key] = ++n; }
         if (n == 1 || n % 100 == 0) Log?.Invoke($"ffmpeg: {line}{(n > 1 ? $" (×{n})" : "")}", low.Contains("error") ? "err" : "warn");
     }
 
@@ -409,8 +438,10 @@ public sealed class FfmpegEngine : IDisposable
         }
     }
 
+    private int _disposed;
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _cts.Cancel();
         try { _inputQueue.CompleteAdding(); } catch { }
         Ring.Close();
@@ -418,12 +449,12 @@ public sealed class FfmpegEngine : IDisposable
         lock (_clients) { foreach (var c in _clients) c.Close(); _clients.Clear(); }
         try
         {
-            if (_proc != null && !_proc.HasExited)
-            {
-                try { _proc.StandardInput.Write('q'); } catch { }
-                if (!_proc.WaitForExit(1500)) _proc.Kill(entireProcessTree: true);
-            }
+            // output only goes to the page, so nothing needs finalising: end it at once (writing 'q' was ignored under
+            // -nostdin and became garbage input in stdin mode, costing a 1.5 s wait on every stop)
+            if (_proc != null && !_proc.HasExited) { _proc.Kill(entireProcessTree: true); _proc.WaitForExit(2000); }
         }
         catch { }
+        try { _proc?.Dispose(); } catch { }
+        try { _cts.Dispose(); } catch { }
     }
 }

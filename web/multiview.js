@@ -143,7 +143,7 @@ function mvPlay(t, isRetry = false) {
   const gen = ++t.gen;
   t.mode = mvEngine(url, t);
   t.framesSeen = false;
-  Object.assign(t, { bw: [], prevQ: null, bytes: 0, prevBytes: 0, ffHost: null, ffPrev: null, rtcPrev: null, t: performance.now(), stalls: 0, noFrame: 0, black: 0, frozen: 0, silent: 0, prevLuma: null, alarm: '' });
+  Object.assign(t, { bw: [], prevQ: null, bytes: 0, prevBytes: 0, ffHost: null, ffPrev: null, rtcPrev: null, t: performance.now(), stalls: 0, noFrame: 0, black: 0, frozen: 0, silent: 0, prevLuma: null, alarm: '', recovered: false });   // each play may recover a media error once
   t.msg.hidden = false; t.msg.textContent = 'Connecting…';
   t.el.querySelector('.mv-eng').textContent = ({ hls: 'HLS', whep: 'WebRTC', ffmpeg: 'FFmpeg' })[t.mode];
   if (t.mode === 'hls') {
@@ -209,6 +209,7 @@ if (host) host.addEventListener('message', e => {
       const p = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: m.streamUrl }, {
         enableWorker: false, enableStashBuffer: false, lazyLoad: false, liveBufferLatencyChasing: !pulled, liveBufferLatencyMaxLatency: pulled ? 12 : 2.0, liveBufferLatencyMinRemain: pulled ? 3 : 0.6,
         autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 20, autoCleanupMinBackwardDuration: 10 });
+      if (t.player) { try { t.player.pause(); t.player.unload(); t.player.detachMediaElement(); t.player.destroy(); } catch { } }   // never two players per tile
       t.player = p;
       p.on(mpegts.Events.ERROR, (type, detail) => { if (gen === t.gen) mvRetry(t, 'Stream interrupted (' + detail + ')'); });
       p.attachMediaElement(t.video); p.load(); t.video.play().catch(() => { });
@@ -233,18 +234,26 @@ function mvAttachAudio(t) {
     if (mv.ctx.state !== 'running') mv.ctx.resume().catch(() => { });
     let tracks = [];
     if (t.mode === 'whep' && t.stream) tracks = t.stream.getAudioTracks();
-    else if (t.video.captureStream) { t.cs = t.cs && t.csGen === t.gen ? t.cs : t.video.captureStream(); t.csGen = t.gen; t.cs.getVideoTracks().forEach(x => x.enabled = false); tracks = t.cs.getAudioTracks(); }
+    // a fresh capture per play (as for the main player); the previous one is disabled and let go
+    else if (t.video.captureStream) {
+      if (!t.cs || t.csGen !== t.gen) { if (t.cs) try { t.cs.getTracks().forEach(x => { x.enabled = false; }); } catch { } t.cs = t.video.captureStream(); t.csGen = t.gen; }
+      t.cs.getVideoTracks().forEach(x => x.enabled = false); tracks = t.cs.getAudioTracks();
+    }
     tracks = tracks.filter(x => x.readyState === 'live');
     if (!tracks.length) return;
     const id = tracks.map(x => x.id).join();
     if (t.srcId === id && t.src) return;
     if (t.src) try { t.src.disconnect(); } catch { }
     t.src = mv.ctx.createMediaStreamSource(new MediaStream(tracks)); t.srcId = id;
-    const split = mv.ctx.createChannelSplitter(2);
-    t.an = [mv.ctx.createAnalyser(), mv.ctx.createAnalyser()];
-    t.an.forEach(a => { a.fftSize = 1024; });
-    t.buf = new Float32Array(1024);
-    t.src.connect(split); split.connect(t.an[0], 0); split.connect(t.an[1], 1);
+    // splitter, analysers and the loudness worklet are created once per tile and reused; only the source changes
+    if (!t.split) {
+      t.split = mv.ctx.createChannelSplitter(2);
+      t.an = [mv.ctx.createAnalyser(), mv.ctx.createAnalyser()];
+      t.an.forEach(a => { a.fftSize = 1024; });
+      t.buf = new Float32Array(1024);
+      t.split.connect(t.an[0], 0); t.split.connect(t.an[1], 1);
+    }
+    t.src.connect(t.split);
     mvLoudness(t);
   } catch { }
 }
@@ -254,12 +263,15 @@ async function mvLoudness(t) {
     if (!mv.wkReady) mv.wkReady = mv.ctx.audioWorklet.addModule('audio-meter-worklet.js');
     await mv.wkReady;
     if (!t.src) return;
-    if (t.wk) try { t.wk.disconnect(); } catch { }
+    t.lblocks = [];   // new source: start the short-term window again
+    // one worklet per tile, reused: a replaced worklet keeps processing forever (its process() returns true)
+    if (t.wk) { t.src.connect(t.wk); return; }
     const node = new AudioWorkletNode(mv.ctx, 'meter-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCountMode: 'max' });
     node.port.postMessage({ light: true });
     const sink = mv.sink || (mv.sink = (() => { const g = mv.ctx.createGain(); g.gain.value = 0; g.connect(mv.ctx.destination); return g; })());
-    const blocks = [];
+    t.lblocks = [];
     node.port.onmessage = e => {
+      const blocks = t.lblocks;
       const b = e.data, w = b.ch >= 6 ? [1, 1, 1, 0, 1.41, 1.41] : null;
       let k = 0; b.kms.forEach((v, i) => { k += v * (w ? (w[i] ?? 1) : 1); });
       blocks.push(k); if (blocks.length > 30) blocks.shift();
@@ -325,9 +337,12 @@ function mvPoll(t, gen) {
   t.silent = live && t.an && peak < Math.pow(10, (st.settings.silenceDb ?? -60) / 20) ? t.silent + 1 : 0;
 
   const alarm = t.alarm === 'NO SIGNAL' ? t.alarm : t.noFrame >= 3 ? 'STALLED' : t.black >= 3 ? 'BLACK' : t.frozen >= 4 ? 'FROZEN' : t.silent >= 5 ? 'SILENT' : '';
-  if (alarm && alarm !== t.lastAlarm) mvAlert(t, alarm);
-  else if (!alarm && t.lastAlarm) addEvent('good', `Multiview tile ${t.i + 1}: ${t.lastAlarm.toLowerCase()} cleared`);
-  t.lastAlarm = alarm;
+  // debounce: an alarm must hold 3 s before it's raised and be gone 5 s before it's cleared, so a tile that
+  // flickers at a threshold doesn't add an event (and a banner) every second
+  if (alarm !== t.candAlarm) { t.candAlarm = alarm; t.candSince = Date.now(); }
+  const held = Date.now() - (t.candSince || 0);
+  if (alarm && alarm !== t.lastAlarm && held >= 3000) { mvAlert(t, alarm); t.lastAlarm = alarm; }
+  else if (!alarm && t.lastAlarm && held >= 5000) { addEvent('good', `Multiview tile ${t.i + 1}: ${t.lastAlarm.toLowerCase()} cleared`); t.lastAlarm = ''; }
   if (t.noFrame >= 20 && t.mode !== 'whep') mvRetry(t, 'No new frames for 20 s');   // stuck: start it again
   const L = t.lufsS;
   t.el.querySelector('.mv-lufs').textContent = L != null && isFinite(L) ? `${L.toFixed(1)} LUFS` : L === -Infinity ? 'silent' : '—';
@@ -339,9 +354,11 @@ function mvPoll(t, gen) {
 }
 
 // meters animate at display rate while open
-function mvDraw() {
+function mvDraw(now) {
   requestAnimationFrame(mvDraw);
-  if (!mv.open) return;
+  if (!mv.open || document.hidden || ui.winHidden) return;
+  if (now - (mvDraw.last || 0) < 33) return;   // 30 fps is plenty for meters (was the display rate, up to 144 Hz)
+  mvDraw.last = now;
   const css = cssColors();
   for (const t of mv.tiles.slice(0, mv.count)) {
     const f = fitCanvas(t.meter); if (!f) continue;

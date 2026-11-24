@@ -33,7 +33,14 @@ function recStart() {
         let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
         send({ type: 'recChunk', data: btoa(s) });
       };
-      mr.onstop = () => setTimeout(() => send({ type: 'recStop' }), 300);
+      mr.onstop = () => {
+        setTimeout(() => send({ type: 'recStop' }), 300);
+        // stopped by itself (its tracks ended: the WebRTC connection was restarted): resume in a new file
+        if (recv.on && recv.mr === mr) {
+          recv.on = false; recv.mr = null; recv.resume = true; renderRec();
+          log('WebRTC recording interrupted by a reconnect; it continues in a new file when the stream is back', 'warn');
+        }
+      };
       recv.mr = mr;
       send({ type: 'recStart', engine: 'whep', url: st.url });
       mr.start(1000);
@@ -57,10 +64,13 @@ function renderRec() {
   badge.hidden = !recv.on;
   if (recv.on) badge.textContent = `● REC ${fmt.dur((Date.now() - recv.t0) / 1000)}${recv.bytes ? ' · ' + fmt.bytes(recv.bytes) : ''}`;
 }
-setInterval(() => { if (recv.on) renderRec(); }, 1000);
+setInterval(() => {
+  if (recv.on) renderRec();
+  if (recv.resume && !st.userStopped && st.mode === 'whep' && rtc.stream && rtc.stream.getTracks().some(t => t.readyState === 'live')) { recv.resume = false; recStart(); }
+}, 1000);
 // recording ends with the stream (the host stops the FFmpeg tee itself)
 const _stopR = stop;
-stop = function () { if (recv.on) recStop(); _stopR(); };
+stop = function () { recv.resume = false; if (recv.on) recStop(); _stopR(); };
 
 // ============================================================ metadata panel
 const meta = { items: [], scte: 0, id3: 0, scte35Pid: false, id3Pid: false, lastId3: '', lastId3T: 0, inBreak: null, relay: null, encLag: null };

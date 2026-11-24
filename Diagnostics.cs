@@ -41,6 +41,9 @@ public static class Diagnostics
             Directory.CreateDirectory(Dir);
             foreach (var old in new DirectoryInfo(Dir).GetFiles("session_*.log").OrderByDescending(f => f.CreationTimeUtc).Skip(9))
                 try { old.Delete(); } catch { }
+            foreach (var pat in new[] { "crash_*.txt", "crash_report_*.txt" })
+                foreach (var old in new DirectoryInfo(Dir).GetFiles(pat).OrderByDescending(f => f.LastWriteTimeUtc).Skip(20))
+                    try { old.Delete(); } catch { }
             SessionLogPath = Path.Combine(Dir, $"session_{DateTime.Now:yyyyMMdd_HHmmss}.log");
             _log = new StreamWriter(new FileStream(SessionLogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
 #if MACOS
@@ -52,9 +55,31 @@ public static class Diagnostics
         catch { }
     }
 
+    private static long _logBytes;
+    private static int _logPart = 1;
     public static void Write(string line)
     {
-        lock (Lock) { try { _log?.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {line}"); } catch { } }
+        lock (Lock)
+        {
+            try
+            {
+                if (_log == null) return;
+                string l = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {line}";
+                _log.WriteLine(l);
+                _logBytes += l.Length + 2;
+                // a session can run for days: continue in a new file every 50 MB (the newest files are kept)
+                if (_logBytes > 50L * 1024 * 1024)
+                {
+                    _log.Dispose(); _logBytes = 0; _logPart++;
+                    SessionLogPath = Path.Combine(Dir, $"{Path.GetFileNameWithoutExtension(SessionLogPath).Split("_part")[0]}_part{_logPart}.log");
+                    _log = new StreamWriter(new FileStream(SessionLogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
+                    if (_marker != null) { _marker.SessionLog = SessionLogPath; }
+                    foreach (var old in new DirectoryInfo(Dir).GetFiles("session_*.log").OrderByDescending(f => f.LastWriteTimeUtc).Skip(12))
+                        try { old.Delete(); } catch { }
+                }
+            }
+            catch { }
+        }
     }
 
     /// <summary>Returns the previous session's marker if that session did not exit cleanly.</summary>
@@ -144,4 +169,23 @@ public static class Diagnostics
         }
         catch { return null; }
     }
+
+    /// <summary>Writes the process's memory figures to the session log (every 10 minutes, or as set by
+    /// STREAMSCOPE_MEMLOG seconds), so growth over a long run can be seen afterwards.</summary>
+    public static void StartMemoryLog()
+    {
+        int sec = int.TryParse(Environment.GetEnvironmentVariable("STREAMSCOPE_MEMLOG"), out var v) && v >= 5 ? v : 600;
+        _memTimer = new System.Threading.Timer(_ =>
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetCurrentProcess();
+                var gi = GC.GetGCMemoryInfo();
+                Write($"MEM managed {GC.GetTotalMemory(false) / 1048576.0:0} MB · heap {gi.HeapSizeBytes / 1048576.0:0} MB · fragmented {gi.FragmentedBytes / 1048576.0:0} MB · " +
+                      $"working set {p.WorkingSet64 / 1048576.0:0} MB · private {p.PrivateMemorySize64 / 1048576.0:0} MB · threads {p.Threads.Count} · handles {p.HandleCount} · GCs {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}");
+            }
+            catch { }
+        }, null, TimeSpan.FromSeconds(sec), TimeSpan.FromSeconds(sec));
+    }
+    private static System.Threading.Timer _memTimer;
 }

@@ -64,6 +64,7 @@ if (host) host.addEventListener('message', e => {
       if (ua.cfg.updAuto && Date.now() - (ua.cfg.updLast || 0) > 20 * 3600e3) { ua.cfg.updLast = Date.now(); uaSave(); setTimeout(() => send({ type: 'updCheck', manifest: ua.cfg.updManifest, quiet: true }), 15000); }
       break;
     case 'autostartState': $('#uaAuto').checked = ua.cfg.autostart = !!m.on; uaSave(); break;
+    case 'remoteViewers': ua.viewers = !!m.active; break;   // the next status update (every few seconds) includes pictures
     case 'remoteState':
       ua.remoteUrls = m.urls || [];
       $('#uaRemoteUrls').innerHTML = m.on ? `Open on your phone (same Wi-Fi/network): ${ua.remoteUrls.map(u => `<b>${esc(u)}</b>`).join(' or ')}${ua.cfg.remotePin ? ' — it asks for the PIN' : ''}`
@@ -99,14 +100,16 @@ setInterval(() => {
   const d = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, day = d.toDateString();
   if (hm !== at || ua.lastDaily === day) return;
   ua.lastDaily = day;
-  saveReport(false);
-  if (pro.cfg.webhook) send({ type: 'webhook', url: pro.cfg.webhook, payload: dailySummary() });
-  addEvent('info', 'Daily report saved');
+  try {
+    saveReport(false);
+    if (pro.cfg.webhook) send({ type: 'webhook', url: pro.cfg.webhook, payload: dailySummary() });
+    addEvent('info', 'Daily report saved');
+  } catch (e) { log('Daily report failed: ' + (e && e.message || e), 'err'); }
 }, 20000);
 function dailySummary() {
-  const s = pro.session || {}, hs = (s.health || []).filter(v => v != null);
+  const s = pro.session || {}, hs = s.health && s.health.n != null ? s.health : new RunStat();
   return { app: 'StreamScope', event: 'daily', session: sessName() || null, stream: (st.url || '').split('?')[0], engine: st.mode,
-    uptimeSec: Math.round(metrics.sessionSec), healthAvg: hs.length ? Math.round(sum(hs) / hs.length) : null, healthMin: hs.length ? Math.min(...hs) : null,
+    uptimeSec: Math.round(metrics.sessionSec), healthAvg: hs.n ? Math.round(hs.avg) : null, healthMin: hs.n ? hs.min : null,
     alerts: s.alerts || 0, stalls: metrics.stallCount, reconnects: metrics.reconnects, droppedPct: +metrics.dropPct.toFixed(2),
     loudnessLufs: isFinite(audioStats.integrated) ? +audioStats.integrated.toFixed(1) : null,
     multiview: typeof mv !== 'undefined' ? mv.tiles.slice(0, mv.count).filter(t => t.mode).map(t => ({ tile: t.i + 1, stream: t.input.value.split('?')[0], alarm: t.alarm || t.lastAlarm || null })) : [],
@@ -125,7 +128,7 @@ function snapThumb(el) {
 }
 setInterval(() => {
   if (!ua.cfg.remote || !host) return;
-  const withPics = (uaThumbN++ % 2) === 0, thumbs = {}, now = Date.now();
+  const withPics = ua.viewers && (uaThumbN++ % 2) === 0, thumbs = {}, now = Date.now();   // pictures only while someone views the page
   const s = metrics.last, active = st.mode && !st.userStopped;
   let main = null;
   if (active) {
