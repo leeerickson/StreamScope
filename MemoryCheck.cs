@@ -17,6 +17,8 @@ public static class MemoryCheck
         public double AvailPct { get; set; }
         public bool Low { get; set; }
         public List<App> Top { get; set; } = new();
+        /// <summary>StreamScope itself: the app, its browser (WebView2) processes and FFmpeg.</summary>
+        public double OursMb { get; set; }
     }
     public sealed class App
     {
@@ -61,11 +63,12 @@ public static class MemoryCheck
                     if (ws <= 0) continue;
                     if (!groups.TryGetValue(name, out var g)) groups[name] = g = new App { Name = Friendly(name) };
                     g.Mb += ws / 1048576.0; g.Count++;
-                    if (ours.Contains(p.Id)) g.Ours = true;
+                    if (ours.Contains(p.Id)) { g.Ours = true; r.OursMb += ws / 1048576.0; }
                 }
             }
             catch { }   // processes of other users / protected processes
         }
+        r.OursMb = Math.Round(r.OursMb);
         r.Top = groups.Values.OrderByDescending(g => g.Mb).Take(6).Select(g => { g.Mb = Math.Round(g.Mb); return g; }).ToList();
         return r;
     }
@@ -75,9 +78,10 @@ public static class MemoryCheck
     {
         string head = $"{r.AvailGb:0.0} GB of {r.TotalGb:0} GB available ({r.AvailPct:0}%)";
         string top = string.Join(", ", r.Top.Take(4).Select(a => $"{a.Name} {Size(a.Mb)}{(a.Count > 1 ? $" ({a.Count} processes)" : "")}{(a.Ours && !a.Name.Contains("StreamScope") ? " (StreamScope)" : "")}"));
+        string ours = r.OursMb > 0 ? $" StreamScope itself (with its browser and FFmpeg): {Size(r.OursMb)}." : "";
         return r.Low
-            ? $"Memory low: {head}. Using the most: {top}. Close programs you don't need to free memory."
-            : $"Memory check: {head}. Using the most: {top}.";
+            ? $"Memory low: {head}. Using the most: {top}.{ours} Close programs you don't need to free memory."
+            : $"Memory check: {head}. Using the most: {top}.{ours}";
     }
 
     private static string Size(double mb) => mb >= 1024 ? $"{mb / 1024:0.0} GB" : $"{mb:0} MB";

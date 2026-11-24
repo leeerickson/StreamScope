@@ -562,9 +562,10 @@ function evaluateAlerts(s) {
 }
 function raiseAlert(r) {
   let text = r.text();
-  if (r.id === 'mem') send({ type: 'memCheck' });   // log which programs are using the memory
+  // log which programs are using the memory (at most every 5 min: the alert comes back with each new stream)
+  if (r.id === 'mem' && Date.now() - (pro.memReqT || 0) > 300000) { pro.memReqT = Date.now(); send({ type: 'memCheck' }); }
   pro.session && pro.session.alerts++;
-  const ev = addEvent(r.sev, text, { thumb: true, rule: r.id, noLog: r.id === 'silence' || r.id === 'captions' });
+  const ev = addEvent(r.sev, text, { thumb: true, rule: r.id, noLog: r.id === 'silence' || r.id === 'captions' || r.id === 'mem' });
   const now = Date.now();
   if (now - (pro.lastNotify[r.id] || 0) > 60000) {
     pro.lastNotify[r.id] = now;
@@ -573,7 +574,8 @@ function raiseAlert(r) {
     if (pro.cfg.webhook) send({ type: 'webhook', url: pro.cfg.webhook, payload: {
       app: 'StreamScope', event: 'alert', session: sessName() || null, rule: r.id, severity: r.sev === 'bad' ? 'critical' : 'warning', text,
       stream: (st.url || '').split('?')[0], engine: st.mode, health: metrics.score, time: new Date().toISOString() } });
-    if (pro.cfg.autoClip && st.mode === 'ffmpeg') { pro.pendingClip = ev; send({ type: 'saveClip', id: 'main', reason: r.id }); }
+    // a clip can't show a PC problem (memory, CPU), so PC alerts don't save one
+    if (pro.cfg.autoClip && st.mode === 'ffmpeg' && r.cat !== 'pc') { pro.pendingClip = ev; send({ type: 'saveClip', id: 'main', reason: r.id }); }
   }
 }
 function clearAlert(r) {

@@ -328,8 +328,10 @@ function setRow(k, text, lvl = '', title) {
 }
 
 // ============================================================ logging
+const logAll = [];   // every line since start (or since Clear), for "Copy all logs"; the list on screen keeps the last 600
 function log(msg, kind = '') {
   send({ type: 'logLine', msg: (kind ? kind + ': ' : '') + msg });
+  logAll.push(`${fmt.time()}  ${kind ? kind + ': ' : ''}${msg}`); if (logAll.length > 20000) logAll.shift();
   const li = document.createElement('li');
   if (kind) li.className = kind;
   li.innerHTML = `<time>${fmt.time()}</time>`;
@@ -432,6 +434,7 @@ function play(isReconnect = false, forceEngine = null) {
 }
 
 function stop() {
+  const wasPlaying = !!st.mode && !st.userStopped;
   st.userStopped = true;
   clearTimeout(st.reconnectTimer);
   teardown();
@@ -443,7 +446,7 @@ function stop() {
   $('#osd').hidden = true;
   layoutVideo();
   updateBadge();
-  log('Stopped');
+  if (wasPlaying) log('Stopped');
   send({ type: 'state', action: 'idle', engine: '', tap: false });
   render();
 }
@@ -1524,6 +1527,7 @@ function onHost(m) {
   if (m.id && m.id !== 'main') return;   // multiview tiles (multiview.js)
   switch (m.type) {
     case 'init':
+      st.appVersion = m.appVersion || '';
       Object.assign(st.settings, m.settings || {});
       if (!st.settings.stun) st.settings.stun = 'stun:stun.l.google.com:19302';
       applySettingsToUi(); applyVolume();
@@ -1607,7 +1611,13 @@ $('#volume').onchange = saveSettings;
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); play(); } });
 $('#url').addEventListener('input', updateBadge);
 $('#stage').addEventListener('dblclick', () => setFullscreen(!st.fs));
-$('#btnClearLog').onclick = () => { $('#log').innerHTML = ''; };
+$('#btnClearLog').onclick = () => { $('#log').innerHTML = ''; logAll.length = 0; };
+$('#btnCopyLog').onclick = () => {
+  const text = `StreamScope ${st.appVersion || ''} log · copied ${new Date().toLocaleString()}\n` + logAll.join('\n') + '\n';
+  if (host) send({ type: 'clipboard', text });
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => { });
+  const b = $('#btnCopyLog'); b.textContent = `Copied ${logAll.length} lines`; setTimeout(() => { b.textContent = 'Copy all logs'; }, 2000);
+};
 $('#optReconnect').onchange = e => { st.settings.autoReconnect = e.target.checked; saveSettings(); };
 { let on = true; try { on = localStorage.getItem('ss-issue-hl') !== '0'; } catch { }
   $('#optIssueHl').checked = on; document.body.classList.toggle('no-issue-hl', !on);

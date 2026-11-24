@@ -351,6 +351,7 @@ public sealed class MainForm : Form
     /// <summary>Memory check (at start and from This PC → Check memory): logs available memory and the biggest users.</summary>
     private void RunMemCheck(bool startup)
     {
+        RefreshWebPids();   // StreamScope's own WebView2 processes, so its total is counted
         var pids = HelperPids().ToList();
         Task.Run(() => MemoryCheck.Run(null, pids)).ContinueWith(t => Ui(() =>
         {
