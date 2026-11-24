@@ -16,7 +16,7 @@ function foldKey(el) {
   return 'card:' + (h ? (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent).trim() : '');
 }
 function foldable(el) {
-  return el && !el.classList.contains('meters-card') &&
+  return el && !el.classList.contains('meters-card') && !el.classList.contains('vscope-card') &&   // always open
     (el.classList.contains('chart') ? !!el.querySelector('.chart-head') : !!el.querySelector(':scope > h3'));
 }
 function applyFold(el, on) {

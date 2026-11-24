@@ -46,7 +46,7 @@ function vsNote(text) {
 
 async function vsTick() {
   const card = document.querySelector('.vscope-card');
-  if (!card || card.classList.contains('collapsed') || card.hidden || !vs.visible || document.hidden || vs.busy) return;
+  if (!card || card.hidden || !vs.visible || document.hidden || vs.busy) return;
   if (pro.cfg.light) return vsNote('Off in Lightweight mode.');
   if (!st.mode || st.userStopped) return vsNote('Shows the picture of HLS and FFmpeg streams while they play.');
   if (st.mode === 'whep') return vsNote('Not available for WebRTC: reading its picture can stop it displaying in WebView2.');

@@ -715,3 +715,16 @@ body.dash .dash-mid .vscope-card { display: flex; flex-direction: column; }
 body.dash .dash-mid .vs-row { flex: 1; height: auto; min-height: 0; }
 body.dash .dash-mid .vscope-card.collapsed { flex: 0 0 auto; }
 @media (max-width: 1050px), (max-height: 620px) { body.dash .dash-mid { grid-template-columns: 1fr; } body.dash .dash-mid .vs-row { height: 170px; flex: none; } }
+
+/* captions (data view): the caption stats shrink and scroll inside the box instead of running off the bottom */
+body.dash .caption-card .rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+body.dash .caption-card .rows::-webkit-scrollbar { width: 6px; }
+/* the video scopes panel is always open: no collapse arrow */
+.vscope-card > h3 { cursor: default; }
+.vscope-card > h3::before { display: none !important; }
+/* narrow captions column: tighter caption stats so all of them fit */
+@container (max-width: 520px) {
+  .caption-card .caplive { min-height: 38px !important; max-height: 58px !important; padding: 5px 8px; margin: 2px 0 4px; font-size: 13.5px; }
+  .caption-card .rows { font-size: 11.5px; line-height: 1.28; row-gap: 0 !important; }
+  .caption-card > h3 { margin-bottom: 3px; }
+}
