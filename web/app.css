@@ -708,3 +708,10 @@ body.dash .meter-scope { flex: 1 1 0; }
 body.light .vscope-card .vs-row { opacity: .4; }
 .vscope-card > h3 { white-space: nowrap; }
 .vs-seg button { white-space: nowrap; }
+
+/* data view top row: audio meters | video scopes | captions (captions narrower) */
+body.dash .dash-mid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.85fr); }
+body.dash .dash-mid .vscope-card { display: flex; flex-direction: column; }
+body.dash .dash-mid .vs-row { flex: 1; height: auto; min-height: 0; }
+body.dash .dash-mid .vscope-card.collapsed { flex: 0 0 auto; }
+@media (max-width: 1050px), (max-height: 620px) { body.dash .dash-mid { grid-template-columns: 1fr; } body.dash .dash-mid .vs-row { height: 170px; flex: none; } }

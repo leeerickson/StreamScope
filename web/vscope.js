@@ -20,7 +20,7 @@ const vs = {
   const pane = $('#pane-stats');
   const pic = document.querySelector('.card[data-sec="Picture"]');
   if (pic && pic.parentNode) pic.parentNode.insertBefore(sec, pic.nextSibling); else pane.appendChild(sec);
-  if (document.body.classList.contains('dash')) moveTo(sec, $('#slotCards'));
+  if (document.body.classList.contains('dash')) moveTo(sec, $('#slotVscope'));   // data view: top row, between meters and captions
   sec.querySelectorAll('.vs-seg button').forEach(b => b.onclick = e => {
     e.stopPropagation();   // the title bar collapses the panel
     vs.mode = b.dataset.m; try { localStorage.setItem('ss-vs-mode', vs.mode); } catch { }
