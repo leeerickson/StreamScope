@@ -733,3 +733,5 @@ body.dash .caption-card .rows::-webkit-scrollbar { width: 6px; }
 .chart-span { flex: none; height: 18px; padding: 0 2px; font: inherit; font-size: 10.5px; color: var(--text-secondary); background: var(--bg);
   border: 1px solid var(--border); border-radius: 4px; cursor: pointer; align-self: center; }
 .chart-span:hover { border-color: var(--accent); }
+/* video scopes are a Data view panel only (not on the Video view's Stats tab) */
+body:not(.dash) .vscope-card { display: none !important; }
