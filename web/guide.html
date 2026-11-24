@@ -132,7 +132,8 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Frame rate</td><td>Frames actually shown per second; below it, resolution and the stream's nominal frame rate.</td></tr>
 <tr><td>Latency (RTT)</td><td>Network round trip to the server (WebRTC: ICE; SRT: SRT's own measurement; others: a probe). For HLS this tile shows <i>Segment TTFB</i>: time to the first byte of a segment.</td></tr>
 <tr><td>Packet loss</td><td>Loss over 60 s. FFmpeg engine: <i>TS errors (60 s)</i>, i.e. continuity errors = lost transport packets. HLS: <i>Live latency</i>, how far behind live you are.</td></tr>
-<tr><td>Dropped frames</td><td>Frames the player had to skip (the PC or decoder couldn't keep up), as a percentage.</td></tr></table>
+<tr><td>Dropped frames</td><td>Frames the player had to skip (the PC or decoder couldn't keep up), as a percentage.</td></tr>
+<tr><td>Picture quality</td><td>The picture-quality estimate (0–100) from the Picture panel, with what lowers it (blocking, soft, noisy). Amber below 75, red below 55. It depends on the content, so compare a feed with itself over time.</td></tr></table>
 
 <h2 id="connection">Connection</h2>
 <table><tr><th>Row</th><th>Meaning</th></tr>

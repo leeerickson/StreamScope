@@ -611,6 +611,7 @@ function qIngest(s) {
 function qRender(s) {
   const p = Q.p, a = Q.a, g = Q.seg, d = Q.d;
   // picture
+  if (!pic.enabled) qPicTile(null);
   if (!pic.enabled) ['Video levels', 'Bars / no signal', 'Picture area', 'Combing (interlace)', 'Noise', 'Picture quality (est.)', 'Flashing lights'].forEach(k => setRow(k, '—'));
   else {
     setRow('Video levels', p.lvlClip == null ? '—' : `${p.lvlCrush.toFixed(1)}% full black · ${p.lvlClip.toFixed(1)}% full white`, p.lvlClip == null ? '' : p.lvlClip > 25 ? 'warn' : 'good',
@@ -623,6 +624,7 @@ function qRender(s) {
     setRow('Noise', p.noise == null ? '—' : `${p.noise.toFixed(1)}${p.noise > 10 ? ' (very noisy)' : p.noise > 6 ? ' (noisy)' : ' (clean)'}`,
       p.noise == null ? '' : p.noise > 10 ? 'warn' : 'good', 'Estimated grain / noise level in the centre of the picture, in 8-bit levels (0 = clean; film grain is often 2–5).');
     const qs = qPicScore();
+    qPicTile(qs);
     setRow('Picture quality (est.)', !qs ? '—' : qs.v == null ? `n/a (${qs.why})` : `${qs.v}${qs.why ? ' · ' + qs.why : ' · clean'}`, !qs || qs.v == null ? '' : qs.v >= 75 ? 'good' : qs.v >= 55 ? 'warn' : 'bad',
       'Estimate from blockiness, sharpness and noise. Depends on the content: compare a feed with itself over time rather than with other feeds.');
     const f = p.flash;
@@ -725,6 +727,16 @@ setInterval(() => {
 
 // when nothing plays, clear the rows
 setInterval(() => { if (!st.mode || st.userStopped) { Q.qoe = null; qRender(null); } }, 2000);
+
+/** The Picture quality tile next to Dropped frames: just the number (details stay in the Picture panel). */
+function qPicTile(qs) {
+  const v = document.getElementById('kPicQ'), sub = document.getElementById('kPicQSub'); if (!v) return;
+  const t = !qs ? '—' : qs.v == null ? 'n/a' : String(qs.v);
+  const st2 = !qs ? (pic.enabled ? 'measuring…' : '\u00a0') : qs.v == null ? qs.why : qs.why || 'clean';
+  if (v.textContent !== t) v.textContent = t;
+  if (sub.textContent !== st2) sub.textContent = st2;
+  kpiLevel('#kPicQ', !qs || qs.v == null ? '' : qs.v >= 75 ? '' : qs.v >= 55 ? 'warn' : 'bad');
+}
 
 // ------------------------------------------------------------ alerts
 RULES.push(

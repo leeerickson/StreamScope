@@ -138,7 +138,7 @@ code { font: 12px var(--mono); color: var(--text-secondary); }
 .rec { color: #ff8080; font-weight: 600; font-size: 12px; margin-right: 4px; animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 
-.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; min-width: 0; }
 .kpi-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .kpi-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -310,7 +310,7 @@ body.dash .dash-top {
 body.dash .dash-kpirow { display: grid; grid-template-columns: minmax(190px, 230px) minmax(0, 1fr); gap: 10px; }
 body.dash .dash-kpirow .health { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; gap: 12px; height: 100%; }
 body.dash .dash-kpirow .gauge, body.dash .dash-kpirow .gauge svg { width: 56px; height: 56px; }
-body.dash .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); height: 100%; }
+body.dash .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); height: 100%; }
 body.dash .kpi { display: block !important; }
 body.dash .dash-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; min-height: 0; }
 body.dash .dash-mid > div { min-width: 0; min-height: 0; display: flex; }
@@ -817,3 +817,9 @@ body.kiosk.kiosk-reveal::before { opacity: 0; }
 /* Data view panels: stable columns placed by dvlayout.js (a panel that grows only pushes down its own column) */
 .dash-cards.dvl { columns: auto; position: relative; }
 .dash-cards.dvl > .card, .dash-cards.dvl > .chart { margin: 0; box-sizing: border-box; }
+
+/* six tiles in the Data view: tighter labels on narrower windows so they still fit */
+@media (max-width: 1500px) {
+  body.dash .kpi-label { letter-spacing: .02em; font-size: 10px; }
+  body.dash .kpi { padding-left: 8px; padding-right: 8px; }
+}
