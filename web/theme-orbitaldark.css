@@ -1,0 +1,122 @@
+/* ============================================================================
+   "Orbital dark" theme: the clean sci-fi look of Orbital on a deep night-blue background. Dark glassy panels with
+   hair-thin lines, one ice-blue accent, light widely-tracked uppercase labels and generous space.
+   Active when <html> has class "theme-orbitaldark".
+   ========================================================================== */
+html.theme-orbitaldark {
+  --or-ice: #33b1ff;
+  --or-ice-2: #7fd0ff;
+  --or-ink: #e6eff8;
+  --or-line: #22303f;
+  --or-soft: #0e1721;
+
+  --bg: #0a1018;
+  --surface-1: rgba(16,24,34,.94);
+  --surface-2: #131d29;
+  --surface-3: #182636;
+  --border: var(--or-line);
+  --text-primary: var(--or-ink);
+  --text: var(--or-ink);
+  --text-secondary: #b7c4d1;
+  --text-muted: #7d8fa1;
+  --accent: var(--or-ice);
+  --accent-hover: #66c4ff;
+  --series-1: var(--or-ice);
+  --series-2: #ff7a59;
+  --grid: #1a2633;
+  --good: #2fd08a;
+  --warning: #ffb020;
+  --critical: #ff5468;
+  --radius: 10px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --thin: "Segoe UI Light", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+html.theme-orbitaldark body { background: radial-gradient(ellipse 90% 60% at 50% -10%, #17263b, #0a1018 62%) fixed; }
+html.theme-orbitaldark .card h3, html.theme-orbitaldark .chart-title, html.theme-orbitaldark .kpi-label, html.theme-orbitaldark .health-label, html.theme-orbitaldark .loud-label,
+html.theme-orbitaldark .tab, html.theme-orbitaldark .btn, html.theme-orbitaldark .badge, html.theme-orbitaldark .subhead { text-transform: uppercase; letter-spacing: .16em; font-weight: 600; }
+html.theme-orbitaldark .card h3, html.theme-orbitaldark .chart-title { color: #8ea0b2; font-size: 10.5px; }
+html.theme-orbitaldark .rows dt { color: #8396a8; }
+html.theme-orbitaldark .rows dd { color: var(--or-ink); }
+html.theme-orbitaldark .rows dd.na { color: #3f5163; }
+html.theme-orbitaldark .kpi-value, html.theme-orbitaldark .loud-val, html.theme-orbitaldark .health-verdict, html.theme-orbitaldark .gauge-num { color: var(--or-ink); font-family: var(--thin); font-weight: 300; }
+html.theme-orbitaldark .kpi-value { font-size: clamp(16px, 1.4vw, 26px); }
+html.theme-orbitaldark .kpi-sub, html.theme-orbitaldark .health-state, html.theme-orbitaldark .hint, html.theme-orbitaldark .legend { color: #7d8fa1; }
+/* panels: dark glassy cards with hairlines and a soft lift */
+html.theme-orbitaldark .card, html.theme-orbitaldark .chart, html.theme-orbitaldark .kpi, html.theme-orbitaldark .health {
+  background: rgba(15,23,33,.94); border: 1px solid var(--or-line); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.35);
+}
+html.theme-orbitaldark .kpi, html.theme-orbitaldark .health { position: relative; }
+html.theme-orbitaldark .kpi::before, html.theme-orbitaldark .health::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; background: linear-gradient(90deg, var(--or-ice), transparent); border-radius: 2px; }
+html.theme-orbitaldark .loud-item { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbitaldark .rows dd[data-k="Diagnosis"] { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbitaldark .caplive { background: #0f1720; color: #fff; border-radius: 8px; border: 0; }
+html.theme-orbitaldark .chart canvas { background: transparent; }
+/* top bar */
+html.theme-orbitaldark .topbar { background: rgba(12,19,28,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--or-line); }
+html.theme-orbitaldark .brand { color: var(--or-ink); font-family: var(--thin); font-weight: 300; letter-spacing: .3em; text-transform: uppercase; font-size: 15px; }
+html.theme-orbitaldark .appver { color: #6f8396; letter-spacing: 0; text-transform: none; }
+html.theme-orbitaldark .urlbox, html.theme-orbitaldark .sessbox input { background: var(--or-soft); border: 1px solid var(--or-line); border-radius: 999px; }
+html.theme-orbitaldark .urlbox:focus-within, html.theme-orbitaldark .sessbox input:focus { border-color: var(--or-ice); box-shadow: 0 0 0 3px rgba(10,155,255,.15); }
+html.theme-orbitaldark .urlbox input, html.theme-orbitaldark .sessbox input { color: var(--or-ink); }
+html.theme-orbitaldark #engineSel { color: var(--or-ink); background: transparent; border-left-color: var(--or-line); }
+html.theme-orbitaldark .badge { background: transparent; color: var(--or-ice); border: 1px solid var(--or-ice); border-radius: 999px; }
+/* buttons: quiet outlined pills; one blue primary */
+html.theme-orbitaldark .btn { background: #121c27; color: #d5e1ec; border: 1px solid var(--or-line); border-radius: 999px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+html.theme-orbitaldark .btn:hover { border-color: var(--or-ice-2); color: var(--or-ice); background: #121c27; }
+html.theme-orbitaldark .btn.primary { background: var(--or-ice); color: #fff; border-color: var(--or-ice); box-shadow: 0 4px 12px rgba(10,155,255,.3); }
+html.theme-orbitaldark #btnStop { color: var(--critical); }
+html.theme-orbitaldark .btn.on, html.theme-orbitaldark .recbtn.on { background: var(--critical); color: #fff; border-color: var(--critical); }
+html.theme-orbitaldark .dash-btn.on, html.theme-orbitaldark .topbar .btn.on { color: var(--or-ice); border-color: var(--or-ice); background: #0f2233; }
+html.theme-orbitaldark .btn.cc.on-cc { color: var(--or-ice); border-color: var(--or-ice); }
+html.theme-orbitaldark .controlbar .btn { padding: 0 5px; letter-spacing: .04em; font-size: 10px; }
+html.theme-orbitaldark .controlbar { gap: 4px; }
+html.theme-orbitaldark .controlbar input[type=range] { min-width: 40px; }
+html.theme-orbitaldark .dvseg { border-color: var(--or-line); border-radius: 999px; }
+html.theme-orbitaldark .dvseg button { background: #121c27; color: #8ea0b2; min-width: 22px; padding: 0 6px; }
+html.theme-orbitaldark .dvseg button.on { background: var(--or-ice); color: #fff; }
+html.theme-orbitaldark .clipled { border-radius: 999px; background: #121c27; color: #3f5163; border-color: var(--or-line); }
+html.theme-orbitaldark .clipled.on { background: var(--critical); color: #fff; }
+html.theme-orbitaldark input[type=range], html.theme-orbitaldark input[type=checkbox] { accent-color: var(--or-ice); }
+/* video */
+html.theme-orbitaldark .stage { border: 1px solid var(--or-line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+html.theme-orbitaldark body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-orbitaldark body.alarm .stage { box-shadow: 0 0 0 3px var(--critical); }
+html.theme-orbitaldark .stage-empty-title { color: #1d2b3a; font-family: var(--thin); font-weight: 300; letter-spacing: .2em; text-transform: uppercase; }
+html.theme-orbitaldark .gauge-track { stroke: #1c2a39; }
+/* side panel, inputs */
+html.theme-orbitaldark .side { background: rgba(12,19,28,.97); border-left: 1px solid var(--or-line); }
+html.theme-orbitaldark .tabs { border-bottom: 1px solid var(--or-line); }
+html.theme-orbitaldark .tab { color: #7d8fa1; }
+html.theme-orbitaldark .tab.active { color: var(--or-ice); box-shadow: inset 0 -2px 0 var(--or-ice); }
+html.theme-orbitaldark .drawer-close { color: #8ea0b2; }
+html.theme-orbitaldark body.dash.drawer .side { box-shadow: -10px 0 30px rgba(0,0,0,.5); }
+html.theme-orbitaldark .dash-bottom { background: transparent; border-top: 1px solid var(--or-line); }
+html.theme-orbitaldark .opt input[type=number], html.theme-orbitaldark .opt input[type=text], html.theme-orbitaldark .opt input[type=time], html.theme-orbitaldark .optsel,
+html.theme-orbitaldark .srtbar input, html.theme-orbitaldark .srtbar select, html.theme-orbitaldark .mv-head input { background: #121c27; color: var(--or-ink); border: 1px solid var(--or-line); border-radius: 8px; }
+html.theme-orbitaldark .srtbar { background: rgba(12,19,28,.92); border-bottom: 1px solid var(--or-line); }
+html.theme-orbitaldark .srt-title { background: transparent; color: var(--or-ice); border: 1px solid var(--or-ice); border-radius: 999px; }
+html.theme-orbitaldark .tip { background: #121c27; color: var(--or-ink); border: 1px solid var(--or-line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+/* log and event colours */
+html.theme-orbitaldark .log li { color: var(--or-ink); border-bottom-color: var(--or-line); }
+html.theme-orbitaldark .log li time { color: #6f8396; }
+html.theme-orbitaldark .log li.err, html.theme-orbitaldark .evlist li.bad { color: #ff6b78; }
+html.theme-orbitaldark .log li.warn, html.theme-orbitaldark .evlist li.warn { color: #ffb020; }
+html.theme-orbitaldark .evlist li.good { color: #3ddc97; }
+html.theme-orbitaldark .evlist li { border-bottom-color: var(--or-line); color: var(--or-ink); }
+html.theme-orbitaldark .toast { background: #121c27; color: var(--or-ink); border: 1px solid var(--or-line); border-left: 3px solid var(--or-ice); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+html.theme-orbitaldark .recent-menu { background: #121c27; border: 1px solid var(--or-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+html.theme-orbitaldark .rec, html.theme-orbitaldark .rec.recvid { color: #ff5468; }
+html.theme-orbitaldark .mv-tile { background: #121c27; border-color: var(--or-line); border-radius: 12px; }
+html.theme-orbitaldark .multiview { background: #0a1018; }
+html.theme-orbitaldark .mv-stats { color: #b7c4d1; }
+html.theme-orbitaldark .statusbar { background: rgba(12,19,28,.92); border-top: 1px solid var(--or-line); color: #8ea0b2; }
+html.theme-orbitaldark .statusbar .credit { color: #6f8396; letter-spacing: .3em; text-transform: uppercase; font-size: 10.5px; }
+html.theme-orbitaldark .statusbar .pcmini { color: #b7c4d1; }
+html.theme-orbitaldark ::-webkit-scrollbar { width: 8px; height: 8px; }
+html.theme-orbitaldark ::-webkit-scrollbar-thumb { background: #2a3a4c; border-radius: 999px; }
+html.theme-orbitaldark ::-webkit-scrollbar-track { background: transparent; }
+html.theme-orbitaldark .caplive { background: #050a10; border: 1px solid var(--or-line); }
+html.theme-orbitaldark .kpi::before, html.theme-orbitaldark .health::before { box-shadow: 0 0 8px rgba(51,177,255,.6); }
+html.theme-orbitaldark .health-row .health-label { letter-spacing: .06em; }

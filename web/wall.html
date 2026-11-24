@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamScope wall display</title>
+<link rel="stylesheet" href="wall.css">
+<link rel="stylesheet" href="theme-broken.css">
+<link rel="stylesheet" href="theme-cartoon.css">
+<link rel="stylesheet" href="theme-christmas.css">
+<link rel="stylesheet" href="theme-cinema.css">
+<link rel="stylesheet" href="theme-clear.css">
+<link rel="stylesheet" href="theme-cockpit.css">
+<link rel="stylesheet" href="theme-crayon.css">
+<link rel="stylesheet" href="theme-crimson.css">
+<link rel="stylesheet" href="theme-fairytale.css">
+<link rel="stylesheet" href="theme-glass.css">
+<link rel="stylesheet" href="theme-launch.css">
+<link rel="stylesheet" href="theme-lcars.css">
+<link rel="stylesheet" href="theme-nasa.css">
+<link rel="stylesheet" href="theme-orbital.css">
+<link rel="stylesheet" href="theme-orbitaldark.css">
+<link rel="stylesheet" href="theme-rack.css">
+<link rel="stylesheet" href="theme-rain.css">
+<link rel="stylesheet" href="theme-retro.css">
+</head>
+<body class="wallpage">
+<header class="w-head">
+  <span class="w-brand">StreamScope</span><span class="w-url" id="wUrl">—</span>
+  <span class="w-clock" id="wClock"></span>
+  <span class="w-btns"><button class="btn" id="wNext" title="Move this display to the next screen">Next screen</button><button class="btn" id="wClose" title="Close the wall display (Esc)">Close</button></span>
+</header>
+<main class="w-main">
+  <section class="w-tiles" id="wTiles"></section>
+  <section class="w-strip"><span>30 min</span><canvas id="wStrip"></canvas><span>now</span></section>
+  <section class="w-mid">
+    <div class="w-charts" id="wCharts"></div>
+    <div class="w-side">
+      <div class="card w-card"><h3>Signal path</h3><div class="w-path" id="wPath"></div></div>
+      <div class="w-pair">
+        <div class="card w-card"><h3>Picture</h3><canvas id="wRadar" class="w-cv"></canvas></div>
+        <div class="card w-card"><h3>Lip sync</h3><canvas id="wDial" class="w-cv"></canvas></div>
+      </div>
+      <div class="card w-card w-grow"><h3>Alerts</h3><div class="w-alerts" id="wAlerts"></div><ol class="w-log" id="wLog"></ol></div>
+    </div>
+  </section>
+  <section class="w-bottom">
+    <div class="card w-card"><h3 id="wUpH">Today</h3><canvas id="wUptime" class="w-cv"></canvas></div>
+    <div class="card w-card"><h3>Alerts per hour · 7 days</h3><canvas id="wHeat" class="w-cv"></canvas></div>
+    <div class="card w-card"><h3 id="wLoudH">Loudness · 10 min</h3><canvas id="wLoud" class="w-cv"></canvas></div>
+    <div class="card w-card" id="wLadderCard"><h3>Quality levels</h3><div class="w-ladder" id="wLadder"></div></div>
+  </section>
+</main>
+<div class="w-wait" id="wWait">Waiting for StreamScope…</div>
+<script src="wall.js"></script>
+</body>
+</html>

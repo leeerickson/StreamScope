@@ -116,3 +116,4 @@ html.theme-orbital .statusbar .pcmini { color: #3b4a58; }
 html.theme-orbital ::-webkit-scrollbar { width: 8px; height: 8px; }
 html.theme-orbital ::-webkit-scrollbar-thumb { background: #cfd9e2; border-radius: 999px; }
 html.theme-orbital ::-webkit-scrollbar-track { background: transparent; }
+html.theme-orbital .health-row .health-label { letter-spacing: .06em; }

@@ -22,6 +22,8 @@ namespace StreamScope;
 public sealed class MainForm : Form
 {
     private const string HostName = "app.streamscope.local";
+    private string _webDir;
+    private WallWindow _wall;
 
     private readonly string _startUrl;
     private readonly AppSettings _settings = AppSettings.Load();
@@ -128,6 +130,7 @@ public sealed class MainForm : Form
         core.Settings.AreDevToolsEnabled = false;
 #endif
         string webDir = ExtractWebAssets();
+        _webDir = webDir;
         core.SetVirtualHostNameToFolderMapping(HostName, webDir, CoreWebView2HostResourceAccessKind.Allow);
         core.WebMessageReceived += (_, e) => OnWebMessage(e.WebMessageAsJson);
         core.ProcessFailed += (_, e) =>
@@ -313,6 +316,8 @@ public sealed class MainForm : Form
                     break;
                 }
                 case "memCheck": RunMemCheck(startup: false); break;
+                case "wallWindow": if ((bool?)m["on"] ?? false) OpenWall(); else _wall?.Close(); break;
+                case "wallData": _wall?.Send(json); break;
                 case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
@@ -1474,6 +1479,54 @@ public sealed class MainForm : Form
     }
     protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); UpdateWinState(); }
 
+    // ================================================================= wall display (second monitor)
+    /// <summary>The other screen than the one StreamScope is on, in order; the main screen when there's only one.</summary>
+    private Screen WallScreen(Screen after = null)
+    {
+        var main = Screen.FromControl(this);
+        var others = Screen.AllScreens.Where(s => !s.DeviceName.Equals(main.DeviceName)).ToList();
+        if (others.Count == 0) return main;
+        if (after == null) return others[0];
+        int i = others.FindIndex(s => s.DeviceName == after.DeviceName);
+        return i >= 0 && i + 1 < others.Count ? others[i + 1] : (i == others.Count - 1 ? main : others[0]);
+    }
+    private static string ScreenName(Screen s, Screen main) => s.DeviceName == main.DeviceName ? "this screen" :
+        $"screen {Array.FindIndex(Screen.AllScreens, x => x.DeviceName == s.DeviceName) + 1} ({s.Bounds.Width}×{s.Bounds.Height})";
+    private void OpenWall()
+    {
+        if (_wall != null && !_wall.IsDisposed) { _wall.Activate(); return; }
+        var env = _web.CoreWebView2?.Environment;
+        if (env == null || _webDir == null) return;
+        var main = Screen.FromControl(this);
+        var target = WallScreen();
+        if (target.DeviceName == main.DeviceName) { Post(new { type = "wallState", open = false, single = true }); return; }   // one monitor: the page shows wall mode in its own window
+        Post(new { type = "wallState", open = false, opening = true });
+        _wall = new WallWindow(env, HostName, _webDir, OnWallMessage);
+        _wall.PlaceOn(target, fullscreen: target.DeviceName != main.DeviceName);
+        _wall.FormClosed += (_, _) => { _wall = null; Post(new { type = "wallState", open = false }); };
+        _wall.Show();
+        Diagnostics.Write($"Wall display opened on {ScreenName(target, main)}");
+    }
+    private void OnWallMessage(string json)
+    {
+        JsonNode m; try { m = JsonNode.Parse(json); } catch { return; }
+        switch ((string)m?["type"])
+        {
+            case "wallReady":
+                var main = Screen.FromControl(this);
+                Post(new { type = "wallState", open = true, screen = _wall?.Target != null ? ScreenName(_wall.Target, main) : "" });
+                break;
+            case "wallClose": _wall?.Close(); break;
+            case "wallNext":
+                if (_wall == null) break;
+                var mainS = Screen.FromControl(this);
+                var next = WallScreen(_wall.Target);
+                _wall.PlaceOn(next, fullscreen: next.DeviceName != mainS.DeviceName);
+                Post(new { type = "wallState", open = true, screen = ScreenName(next, mainS) });
+                break;
+        }
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (_closeToTray && !_exiting && e.CloseReason == CloseReason.UserClosing)
@@ -1482,6 +1535,7 @@ public sealed class MainForm : Form
             HideToTray("Monitoring continues in the background. Right-click the tray icon and choose Exit to quit.");
             return;
         }
+        try { _wall?.Close(); } catch { }
         _status?.Dispose();
         _settings.Save();
         RecStop("closing");

@@ -62,9 +62,9 @@ const vizLvlColor = (l, c) => l === 3 ? c.critical : l === 2 ? c.warning : l ===
   // 10. wall mode button
   const wb = document.createElement('button');
   wb.id = 'btnWall'; wb.className = 'btn ghost'; wb.textContent = '▦';
-  wb.title = 'Wall mode: the key figures in big type, for a screen across the room (W; Esc to leave)';
+  wb.title = 'Wall display: the figures, graphs and charts full screen on your second monitor (W). With one monitor, or on the Mac, the key figures fill this window instead.';
   (document.getElementById('btnKiosk') || document.getElementById('btnLayout')).after(wb);
-  wb.onclick = () => vizWall(!document.body.classList.contains('wall'));
+  wb.onclick = () => vizWallToggle();
   const wall = document.createElement('div'); wall.id = 'vizWall'; wall.hidden = true; document.body.appendChild(wall);
   document.getElementById('btnDaySum') && (document.getElementById('btnDaySum').onclick = () => vizSummary(qDay(), true));
 })();
@@ -200,16 +200,24 @@ function vizDraw() {
 }
 
 // 3. quality ladder
-function vizLadder() {
-  const el = document.getElementById('vizLadder'); if (!el || typeof Q === 'undefined') return;
+/** Quality levels for the ladder: [{n, bw, cur, bad, why}], plus switches; null without several levels. */
+function vizLadderData() {
+  if (typeof Q === 'undefined') return null;
   const d = Q.d, vs = [...(d.variants || [])].sort((a, b) => b.bw - a.bw);
-  if (vs.length < 2) { if (!el.hidden) el.hidden = true; return; }
+  if (vs.length < 2) return null;
   let cur = d.mediaUrl;
   try { const h = hlsS.hls; if (st.mode === 'hls' && h && h.levels[h.currentLevel]) { const u = h.levels[h.currentLevel].url; cur = Array.isArray(u) ? u[0] : u; } } catch { }
   const res = (d.varRound && d.varRound.results) || [], top = vs[0].bw || 1;
   const name = v => v.res ? v.res.split('x')[1] + 'p' : fmt.bps(v.bw);
   const rows = vs.map(v => { const r = res.find(x => x.name === name(v)); return { n: name(v), bw: v.bw, cur: v.url === cur, bad: r && !r.ok, why: r && !r.ok ? r.why : '' }; });
   const sw = st.mode === 'hls' ? Math.max(0, (hlsS.last.switches || 1) - 1) : null;
+  return { rows, sw, top };
+}
+function vizLadder() {
+  const el = document.getElementById('vizLadder'); if (!el) return;
+  const L = vizLadderData();
+  if (!L) { if (!el.hidden) el.hidden = true; return; }
+  const { rows, sw, top } = L;
   const key = JSON.stringify(rows) + sw;
   if (V.keys.ladder === key) return; V.keys.ladder = key;
   el.hidden = false;
@@ -227,10 +235,9 @@ const VIZ_PATH = [
   ['PC', 'This PC: CPU, memory and Wi-Fi', ['cpu', 'mem', 'wifi']],
   ['Player', 'Playback: stalls, dropped frames, viewer experience', ['stall', 'health', 'qoe', 'captions']]
 ];
-function vizPath() {
-  const el = document.getElementById('vizPath'); if (!el || !vizVisible(el)) return;
+function vizPathNodes() {
   const playing = !!st.mode && !st.userStopped, http = /^https?:/i.test(st.url || '');
-  const nodes = VIZ_PATH.map(([name, tip, ids]) => {
+  return VIZ_PATH.map(([name, tip, ids]) => {
     let lvl = playing ? 1 : 0, text = playing ? 'OK' : '—';
     if (name === 'CDN' && playing && !http) { lvl = -1; text = 'n/a'; }
     for (const id of ids) {
@@ -241,14 +248,17 @@ function vizPath() {
     if (name === 'Encoder' && playing && lvl < 2 && typeof qPicScore === 'function') { const q = qPicScore(); if (q && q.v != null && q.v < 55) { lvl = 2; text = `picture quality ${q.v}`; } }
     return { name, tip, lvl, text };
   });
+}
+function vizPath() {
+  const el = document.getElementById('vizPath'); if (!el || !vizVisible(el)) return;
+  const nodes = vizPathNodes();
   const key = JSON.stringify(nodes);
   if (V.keys.path === key) return; V.keys.path = key;
   el.innerHTML = nodes.map((n, i) => `${i ? '<span class="vp-link"></span>' : ''}<div class="vp-node" data-lvl="${n.lvl}" title="${esc(n.tip)}${n.lvl > 1 ? '\n' + esc(n.text) : ''}"><span class="vp-dot"></span><span class="vp-name">${esc(n.name)}</span><span class="vp-text">${esc(n.text)}</span></div>`).join('');
 }
 
 // 5. picture radar
-function vizRadar(c) {
-  const cv = document.getElementById('vizRadar'); if (!vizVisible(cv)) return;
+function vizRadarAxes() {
   const on = pic.enabled && pic.blocky != null && typeof Q !== 'undefined';
   const clamp = v => Math.max(0, Math.min(1, v));
   const ax = on ? [
@@ -258,6 +268,11 @@ function vizRadar(c) {
     ['Levels', 1 - clamp(Math.max(Q.p.lvlClip || 0, Q.p.lvlCrush || 0) / 40)],
     ['Combing', 1 - clamp((Q.p.comb || 0) / 6)]
   ] : null;
+  return ax;
+}
+function vizRadar(c) {
+  const cv = document.getElementById('vizRadar'); if (!vizVisible(cv)) return;
+  const ax = vizRadarAxes();
   const key = (ax ? ax.map(a => a[1].toFixed(2)).join(',') : 'off') + c.text + cv.clientWidth;
   if (V.keys.radar === key && cv.width) return; V.keys.radar = key;
   const g = fitCanvas(cv); if (!g) return;
@@ -282,7 +297,7 @@ function vizRibbon(c) {
   const key = V.loud.length + '|' + last + '|' + spec.target + c.text + cv.clientWidth;
   if (V.keys.ribbon === key && cv.width) return; V.keys.ribbon = key;
   const g = fitCanvas(cv); if (!g) return;
-  const { x, w, h } = g, lo = spec.target - 15, hi = spec.target + 6, Y = v => h - 12 - (h - 16) * (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
+  const { x, w, h } = g, lo = spec.target - 25, hi = spec.target + 6, Y = v => h - 12 - (h - 16) * (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
   x.fillStyle = c.good; x.globalAlpha = 0.08; x.fillRect(0, Y(spec.target + 3), w, Y(spec.target - 3) - Y(spec.target + 3));
   x.globalAlpha = 0.2; x.fillRect(0, Y(spec.target + spec.tol), w, Y(spec.target - spec.tol) - Y(spec.target + spec.tol)); x.globalAlpha = 1;
   x.beginPath(); let started = false;
@@ -379,7 +394,7 @@ function vizWallUpdate() {
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
-  if ((e.key === 'w' || e.key === 'W') && !e.ctrlKey && !e.metaKey && !e.altKey) vizWall(!document.body.classList.contains('wall'));
+  if ((e.key === 'w' || e.key === 'W') && !e.ctrlKey && !e.metaKey && !e.altKey) vizWallToggle();
   else if (e.key === 'Escape' && document.body.classList.contains('wall')) vizWall(false);
 });
 
@@ -439,3 +454,52 @@ function vizSummary(dayKey, show) {
   };
 }
 document.addEventListener('keydown', e => { const b = document.getElementById('vizSumBox'); if (e.key === 'Escape' && b && !b.hidden) b.hidden = true; });
+
+// ------------------------------------------------------------ wall display on a second monitor (Windows app 1.13+)
+// The app opens a second window (wall.html) on the other screen; this page sends it a snapshot of everything once a
+// second. Without that support (Mac, older app), the ▦ button shows wall mode inside this window instead.
+const VW = { open: false, asked: 0, timer: null, screen: '' };
+function vizWallToggle() {
+  if (document.body.classList.contains('wall')) { vizWall(false); return; }
+  if (VW.open) { send({ type: 'wallWindow', on: false }); return; }
+  if (window.SS_MAC) { vizWall(true); return; }
+  VW.asked = Date.now();
+  send({ type: 'wallWindow', on: true });
+  setTimeout(() => { if (!VW.open && VW.asked && Date.now() - VW.asked >= 2900) { VW.asked = 0; vizWall(true); toast('Second-screen wall display needs StreamScope 1.13: showing wall mode in this window'); } }, 3000);
+}
+if (host) host.addEventListener('message', e => {
+  const m = e.data; if (!m || m.type !== 'wallState') return;
+  if (m.single) { VW.asked = 0; vizWall(true); return; }   // only one monitor: wall mode in this window
+  if (m.opening) { VW.asked = 0; return; }
+  VW.open = !!m.open; VW.asked = 0; VW.screen = m.screen || '';
+  const b = document.getElementById('btnWall'); if (b) b.classList.toggle('on', VW.open);
+  clearInterval(VW.timer);
+  if (VW.open) { vizWallSend(); VW.timer = setInterval(vizWallSend, 1000); if (m.screen) toast('Wall display on ' + m.screen); }
+});
+const vizDown = (a, n) => { if (a.length <= n) return a.slice(); const out = [], step = a.length / n; for (let i = 0; i < n; i++) { const seg = a.slice(Math.floor(i * step), Math.floor((i + 1) * step)).filter(v => v != null); out.push(seg.length ? seg.reduce((x, y) => x + y, 0) / seg.length : null); } return out; };
+function vizWallSend() {
+  if (!VW.open) return;
+  const tile = id => { const v = document.getElementById(id), k = v && v.closest('.kpi'); return k ? { l: k.querySelector('.kpi-label').textContent, v: v.textContent, s: k.querySelector('.kpi-sub').textContent, lvl: k.classList.contains('issue-bad') ? 'bad' : k.classList.contains('issue-warn') ? 'warn' : '', spark: (V.spark[id] || []).slice(-120) } : null; };
+  const css = getComputedStyle(document.documentElement);
+  const chart = (c, n) => c ? { title: c.title, unit: c.unit, fixedMin: c.fixedMin, fixedMax: c.fixedMax, minMax: c.minMax, decimals: c.decimals,
+    series: c.series.map((sr, i) => ({ name: sr.name, color: css.getPropertyValue(sr.color).trim(), data: vizDown(c.data[i].slice(-600), n) })) } : null;
+  const order = []; for (let k = 0; k < 1800; k++) order.push(V.strip[(V.stripI + k) % 1800]);
+  const now = Date.now(), day = qToday(), cur = new Date().getHours() * 60 + new Date().getMinutes();
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(now - i * 86400000), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; days.push({ label: i ? d.toLocaleDateString([], { weekday: 'short' }) : 'today', hrs: VH.map[k] || Array(24).fill(0) }); }
+  const theme = [...document.documentElement.classList].find(c => c.startsWith('theme-')) || '';
+  const pq = typeof qPicScore === 'function' && pic.enabled ? qPicScore() : null, spec = complianceSpec();
+  send({ type: 'wallData', d: {
+    theme, url: st.url || '', playing: !!st.mode && !st.userStopped, clock: now,
+    health: { v: $('#score').textContent, label: $('#scoreLabel').textContent, state: $('#scoreState').textContent, score: metrics.score },
+    picq: { v: $('#picqNum') ? $('#picqNum').textContent : '—', label: $('#picqLabel') ? $('#picqLabel').textContent : '', state: $('#picqState') ? $('#picqState').textContent : '', score: pq && pq.v, noise: typeof Q !== 'undefined' && pic.enabled ? Q.p.noise : null },
+    tiles: ['kBitrate', 'kFps', 'kRtt', 'kLoss', 'kDrop'].map(tile).filter(Boolean),
+    strip: order.join(''), events: pro.events.filter(ev => ev.sev !== 'info' && now - ev.t < 1800000).map(ev => Math.round((now - ev.t) / 1000)),
+    charts: [chart(charts.net, 300), chart(charts.fps, 300), chart(charts.rtt, 300), chart(charts.loud, 300)].filter(Boolean),
+    path: vizPathNodes(), radar: vizRadarAxes(), drift: typeof Q !== 'undefined' ? Q.a.avDrift : null, ladder: vizLadderData(),
+    uptime: (day.m || '.'.repeat(1440)).slice(0, cur) + (V.min.mon ? (V.min.down >= 5 ? '3' : V.min.down ? '2' : '1') : '.'), cur,
+    avail: day.mon >= 30 ? (100 * day.up / day.mon).toFixed(2) + '%' : '—', outages: day.outages || 0,
+    heat: days, loud: { data: vizDown(V.loud, 300), target: spec.target, tol: spec.tol, name: spec.name },
+    alerts: RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).map(r => { try { return { sev: r.sev, t: r.text(), cat: AF_CAT[r.cat] || '' }; } catch { return null; } }).filter(Boolean),
+    log: pro.events.slice(-8).reverse().map(ev => ({ t: new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), sev: ev.sev, text: ev.text }))
+  } });
+}

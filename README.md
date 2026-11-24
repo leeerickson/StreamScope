@@ -138,6 +138,15 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.13: wall display on a second monitor
+
+- ▦ / W opens a full-screen wall display on the second monitor (Windows): gauges, tiles with sparklines, the 30-minute
+  timeline, four graphs, signal path, picture radar, lip-sync dial, alerts and events, uptime, alerts per hour,
+  loudness ribbon and quality levels. The main window sends it a snapshot once a second; it follows the theme.
+- At-a-glance displays in the main window (health timeline, sparklines, quality ladder, signal path, picture radar,
+  loudness ribbon, lip-sync dial, uptime bar, alert heat map, day summary card).
+- Themes: Launch control, Orbital dark.
+
 ## 1.12: delivery, quality and service checks
 
 - **Delivery** panel (HTTP(S) / HLS): stale live playlist, segment timing, delay behind real time (PROGRAM-DATE-TIME),

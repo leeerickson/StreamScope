@@ -1,2 +1,2 @@
-version=1.12.7
-requiresApp=1.12.0
+version=1.13.0
+requiresApp=1.13.0
