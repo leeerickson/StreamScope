@@ -195,7 +195,7 @@ public sealed class MacHost
     }
 
     // ================================================================= FFmpeg engine
-    private sealed class FfSession { public string Id, Url; public FfmpegEngine Engine; public NetProbe Probe; public HlsProxy.Session Proxy; }
+    private sealed class FfSession { public string Id, Url; public FfmpegEngine Engine; public NetProbe Probe; public HlsProxy.Session Proxy; public volatile bool Stopped; }
     private readonly Dictionary<string, FfSession> _ffs = new();
     private static string _ffVersion;
 
@@ -216,7 +216,7 @@ public sealed class MacHost
             PageLog("SRT link statistics need libsrt, which the Mac version doesn't include yet; FFmpeg receives SRT if its build supports it", "warn");
         var session = new FfSession { Id = id, Url = url };
         var eng = new FfmpegEngine();
-        eng.Log += (msg, kind) => Later(() => PageLog(id == "main" ? msg : $"[{id}] {msg}", kind));
+        eng.Log += (msg, kind) => { if (!session.Stopped) Later(() => PageLog(id == "main" ? msg : $"[{id}] {msg}", kind)); };
         eng.Exited += code => Later(() => { if (_ffs.TryGetValue(id, out var cur) && cur.Engine == eng) Post(new { type = "ffExit", id, code }); });
         string input = url;
         if (IsHttpHls(url))
@@ -228,6 +228,7 @@ public sealed class MacHost
         }
         try { eng.Start(exe, input, opts); }
         catch (Exception ex) { eng.Dispose(); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
+        if (session.Proxy != null) _ = Task.Delay(4000).ContinueWith(_ => Later(() => { if (!session.Stopped && session.Proxy.Variant != null) PageLog($"HLS quality: {session.Proxy.Variant}"); }));
         session.Engine = eng;
         session.Probe = NetProbe.TryCreate(url);
         _ffs[id] = session;
@@ -263,6 +264,7 @@ public sealed class MacHost
         foreach (var k in ids)
         {
             if (!_ffs.Remove(k, out var s)) continue;
+            s.Stopped = true;
             s.Probe?.Dispose();
             if (s.Proxy != null) HlsRelay.Close(s.Proxy);
             if (k == "main" && _recMode == "tee") RecStop("the stream stopped");

@@ -35,7 +35,7 @@ public sealed class TsAnalyzer
 
     // ETR 290 counters (cumulative)
     public long Packets, SyncLoss, SyncByteErrors, PatErrors, CcErrors, PmtErrors, PidErrors, TeiErrors, CrcErrors, PcrRepErrors, PcrDiscont;
-    private double _lastPat = -1, _lastPmt = -1, _lastPcrArrival = -1;
+    private double _lastPat = -1, _lastPmt = -1, _lastPcrArrival = -1, _lastPatWall = -1;
     private long _lastPcr = -1;
     private readonly Queue<(double arrival, double pcr)> _pcrWin = new();
     private int _syncState = 0;   // consecutive good syncs (sync acquired after 5)
@@ -175,12 +175,19 @@ public sealed class TsAnalyzer
         return true;
     }
 
+    /// <summary>Stream time in seconds from the last PCR, or arrival time when the stream has no PCR yet.</summary>
+    private double StreamTime(double now) => _lastPcr >= 0 ? _lastPcr / 27_000_000.0 : now;
+
     private void ParsePat(byte[] b, int s, int end, double now)
     {
         s += 1 + b[s];                        // pointer field
         if (s + 8 > end || b[s] != 0x00) { PatErrors++; return; }
-        if (_lastPat >= 0 && now - _lastPat > 0.5) PatErrors++;
-        _lastPat = now;
+        // ETR 290 1.3a: PAT at least every 0.5 s. Measured on the stream clock (PCR) when there is one, so a pause in
+        // delivery (a slow HLS segment, FFmpeg catching up) isn't mistaken for a missing PAT. Gaps over 10 s are
+        // clock resets, not errors.
+        double t = StreamTime(now);
+        if (_lastPat >= 0 && t - _lastPat > 0.5 && t - _lastPat < 10) PatErrors++;
+        _lastPat = t; _lastPatWall = now;
         if (!SectionOk(b, s, end, out int secLen)) return;
         int loopEnd = s + 3 + secLen - 4;
         for (int i = s + 8; i + 4 <= loopEnd; i += 4)
@@ -195,8 +202,9 @@ public sealed class TsAnalyzer
     {
         s += 1 + b[s];
         if (s + 12 > end || b[s] != 0x02) { PmtErrors++; return; }
-        if (_lastPmt >= 0 && now - _lastPmt > 0.5) PmtErrors++;
-        _lastPmt = now;
+        double t = StreamTime(now);
+        if (_lastPmt >= 0 && t - _lastPmt > 0.5 && t - _lastPmt < 10) PmtErrors++;
+        _lastPmt = t;
         if (!SectionOk(b, s, end, out int secLen)) return;
         _pcrPid = ((b[s + 8] & 0x1F) << 8) | b[s + 9];
         int progInfoLen = ((b[s + 10] & 0x0F) << 8) | b[s + 11];
@@ -249,7 +257,8 @@ public sealed class TsAnalyzer
             // PID error: an elementary stream announced in the PMT not seen for 5 s
             foreach (var p in _pids.Values)
                 if ((p.Kind == "video" || p.Kind == "audio") && p.Packets > 0 && now - p.LastSeen > 5) { PidErrors++; p.LastSeen = now; }
-            if (_lastPat >= 0 && now - _lastPat > 1.0) { PatErrors++; _lastPat = now; }
+            // PAT absent for over a second while the stream itself moved on (not just paused)
+            if (_lastPatWall >= 0 && now - _lastPatWall > 1.0 && StreamTime(now) - _lastPat > 1.0) { PatErrors++; _lastPatWall = now; _lastPat = StreamTime(now); }
 
             // PCR arrival jitter: residual of arrival vs PCR after removing the linear trend (last 5 s)
             double? pcrJitterMs = null;

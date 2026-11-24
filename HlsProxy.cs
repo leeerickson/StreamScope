@@ -28,6 +28,7 @@ public sealed class HlsProxy : IDisposable
         public Action<byte[], int> SegmentData;      // raw media segment bytes, in order
         public long Bytes;
         public int Requests, Errors;
+        public string Variant;                         // quality picked from the master playlist, if it had several
         internal readonly HashSet<string> SeenTags = new();
     }
 
@@ -160,8 +161,52 @@ public sealed class HlsProxy : IDisposable
 
     private static readonly Regex UriAttr = new(@"URI=""([^""]+)""", RegexOptions.Compiled);
 
+    private static readonly Regex BandwidthAttr = new(@"[:,]BANDWIDTH=(\d+)", RegexOptions.Compiled);
+
+    /// <summary>
+    /// A master playlist lists the same programme at several qualities. FFmpeg's HLS reader opens every variant while
+    /// probing and then plays the first one listed, which is usually the lowest (360p). Keep only the best variant
+    /// (highest BANDWIDTH) so FFmpeg plays full quality and starts faster. Audio/subtitle renditions are kept.
+    /// </summary>
+    private static string BestVariantOnly(string text, out string chosen)
+    {
+        chosen = null;
+        var lines = text.Replace("\r", "").Split('\n');
+        // each #EXT-X-STREAM-INF is followed (after any comment lines) by its URI line
+        var variants = new List<(int inf, int uri, long bw)>();
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].StartsWith("#EXT-X-STREAM-INF", StringComparison.Ordinal)) continue;
+            int j = i + 1;
+            while (j < lines.Length && (lines[j].Length == 0 || lines[j][0] == '#')) j++;
+            if (j >= lines.Length) break;
+            var m = BandwidthAttr.Match(lines[i]);
+            variants.Add((i, j, m.Success ? long.Parse(m.Groups[1].Value) : 0));
+            i = j;
+        }
+        if (variants.Count < 2) return text;
+        var best = variants.OrderByDescending(v => v.bw).First();
+        var drop = new HashSet<int>();
+        foreach (var v in variants) if (v.inf != best.inf) { drop.Add(v.inf); drop.Add(v.uri); }
+        var sb = new StringBuilder(text.Length);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (drop.Contains(i) || lines[i].StartsWith("#EXT-X-I-FRAME-STREAM-INF", StringComparison.Ordinal)) continue;
+            sb.Append(lines[i]).Append('\n');
+        }
+        var res = Regex.Match(lines[best.inf], @"RESOLUTION=(\d+x\d+)");
+        chosen = (res.Success ? res.Groups[1].Value + " · " : "") + (best.bw / 1e6).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " Mbps" +
+                 $" (best of {variants.Count})";
+        return sb.ToString();
+    }
+
     private string Rewrite(Session s, Uri playlistUri, string text)
     {
+        if (text.Contains("#EXT-X-STREAM-INF", StringComparison.Ordinal))
+        {
+            text = BestVariantOnly(text, out var chosen);
+            if (chosen != null) s.Variant = chosen;
+        }
         var sb = new StringBuilder(text.Length + 512);
         foreach (var raw in text.Split('\n'))
         {

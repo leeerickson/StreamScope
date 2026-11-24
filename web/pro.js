@@ -541,7 +541,7 @@ function evaluateAlerts(s) {
 function raiseAlert(r) {
   let text = r.text();
   pro.session && pro.session.alerts++;
-  const ev = addEvent(r.sev, text, { thumb: true, rule: r.id });
+  const ev = addEvent(r.sev, text, { thumb: true, rule: r.id, noLog: r.id === 'silence' || r.id === 'captions' });
   const now = Date.now();
   if (now - (pro.lastNotify[r.id] || 0) > 60000) {
     pro.lastNotify[r.id] = now;
@@ -592,7 +592,7 @@ function thumbnail() {
 function addEvent(sev, text, o = {}) {
   const ev = { t: new Date(), sev, text, thumb: o.thumb ? thumbnail() : null, file: o.file || null, rule: o.rule || null, clip: null };
   pro.events.push(ev); if (pro.events.length > 500) pro.events.shift();
-  if (sev === 'bad' || sev === 'warn') log(text, sev === 'bad' ? 'err' : 'warn');
+  if (!o.noLog && (sev === 'bad' || sev === 'warn')) log(text, sev === 'bad' ? 'err' : 'warn');
   renderEvents();
   return ev;
 }

@@ -340,7 +340,7 @@ public sealed class FfmpegEngine : IDisposable
         else Interlocked.Increment(ref _other);
 
         // FFmpeg repeats some warnings constantly: log the first and then every 100th.
-        string key = Regex.Replace(line, @"0x[0-9a-f]+|[-\d.]+", "#");
+        string key = Regex.Replace(line, @"@ (0x)?[0-9a-fA-F]+|0x[0-9a-f]+|[-\d.]+", "#");
         int n;
         lock (_repeat) { _repeat.TryGetValue(key, out n); _repeat[key] = ++n; }
         if (n == 1 || n % 100 == 0) Log?.Invoke($"ffmpeg: {line}{(n > 1 ? $" (×{n})" : "")}", low.Contains("error") ? "err" : "warn");
