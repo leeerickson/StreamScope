@@ -102,6 +102,7 @@ public sealed class MainForm : Form
                 // WebRTC video only: on some GPUs the hardware-decoded WebRTC picture is decoded and "painted" but never
                 // appears (audio and stats fine). HLS/FFmpeg keep hardware decoding.
                 (_settings.WebRtcSoftwareDecode ? " --disable-webrtc-hw-decoding" : ""));
+            _webRtcSwAtStart = _settings.WebRtcSoftwareDecode;
             Diagnostics.Write("WebRTC video decoding: " + (_settings.WebRtcSoftwareDecode ? "software" : "hardware (GPU)"));
             var env = await CoreWebView2Environment.CreateAsync(null, userData, opts);
             await _web.EnsureCoreWebView2Async(env);
@@ -259,6 +260,7 @@ public sealed class MainForm : Form
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
+                    if (firstLoad) PageLog("WebRTC video decoding: " + (_webRtcSwAtStart ? "software" : "hardware (graphics card)"));
                     break;
                 case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
                 case "state":
@@ -342,7 +344,7 @@ public sealed class MainForm : Form
         }
     }
 
-    private bool _initSent, _smooth, _deint;
+    private bool _initSent, _smooth, _deint, _webRtcSwAtStart;
 
     private void ReportPreviousCrash(Diagnostics.Marker c)
     {

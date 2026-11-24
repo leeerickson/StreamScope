@@ -532,6 +532,7 @@ const RULES = [
 function tsSum(n) { const o = {}; for (const k of TS_KEYS) o[k] = sum(pro.tsWin.slice(-n).map(d => d[k] || 0)); return o; }
 
 function evaluateAlerts(s) {
+  if (st.paused) return;   // paused on purpose: nothing to alert about
   if (!s.connected && !metrics.inStall) return;
   if (metrics.sessionSec < 5) return;   // let the stream settle
   for (const r of RULES) {

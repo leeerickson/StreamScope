@@ -230,7 +230,7 @@ class Metrics {
     if (hasVideo && this.shown > 0) { this.noFrame = (s.shown || 0) === 0 ? this.noFrame + 1 : 0; frameStall = this.noFrame >= 2; }
     else if (!hasVideo && this.audioPlayed > 0) { this.noFrame = (s.audioPlayed || 0) === 0 ? this.noFrame + 1 : 0; frameStall = this.noFrame >= 2; }
     const bufStall = s.bufferPct != null && s.bufferPct < 100 && (this.shown > 0 || this.audioPlayed > 0);
-    const stall = frameStall || bufStall || (s.freezeDelta || 0) > 0;
+    const stall = !st.paused && (frameStall || bufStall || (s.freezeDelta || 0) > 0);   // a paused player isn't stalled
     if (stall && !this.inStall) this.stallCount++;
     this.inStall = stall;
     if (stall) this.stallSec += (s.freezeSecDelta > 0 ? Math.max(dt, s.freezeSecDelta) : dt);
@@ -488,8 +488,10 @@ function maybeReconnect(reason) {
 }
 
 function togglePause() {
-  if (!st.mode) return;
+  if (!st.mode || st.userStopped) return;
   st.paused = !st.paused;
+  log(st.paused ? 'Paused (alerts are suspended while paused)' : 'Resumed');
+  metrics.noFrame = 0;
   if (st.mode !== 'vlc') st.paused ? curVideo().pause() : curVideo().play().catch(() => { });
   else send({ type: 'vlcPause' });
   $('#btnPause').textContent = st.paused ? '▶' : '❚❚';
@@ -896,6 +898,13 @@ function startHls(url) {
       return;
     }
     showStageMsg('HLS error: ' + d.details + code);
+    // the server refused the playlist itself (no permission / gone): retrying won't help, so say why and stop
+    const http = d.response && d.response.code;
+    if (d.details === 'manifestLoadError' && [401, 403, 404, 410].includes(http)) {
+      log(`The server refused this link (HTTP ${http}${http === 403 || http === 401 ? ': the link needs a valid token or isn\'t allowed from here' : ': the stream doesn\'t exist (any more)'}). Not retrying.`, 'err');
+      showStageMsg(`Server refused the link (HTTP ${http})`);
+      return;
+    }
     maybeReconnect('HLS ' + d.details);
   });
   // Safety net while the picture plays: the stream has audio, but the browser either decodes none of it, or decodes it to
@@ -1581,7 +1590,9 @@ function snapshot() {
 
 $('#btnPlay').onclick = () => {
   const url = $('#url').value.trim();
-  if (st.mode && !st.userStopped && url === st.url) togglePause(); else play();
+  // Play on the stream that's already playing used to pause it silently (it then looked like a stall in the log).
+  // It now only resumes a paused stream; pausing is the Pause button's job.
+  if (st.mode && !st.userStopped && url === st.url) { if (st.paused) togglePause(); } else play();
 };
 $('#btnStop').onclick = stop;
 $('#btnOpen').onclick = () => send({ type: 'openFile' });
@@ -1701,6 +1712,7 @@ class AudioStats {
   active() { return performance.now() - this.lastT < 1500; }
   blockPeakDb(c) { return this.peak[c] != null ? dB(this.peak[c]) : -Infinity; }
   push(b) {
+    if (st.paused) return;   // no silence or level alarms while the user has paused
     const now = performance.now();
     this.lastT = now; this.blocks++;
     this.ch = b.ch; this.rate = b.rate; this.sync = b.sync || null; this.src = b.src || (st.mode === 'vlc' ? 'VLC tap (48 kHz stereo)' : 'Web Audio');
