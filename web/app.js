@@ -71,17 +71,31 @@ function sizeOf(el) {
   return s;
 }
 // ============================================================ chart
+// Graph time spans: every graph keeps 30 min of 1-second points; each shows the span chosen in its title bar.
+const CHART_SPANS = [120, 300, 600, 900, 1800];
+const chartSpans = (() => { try { return JSON.parse(localStorage.getItem('ss-chartspan') || '{}'); } catch { return {}; } })();
+const fmtAgo = s => s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s` : `${s / 60}m`;
+
 class Chart {
   constructor(el, { title, unit, series, decimals = 1, fixedMax = 0, fixedMin = 0, minMax = 1, fmtVal }) {
     Object.assign(this, { el, title, unit, series, decimals, fixedMax, fixedMin, minMax });
-    this.cap = 120;
+    this.cap = 1800;                                           // 30 minutes at one point per second
+    this.span = CHART_SPANS.includes(chartSpans[title]) ? chartSpans[title] : 120;
     this.data = series.map(() => []);
     this.fmtVal = fmtVal || (v => v.toFixed(decimals) + unit);
-    el.innerHTML = `<div class="chart-head"><span class="chart-title">${title}</span><span class="legend"></span></div>
+    el.innerHTML = `<div class="chart-head"><span class="chart-title">${title}</span><span class="legend"></span>
+      <select class="chart-span" title="Time span shown">${CHART_SPANS.map(v => `<option value="${v}"${v === this.span ? ' selected' : ''}>${v / 60} min</option>`).join('')}</select></div>
       <canvas></canvas><div class="tip"></div>`;
     this.canvas = el.querySelector('canvas');
     this.legend = el.querySelector('.legend');
     this.tip = el.querySelector('.tip');
+    const sel = el.querySelector('.chart-span');
+    ['click', 'mousedown', 'pointerdown'].forEach(t => sel.addEventListener(t, e => e.stopPropagation()));   // the title bar collapses the graph
+    sel.addEventListener('change', () => {
+      this.span = +sel.value; chartSpans[title] = this.span;
+      try { localStorage.setItem('ss-chartspan', JSON.stringify(chartSpans)); } catch { }
+      this.hover = -1; this.tip.style.display = 'none'; this.draw();
+    });
     this.hover = -1;
     this.canvas.addEventListener('mousemove', e => this.onMove(e));
     this.canvas.addEventListener('mouseleave', () => { this.hover = -1; this.tip.style.display = 'none'; this.draw(); });
@@ -106,10 +120,12 @@ class Chart {
     }).join('');
     if (html !== this._legend) { this._legend = html; this.legend.innerHTML = html; }
   }
+  /** Index of the first point inside the chosen span. */
+  first(n) { return Math.max(0, n - this.span); }
   scaleMax() {
     if (this.fixedMax || this.fixedMin) return this.fixedMax;
     let m = this.minMax;
-    for (const d of this.data) for (const v of d) if (v != null && v > m) m = v;
+    for (const d of this.data) for (let i = this.first(d.length); i < d.length; i++) { const v = d[i]; if (v != null && v > m) m = v; }
     m *= 1.1;
     const e = Math.pow(10, Math.floor(Math.log10(m))), f = m / e;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
@@ -142,25 +158,42 @@ class Chart {
       x.fillText(Number.isInteger(v) ? v : +v.toFixed(v >= 100 ? 0 : 1), g.l - 6, y);
     }
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    [['−2m', 0], ['−1m', .5], ['now', 1]].forEach(([t, f]) =>
-      x.fillText(t, Math.min(g.w - 14, Math.max(g.l + 10, g.l + pw * f)), g.h - 3));
-    const step = pw / (this.cap - 1);
+    const span = this.span;
+    [['−' + fmtAgo(span), 0], ['−' + fmtAgo(span / 2), .5], ['now', 1]].forEach(([t, f]) =>
+      x.fillText(t, Math.min(g.w - 14, Math.max(g.l + 14, g.l + pw * f)), g.h - 3));
+    const step = pw / (span - 1);
     const px = (i, n) => g.l + pw - (n - 1 - i) * step;
     const py = v => g.t + ph - (Math.max(min, Math.min(v, max)) - min) / (max - min) * ph;
     this.data.forEach((d, si) => {
-      if (d.length < 2) return;
+      const n = d.length; if (n < 2) return;
       const col = this.color(si);
-      x.strokeStyle = col; x.lineWidth = 2; x.lineJoin = 'round';
+      x.strokeStyle = col; x.lineWidth = span > 300 ? 1.5 : 2; x.lineJoin = 'round';
       x.beginPath(); let pen = false;
-      d.forEach((v, i) => {
-        if (v == null) { pen = false; return; }
-        pen ? x.lineTo(px(i, d.length), py(v)) : x.moveTo(px(i, d.length), py(v)); pen = true;
-      });
+      const f0 = this.first(n);
+      if (step >= 1) {
+        for (let i = f0; i < n; i++) {
+          const v = d[i];
+          if (v == null) { pen = false; continue; }
+          pen ? x.lineTo(px(i, n), py(v)) : x.moveTo(px(i, n), py(v)); pen = true;
+        }
+      } else {
+        // more points than pixels: one column per pixel, drawn from its highest to its lowest value, so spikes and dips stay visible
+        const per = 1 / step;
+        for (let b = 0; b * per < n - f0; b++) {
+          const a = n - 1 - Math.floor((b + 1) * per) + 1, z = n - 1 - Math.floor(b * per);
+          let lo = Infinity, hi = -Infinity;
+          for (let i = Math.max(f0, a); i <= z; i++) { const v = d[i]; if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+          if (hi === -Infinity) { pen = false; continue; }
+          const xx = g.l + pw - b;
+          if (!pen) { x.moveTo(xx, py(hi)); pen = true; } else x.lineTo(xx, py(hi));
+          if (lo !== hi) x.lineTo(xx, py(lo));
+        }
+      }
       x.stroke();
     });
     // crosshair
     const n = this.data[0].length;
-    if (this.hover >= 0 && this.hover < n) {
+    if (this.hover >= this.first(n) && this.hover < n) {
       const hx = px(this.hover, n);
       x.strokeStyle = css.getPropertyValue('--text-muted'); x.lineWidth = 1;
       x.beginPath(); x.moveTo(hx + .5, g.t); x.lineTo(hx + .5, g.t + ph); x.stroke();
@@ -175,12 +208,12 @@ class Chart {
   onMove(e) {
     const n = this.data[0].length; if (!n) return;
     const g = this.geom(), r = this.canvas.getBoundingClientRect();
-    const step = (g.w - g.l - g.rt) / (this.cap - 1);
+    const step = (g.w - g.l - g.rt) / (this.span - 1);
     const i = Math.round(n - 1 - (g.w - g.rt - (e.clientX - r.left)) / step);
-    if (i < 0 || i >= n) { this.hover = -1; this.tip.style.display = 'none'; this.draw(); return; }
+    if (i < this.first(n) || i >= n) { this.hover = -1; this.tip.style.display = 'none'; this.draw(); return; }
     this.hover = i;
     const ago = n - 1 - i;
-    this.tip.innerHTML = `<div style="color:var(--text-muted);margin-bottom:2px">${ago ? ago + ' s ago' : 'now'}</div>` +
+    this.tip.innerHTML = `<div style="color:var(--text-muted);margin-bottom:2px">${ago ? fmtAgo(ago) + ' ago' : 'now'}</div>` +
       this.series.map((s, si) => {
         const v = this.data[si][i];
         return `<div><i style="background:${this.color(si)}"></i>${s.name}: <b>${v == null ? '—' : this.fmtVal(v)}</b></div>`;

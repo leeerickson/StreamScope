@@ -728,3 +728,8 @@ body.dash .caption-card .rows::-webkit-scrollbar { width: 6px; }
   .caption-card .rows { font-size: 11.5px; line-height: 1.28; row-gap: 0 !important; }
   .caption-card > h3 { margin-bottom: 3px; }
 }
+/* graph time span (2-30 min) in each graph's title bar */
+.chart-head .legend { margin-left: auto; }
+.chart-span { flex: none; height: 18px; padding: 0 2px; font: inherit; font-size: 10.5px; color: var(--text-secondary); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px; cursor: pointer; align-self: center; }
+.chart-span:hover { border-color: var(--accent); }
