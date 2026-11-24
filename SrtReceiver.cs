@@ -216,7 +216,17 @@ public sealed class SrtReceiver : IDisposable
     public Stats Poll()
     {
         if (_sock < 0) return _last;
-        if (_bstats(_sock, _perf, 1) < 0) return _last;
+        if (_bstats(_sock, _perf, 1) < 0)
+        {
+            // no new statistics: report nothing new this second (returning the previous interval again would repeat
+            // its losses/drops every second and keep the panel red forever)
+            if (_last == null) return null;
+            return new Stats
+            {
+                PktRecvTotal = _recvTotal, PktLossTotal = _lossTotal, PktDropTotal = _dropTotal, RttMs = _last.RttMs, BandwidthMbps = _last.BandwidthMbps,
+                MsRcvBuf = _last.MsRcvBuf, ByteAvailRcvBuf = _last.ByteAvailRcvBuf, MsLatency = _last.MsLatency, State = Connected ? "Connected" : "Disconnected"
+            };
+        }
         // CBytePerfMon field offsets (libsrt 1.5, x64, natural alignment)
         double D(int off) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(_perf, off));
         long L(int off) => Marshal.ReadInt64(_perf, off);

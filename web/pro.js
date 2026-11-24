@@ -727,8 +727,13 @@ function renderPro(s) {
   const r = s.srt;
   if (r) {
     const w = pro.srtWin, lost = sum(w.map(x => x.pktLoss || 0)), rec = sum(w.map(x => x.pktRetrans || 0)), drop60 = sum(w.map(x => x.pktDrop || 0));
-    setRow('SRT state', r.state || '—', r.state === 'connected' ? 'good' : 'bad');
-    setRow('SRT round trip', fmt.ms(r.rttMs, 1), level(r.rttMs, 80, 200));
+    // the receiver reports "Connected" / "Disconnected" (compare without case: it used to stay red while connected)
+    const srtUp = /^connected$/i.test(r.state || '');
+    setRow('SRT state', r.state || '—', srtUp ? 'good' : 'bad');
+    // round trip is only a problem relative to the latency, which must cover several retransmissions (SRT: >= 4x RTT)
+    const ratio = r.msLatency && r.rttMs ? r.msLatency / Math.max(1, r.rttMs) : null;
+    setRow('SRT round trip', fmt.ms(r.rttMs, 1), ratio == null ? '' : ratio >= 4 ? 'good' : ratio >= 2.5 ? 'warn' : 'bad',
+      'Round trip to the sender. A long round trip is fine as long as the SRT latency is at least 4x it.');
     setRow('Link capacity (est.)', r.bandwidthMbps > 0 ? `${r.bandwidthMbps.toFixed(1)} Mbps` : '—', r.bandwidthMbps > 0 && s.netBps / 1e6 > 0.8 * r.bandwidthMbps ? 'warn' : '',
       'SRT\'s estimate of the path capacity (packet-pair probing)');
     setRow('Receive rate', `${(r.recvRateMbps || 0).toFixed(2)} Mbps`);
@@ -737,8 +742,8 @@ function renderPro(s) {
     setRow('Unrecoverable drops', `${fmt.num(drop60)} in 60 s · ${fmt.num(r.pktDropTotal)} total`, drop60 ? 'bad' : 'good', 'Packets that arrived too late to play even after retransmission: visible/audible damage. Raise SRT latency.');
     setRow('Late packets', fmt.num(sum(w.map(x => x.pktBelated || 0))) + ' in 60 s', sum(w.map(x => x.pktBelated || 0)) ? 'warn' : 'good');
     setRow('Receive buffer', `${r.msRcvBuf} ms · ${fmt.bytes(r.byteAvailRcvBuf)} free`);
-    setRow('Negotiated latency', r.msLatency ? `${r.msLatency} ms${r.rttMs ? ` (${(r.msLatency / Math.max(1, r.rttMs)).toFixed(1)}× RTT)` : ''}` : '—',
-      r.msLatency && r.rttMs ? (r.msLatency >= 4 * r.rttMs ? 'good' : r.msLatency >= 2.5 * r.rttMs ? 'warn' : 'bad') : '', 'SRT recommends latency ≥ 4× RTT');
+    setRow('Negotiated latency', r.msLatency ? `${r.msLatency} ms${ratio != null ? ` (${ratio.toFixed(1)}× RTT)` : ''}${ratio != null && ratio < 4 ? ` · raise to ≥ ${Math.ceil(4 * r.rttMs / 100) * 100} ms` : ''}` : '—',
+      ratio == null ? '' : ratio >= 4 ? 'good' : ratio >= 2.5 ? 'warn' : 'bad', 'SRT recommends latency ≥ 4× RTT. Set it in the SRT bar under the URL.');
     setRow('Decryption', r.pktUndecrypt ? `${r.pktUndecrypt} packets failed (wrong passphrase?)` : 'OK', r.pktUndecrypt ? 'bad' : 'good');
   }
 
