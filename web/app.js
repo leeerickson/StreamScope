@@ -1539,7 +1539,7 @@ window.addEventListener('resize', layoutVideo);
 function setFullscreen(on) {
   st.fs = on;
   document.body.classList.toggle('fs', on);
-  send({ type: 'fullscreen', on });
+  send({ type: 'fullscreen', on: on || (typeof kiosk !== 'undefined' && kiosk.on) });   // the full-screen view keeps the window full screen
   requestAnimationFrame(layoutVideo);
 }
 
@@ -1728,7 +1728,7 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight'];
+  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass'];
   const theme = THEMES.includes(name) ? name : 'standard';
   THEMES.forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;

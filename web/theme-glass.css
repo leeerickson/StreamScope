@@ -1,0 +1,143 @@
+/* ============================================================================
+   "Glass" theme: a very clean glass look with bevelled edges. Translucent panels over a deep, softly lit background,
+   a bright top edge and a darker bottom edge on every surface (the bevel), and crisp light type.
+   No backdrop blur (blur filters can stop WebRTC video showing in WebView2): the glass is gradients and edges.
+   Active when <html> has class "theme-glass".
+   ========================================================================== */
+html.theme-glass {
+  --gl-edge: rgba(255, 255, 255, .16);
+  --gl-hi: rgba(255, 255, 255, .28);
+  --gl-lo: rgba(0, 0, 0, .45);
+  --gl-face: linear-gradient(180deg, rgba(255,255,255,.105), rgba(255,255,255,.035) 55%, rgba(255,255,255,.02));
+  --gl-face-strong: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
+  --gl-well: linear-gradient(180deg, rgba(0,0,0,.30), rgba(0,0,0,.18));
+  --gl-accent: #5cc8ff;
+  --gl-accent-2: #3a8dff;
+
+  --bg: #0b1220;
+  --surface-1: rgba(255,255,255,.05);
+  --surface-2: rgba(255,255,255,.06);
+  --surface-3: rgba(255,255,255,.09);
+  --border: var(--gl-edge);
+  --text-primary: #f3f7ff;
+  --text: #f3f7ff;
+  --text-secondary: #d5deee;
+  --text-muted: #9fb0c8;
+  --accent: var(--gl-accent);
+  --accent-hover: #8fdbff;
+  --series-1: #5cc8ff;
+  --series-2: #ffb35c;
+  --grid: rgba(255,255,255,.08);
+  --good: #4ade80;
+  --warning: #fbbf24;
+  --critical: #f87171;
+  --radius: 14px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+/* deep background with soft coloured light behind the glass */
+html.theme-glass body {
+  background:
+    radial-gradient(ellipse 60% 50% at 12% 0%, rgba(58,141,255,.30), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 95% 15%, rgba(92,200,255,.18), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 60% 110%, rgba(120,90,255,.16), transparent 70%),
+    linear-gradient(180deg, #0d1626, #0a0f1b) fixed;
+  background-attachment: fixed;
+}
+
+/* ---------- glass surfaces with a bevel: bright top edge, dark bottom edge, soft drop ---------- */
+html.theme-glass :is(.card, .chart, .kpi, .health) {
+  background: var(--gl-face);
+  border: 1px solid var(--gl-edge);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--gl-hi), inset 0 -1px 0 var(--gl-lo), inset 0 0 0 1px rgba(255,255,255,.02), 0 10px 28px rgba(0,0,0,.35);
+}
+html.theme-glass .card > h3 { color: #eaf2ff; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; font-size: 11px;
+  padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.08); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+html.theme-glass .card.collapsed > h3 { border-bottom: 0; box-shadow: none; padding-bottom: 0; margin-bottom: 0; }
+html.theme-glass .chart-title { color: #eaf2ff; font-weight: 600; letter-spacing: .06em; }
+html.theme-glass :is(.kpi-label, .health-label, .loud-label) { color: var(--text-muted); letter-spacing: .1em; text-transform: uppercase; font-weight: 600; font-size: 10.5px; }
+html.theme-glass :is(.kpi-value, .loud-val, .health-verdict, .gauge-num) { color: #fff; font-weight: 600; text-shadow: 0 1px 0 rgba(0,0,0,.5); }
+html.theme-glass .rows dt { color: #a9b8cf; }
+html.theme-glass .rows dd { color: #f3f7ff; }
+html.theme-glass .rows dd.na { color: #5d6c84; }
+html.theme-glass :is(.kpi-sub, .health-state, .hint, .legend) { color: #9fb0c8; }
+/* recessed wells inside panels */
+html.theme-glass :is(.loud-item, .rows dd[data-k="Diagnosis"]) { background: var(--gl-well); border: 1px solid rgba(255,255,255,.07); border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.06); }
+html.theme-glass .caplive { background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.4)); border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.06); }
+html.theme-glass .chart canvas { background: transparent; }
+html.theme-glass :is(.gonio, .spectrum, .vs-canvas) { background: var(--gl-well); box-shadow: inset 0 1px 3px rgba(0,0,0,.55); border-radius: 10px; }
+html.theme-glass .gauge-track { stroke: rgba(255,255,255,.1); }
+
+/* ---------- top bar: a glass strip ---------- */
+html.theme-glass .topbar { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04)); border-bottom: 1px solid var(--gl-edge);
+  box-shadow: inset 0 1px 0 var(--gl-hi), 0 6px 20px rgba(0,0,0,.35); }
+html.theme-glass .brand { color: #fff; font-weight: 600; letter-spacing: .04em; }
+html.theme-glass .appver { color: #8fa3c0; }
+html.theme-glass :is(.urlbox, .sessbox input) { background: var(--gl-well); border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.06); }
+html.theme-glass :is(.urlbox:focus-within, .sessbox input:focus) { border-color: rgba(92,200,255,.6); box-shadow: inset 0 1px 3px rgba(0,0,0,.5), 0 0 0 3px rgba(92,200,255,.18); }
+html.theme-glass :is(.urlbox input, .sessbox input) { color: #fff; }
+html.theme-glass #engineSel { color: #dbe6f7; background: transparent; border-left-color: rgba(255,255,255,.12); }
+html.theme-glass .badge { background: var(--gl-face-strong); color: #e8f6ff; border: 1px solid rgba(92,200,255,.45); border-radius: 8px; box-shadow: inset 0 1px 0 var(--gl-hi); }
+
+/* ---------- buttons: bevelled glass pills ---------- */
+html.theme-glass .btn { background: var(--gl-face-strong); color: #eef4ff; border: 1px solid rgba(255,255,255,.18); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 -1px 0 rgba(0,0,0,.40), 0 2px 6px rgba(0,0,0,.30); }
+html.theme-glass .btn:hover { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.09)); border-color: rgba(255,255,255,.28); }
+html.theme-glass .btn:active { box-shadow: inset 0 2px 4px rgba(0,0,0,.45); }
+html.theme-glass .btn.primary { background: linear-gradient(180deg, #7fd6ff, #3a8dff); color: #04121f; border-color: rgba(160,225,255,.8);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -1px 0 rgba(0,40,90,.5), 0 4px 14px rgba(58,141,255,.4); font-weight: 600; }
+html.theme-glass #btnStop { color: #ffc2c2; }
+html.theme-glass :is(.btn.on, .recbtn.on) { background: linear-gradient(180deg, #ff9a9a, #e04848); color: #fff; border-color: rgba(255,170,170,.8); }
+html.theme-glass :is(.dash-btn.on, .topbar .btn.on, .btn.cc.on-cc) { background: linear-gradient(180deg, rgba(92,200,255,.45), rgba(58,141,255,.25)); border-color: rgba(92,200,255,.7); color: #fff; }
+html.theme-glass .controlbar .btn { padding: 0 7px; font-size: 11px; }
+html.theme-glass .controlbar { gap: 4px; }
+html.theme-glass .controlbar input[type=range] { min-width: 40px; }
+html.theme-glass .dvseg { border: 1px solid rgba(255,255,255,.16); border-radius: 10px; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+html.theme-glass .dvseg button { background: var(--gl-face); color: #cfdaeb; min-width: 22px; padding: 0 6px; }
+html.theme-glass .dvseg button.on { background: linear-gradient(180deg, #7fd6ff, #3a8dff); color: #04121f; }
+html.theme-glass .clipled { border-radius: 8px; background: var(--gl-well); color: #6f7f99; border-color: rgba(255,255,255,.1); }
+html.theme-glass .clipled.on { background: linear-gradient(180deg, #ff9a9a, #e04848); color: #fff; }
+html.theme-glass :is(input[type=range], input[type=checkbox]) { accent-color: var(--gl-accent); }
+html.theme-glass :is(.vs-seg, .chart-span) { border-color: rgba(255,255,255,.16); border-radius: 8px; }
+html.theme-glass .chart-span { background: var(--gl-well); color: #dbe6f7; }
+html.theme-glass .vs-seg button.on { background: linear-gradient(180deg, #7fd6ff, #3a8dff); color: #04121f; }
+
+/* ---------- video: bevelled frame ---------- */
+html.theme-glass .stage { border: 1px solid rgba(255,255,255,.16); border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--gl-hi), 0 14px 36px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.4); }
+html.theme-glass body.fs .stage { border: 0; border-radius: 0; box-shadow: none; }
+html.theme-glass body.alarm .stage { box-shadow: 0 0 0 3px var(--critical), 0 14px 36px rgba(0,0,0,.5); }
+html.theme-glass .stage-empty-title { color: #eaf2ff; font-weight: 300; letter-spacing: .2em; text-transform: uppercase; }
+
+/* ---------- side panel, tabs, inputs ---------- */
+html.theme-glass .side { background: linear-gradient(180deg, rgba(20,30,50,.94), rgba(12,18,32,.96)); border-left: 1px solid var(--gl-edge); box-shadow: inset 1px 0 0 rgba(255,255,255,.06); }
+html.theme-glass .tabs { border-bottom: 1px solid rgba(255,255,255,.1); }
+html.theme-glass .tab { color: #9fb0c8; letter-spacing: .06em; }
+html.theme-glass .tab.active { color: #fff; box-shadow: inset 0 -2px 0 var(--gl-accent); }
+html.theme-glass .dash-bottom { background: transparent; border-top: 1px solid rgba(255,255,255,.08); }
+html.theme-glass :is(.opt input[type=number], .opt input[type=text], .opt input[type=time], .optsel, .srtbar input, .srtbar select, .mv-head input) {
+  background: var(--gl-well); color: #f3f7ff; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; box-shadow: inset 0 1px 2px rgba(0,0,0,.45);
+}
+html.theme-glass .srtbar { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border-bottom: 1px solid var(--gl-edge); }
+html.theme-glass .srt-title { background: var(--gl-face-strong); color: var(--gl-accent); border: 1px solid rgba(92,200,255,.45); border-radius: 8px; }
+html.theme-glass .tip { background: rgba(14,22,38,.97); color: #f3f7ff; border: 1px solid var(--gl-edge); border-radius: 10px; box-shadow: inset 0 1px 0 var(--gl-hi), 0 10px 24px rgba(0,0,0,.5); }
+html.theme-glass .toast { background: rgba(14,22,38,.96); border: 1px solid var(--gl-edge); border-radius: 12px; box-shadow: inset 0 1px 0 var(--gl-hi), 0 12px 30px rgba(0,0,0,.5); }
+html.theme-glass .recent-menu { background: rgba(14,22,38,.98); border: 1px solid var(--gl-edge); border-radius: 12px; box-shadow: inset 0 1px 0 var(--gl-hi), 0 14px 34px rgba(0,0,0,.55); }
+html.theme-glass .mv-tile { background: var(--gl-face); border: 1px solid var(--gl-edge); border-radius: 14px; box-shadow: inset 0 1px 0 var(--gl-hi), 0 8px 22px rgba(0,0,0,.35); }
+html.theme-glass .multiview { background: #0b1220; }
+html.theme-glass .log li { border-bottom-color: rgba(255,255,255,.06); }
+html.theme-glass .memtop li { border-bottom-color: rgba(255,255,255,.07); }
+
+/* ---------- status bar ---------- */
+html.theme-glass .statusbar { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border-top: 1px solid var(--gl-edge); color: #c4d0e2;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+html.theme-glass .statusbar .credit { color: #8fa3c0; letter-spacing: .08em; }
+
+html.theme-glass ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-glass ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(255,255,255,.25), rgba(255,255,255,.12)); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+html.theme-glass ::-webkit-scrollbar-track { background: transparent; }

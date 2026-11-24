@@ -683,7 +683,8 @@ function eventsVisible() {
   const ev = document.querySelector('.card[data-sec="Events"]');
   return !!ev && !ev.classList.contains('collapsed') && ev.offsetParent !== null && !document.body.classList.contains('fs');
 }
-const flashAllowed = () => flash.mode !== 'off' && !(flash.mode === 'hidden' && eventsVisible()) && !!st.mode && !st.userStopped;
+// Video view only: in the Data view the alerts stay in the panels (unless the video is shown alone with F11)
+const flashAllowed = () => flash.mode !== 'off' && (!document.body.classList.contains('dash') || document.body.classList.contains('fs')) && !(flash.mode === 'hidden' && eventsVisible()) && !!st.mode && !st.userStopped;
 function flashAlert(text, sev, rule) {
   if (!flashAllowed()) return;
   const now = Date.now();
