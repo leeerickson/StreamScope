@@ -751,7 +751,7 @@ function renderPro(s) {
   const t = s.ts;
   if (t) {
     const w60 = tsSum(60);
-    const row = (k, key, tip) => { const tot = t[key] || 0, d = w60[key] || 0; setRow(k, `${fmt.num(d)} in 60 s · ${fmt.num(tot)} total`, d ? 'bad' : tot ? 'warn' : 'good', tip); };
+    const row = (k, key, tip) => { const tot = t[key] || 0, d = w60[key] || 0; setRow(k, `${fmt.num(d)} in 60 s · ${fmt.num(tot)} total`, d ? 'bad' : 'good', tip); };   // coloured by the last 60 s only
     const p1 = w60.syncLoss + w60.syncByteErrors + w60.patErrors + w60.ccErrors + w60.pmtErrors + w60.pidErrors;
     setRow('TS analysis', `${fmt.num(t.packets)} packets · ${s.tsSource === 'output' ? 'FFmpeg output' : 'received stream'}${p1 ? ' · priority-1 errors' : ' · no priority-1 errors'}`, p1 ? 'bad' : 'good');
     setRow('1.1 Sync', `${fmt.num(w60.syncLoss)} losses · ${fmt.num(w60.syncByteErrors)} bad sync bytes (60 s)`, w60.syncLoss + w60.syncByteErrors ? 'bad' : 'good');

@@ -231,7 +231,16 @@ class Chart {
 // ============================================================ metrics engine
 class Metrics {
   constructor() { this.reconnects = 0; this.reset(); }
+  /** True if a running total went up in the last 60 s. Rows showing session totals colour by recent activity only,
+      so a problem that is over doesn't keep its panel amber/red for the rest of the session. */
+  recent(key, total) {
+    const c = this._chg || (this._chg = {}), now = performance.now(), e = c[key] || (c[key] = { v: total, t: -1e9 });
+    if (total > e.v) e.t = now;
+    e.v = total;
+    return now - e.t < 60000;
+  }
   reset() {
+    this._chg = {};
     Object.assign(this, {
       sessionSec: 0, totalBytes: 0, totalPayload: 0, peakBps: 0,
       shown: 0, decoded: 0, dropped: 0, audioPlayed: 0, audioLost: 0,
@@ -1344,7 +1353,7 @@ function render() {
     setRow('Input speed', f.speed != null ? `${f.speed.toFixed(2)}× real-time` : '—', f.speed == null ? '' : f.speed >= 0.98 ? 'good' : f.speed >= 0.9 ? 'warn' : 'bad',
       'FFmpeg processing speed. Below 1× means the stream arrives slower than real-time (network can\'t keep up).');
     setRow('Player buffer', `${f.ahead.toFixed(2)} s`, f.ahead < 0.2 ? 'bad' : f.ahead < 0.4 ? 'warn' : 'good');
-    setRow('TS continuity errors', `${f.cc60} (60 s) · ${f.ccTotal} total`, f.cc60 ? 'bad' : f.ccTotal ? 'warn' : 'good', 'MPEG-TS packets missing: packet loss the SRT link could not recover');
+    setRow('TS continuity errors', `${f.cc60} (60 s) · ${f.ccTotal} total`, f.cc60 ? 'bad' : 'good', 'MPEG-TS packets missing: packet loss the SRT link could not recover');
     setRow('Corrupt packets', `${f.corrupt60} (60 s)`, f.corrupt60 ? 'bad' : 'good');
     setRow('Timestamp warnings', `${f.dts60} (60 s)`, f.dts60 > 5 ? 'warn' : 'good');
     setRow('Audio processing', 'AAC 48 kHz, gap-corrected (aresample async)');
@@ -1358,7 +1367,7 @@ function render() {
     setRow('Segment load time', h.loadMs != null ? fmt.ms(h.loadMs) : '—', h.loadMs != null && h.segDur ? (h.loadMs / 1000 < h.segDur * 0.5 ? 'good' : h.loadMs / 1000 < h.segDur ? 'warn' : 'bad') : '');
     setRow('Download speed', h.speed ? `${h.speed.toFixed(1)}× real-time` : '—', h.speed ? (h.speed >= 2 ? 'good' : h.speed >= 1.1 ? 'warn' : 'bad') : '', 'Segment duration ÷ download time. Below 1× means the connection cannot keep up.');
     setRow('Quality level', h.levels ? `${h.level + 1} of ${h.levels}${h.auto ? ' (auto)' : ''}` : '—');
-    setRow('Quality switches', String(h.switches), h.switches > 5 ? 'warn' : '');
+    setRow('Quality switches', String(h.switches), m.recent('qsw', h.switches) && h.switches > 5 ? 'warn' : '');
     setRow('Segment errors', String(h.errors), h.errors ? 'warn' : 'good');
     setRow('Playlist', hlsS.playlist || '—');
   }
@@ -1370,8 +1379,11 @@ function render() {
   setRow('Protocol', protocolOf(st.url));
   setRow('Host', st.url ? hostOf(st.url) : '—');
   setRow('Uptime', active ? fmt.dur(m.sessionSec) : '—');
-  setRow('Startup time', m.startup != null ? m.startup.toFixed(2) + ' s' : '—', m.startup == null ? '' : level(m.startup, 2, 5));
-  setRow('Reconnects', active || m.reconnects ? String(m.reconnects) : '—', m.reconnects ? 'warn' : '');
+  // a one-off figure: coloured for the first 30 s of the stream only, so a slow start doesn't keep the panel red all session
+  setRow('Startup time', m.startup != null ? m.startup.toFixed(2) + ' s' : '—',
+    m.startup == null || performance.now() - st.playT0 > (m.startup + 30) * 1000 ? '' : level(m.startup, 3, 8),
+    'Time from pressing Play to the first picture. FFmpeg and SRT streams usually take 3–6 s (FFmpeg waits for a full picture).');
+  setRow('Reconnects', active || m.reconnects ? String(m.reconnects) : '—', m.recent('reconn', m.reconnects) ? 'warn' : '', 'Amber for 60 s after a reconnect; the count is for the whole session.');
   if (s && s.engine === 'vlc') setRow('Buffer', `${Math.round(s.bufferPct)}% · cache ${st.settings.networkCachingMs} ms${isSrt(st.url) ? ` · SRT ${(st.settings.srt && st.settings.srt.latency) || SRT_DEFAULT_LATENCY} ms` : ''}`, s.bufferPct < 100 ? 'warn' : '');
   else if (h) setRow('Buffer', `${h.ahead.toFixed(1)} s ahead`, h.ahead < 0.5 ? 'bad' : h.ahead < 2 ? 'warn' : 'good');
   else if (f) setRow('Buffer', `${f.ahead.toFixed(2)} s player${isSrt(st.url) ? ` · SRT ${(st.settings.srt && st.settings.srt.latency) || SRT_DEFAULT_LATENCY} ms` : ''}`, f.ahead < 0.2 ? 'bad' : 'good');
@@ -1395,7 +1407,7 @@ function render() {
     s && s.rttMs != null ? level(s.rttMs, 60, 150) : '');
   setRow('Network jitter', s && s.jitterMs != null ? `${fmt.ms(s.jitterMs, 1)} · ${s.jitterSource === 'rtp' ? 'RTP' : 'probe'}` : '—', s && s.jitterMs != null ? level(s.jitterMs, 15, 40) : '');
   setRow('Packet loss (60 s)', s && loss != null ? `${fmt.pct(loss, 2)} · ${s.engine === 'whep' ? 'RTP' : 'probe'}` : '—', s && loss != null ? level(loss, 0.1, 2) : '');
-  setRow('Packets lost (total)', s && s.engine === 'whep' ? `${fmt.num(m.pktsLost)} of ${fmt.num(m.pktsRecv + m.pktsLost)}` : s ? `n/a (${engName(s.engine)})` : '—', s && s.engine === 'whep' ? (m.pktsLost ? 'warn' : 'good') : '');
+  setRow('Packets lost (total)', s && s.engine === 'whep' ? `${fmt.num(m.pktsLost)} of ${fmt.num(m.pktsRecv + m.pktsLost)}` : s ? `n/a (${engName(s.engine)})` : '—', s && s.engine === 'whep' ? (m.recent('rtploss', m.pktsLost) ? 'warn' : 'good') : '');
   setRow('NACK / PLI / FIR', s && s.engine === 'whep' ? `${fmt.num(s.nack)} / ${fmt.num(s.pli)} / ${fmt.num(s.fir)}` : s ? `n/a (${engName(s.engine)})` : '—', '', 'Retransmission requests / keyframe requests');
   setRow('Route', s && s.route ? s.route : s && s.engine !== 'whep' ? `n/a (${engName(s.engine)})` : '—', s && s.route ? (/relay/.test(s.route) ? 'warn' : 'good') : '', 'Selected ICE candidate pair (local → remote)');
 
@@ -1420,8 +1432,8 @@ function render() {
   setRow('Decoded FPS', s && v ? s.fpsDecoded.toFixed(1) : '—');
   setRow('Dropped frames', s && v ? `${fmt.num(m.dropped)} (${fmt.pct(m.dropPct, 2)})` : '—', s && v ? level(m.dropPct, 0.5, 3) : '');
   setRow('Audio loss', s && au ? `${fmt.pct(m.audioLossPct, 2)}${s.engine === 'whep' ? ' concealed' : ' buffers lost'}` : '—', s && au ? level(m.audioLossPct, 0.1, 1) : '');
-  setRow('Corrupted packets', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.corrupt) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.corrupt ? 'bad' : 'good') : '');
-  setRow('Discontinuities', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.disc) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.disc ? 'warn' : 'good') : '');
+  setRow('Corrupted packets', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.corrupt) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.recent('corrupt', m.corrupt) ? 'bad' : 'good') : '');
+  setRow('Discontinuities', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.disc) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.recent('disc', m.disc) ? 'warn' : 'good') : '');
   setRow('Stalls / freezes', s ? String(m.stallCount) : '—', s ? (m.stallCount ? 'warn' : 'good') : '');
   setRow('Stall time', s ? fmt.dur(m.stallSec) : '—');
   setRow('Rebuffer ratio', s ? fmt.pct(m.rebufferPct, 2) : '—', s ? level(m.rebufferPct, 1, 5) : '');
@@ -2056,7 +2068,7 @@ function renderAudio() {
   setRow('Balance (L−R)', bal != null && isFinite(bal) ? `${bal > 0 ? '+' : ''}${bal.toFixed(1)} dB` : '—', bal != null && isFinite(bal) ? level(Math.abs(bal), 1.5, 4) : '');
   setRow('Phase correlation', live && a.corr != null ? `${a.corr >= 0 ? '+' : ''}${a.corr.toFixed(2)}${a.corr < 0 ? ' (out of phase)' : a.corr > 0.98 ? ' (mono)' : ''}` : '—',
     live && a.corr != null ? (a.corr < -0.2 ? 'bad' : a.corr < 0.1 ? 'warn' : 'good') : '', '+1 = mono, 0 = wide/unrelated, −1 = out of phase');
-  setRow('Clipping', a.blocks ? `${fmt.num(a.clipTotal)} samples · ${a.clipEvents} events` : '—', a.blocks ? (a.clipTotal ? 'bad' : 'good') : '');
+  setRow('Clipping', a.blocks ? `${fmt.num(a.clipTotal)} samples · ${a.clipEvents} events` : '—', a.blocks ? (performance.now() - a.lastClipT < 60000 ? 'bad' : 'good') : '', 'Red for 60 s after clipping; the counts are for the whole session.');
   setRow('Silence', a.blocks ? (a.silentSec >= 2 ? `SILENT for ${a.silentSec.toFixed(0)} s` : `${a.silenceEvents} dropouts · ${a.silentTotal.toFixed(0)} s total`) : '—',
     a.blocks ? (a.silentSec >= 2 ? 'bad' : a.silenceEvents ? 'warn' : 'good') : '');
   const sy = live && a.sync;
