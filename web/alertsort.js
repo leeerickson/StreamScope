@@ -13,7 +13,8 @@ const asort = {
 };
 const ASORT_HOLD = 10000;
 
-function asortContainer() { return document.body.classList.contains('dash') ? document.getElementById('slotCards') : document.getElementById('pane-stats'); }
+// Video view only (the Stats tab): the Data view keeps the panel order the user arranged.
+function asortContainer() { return document.body.classList.contains('dash') ? null : document.getElementById('pane-stats'); }
 const asortPanels = box => [...box.children].filter(c => c.classList && c.classList.contains('card'));
 const asortIsEvents = c => c.dataset.sec === 'Events';
 const asortHasIssue = c => !c.hidden && !!c.querySelector('dd.warn, dd.bad');
@@ -91,7 +92,7 @@ if (typeof saveOrder === 'function') {
   if (!row) return;
   const lbl = document.createElement('label');
   lbl.className = 'opt';
-  lbl.innerHTML = '<span>Move panels with alerts to the top (newest first, below Events)</span><input type="checkbox" id="optAlertSort">';
+  lbl.innerHTML = '<span>Video view: move panels with alerts to the top (newest first, below Events)</span><input type="checkbox" id="optAlertSort">';
   row.after(lbl);
   const cb = lbl.querySelector('input');
   cb.checked = asort.on;
