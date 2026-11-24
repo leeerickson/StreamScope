@@ -680,7 +680,8 @@ public sealed class MainForm : Form
             SrtLatencyMs = (int?)srt?["latency"],
             SrtPassphrase = (string)srt?["passphrase"],
             SrtKeyLength = (int?)srt?["keyLength"] ?? 0,
-            SrtStreamId = (string)srt?["streamId"]
+            SrtStreamId = (string)srt?["streamId"],
+            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion)
         };
         var session = new FfSession { Id = id, Url = url };
 

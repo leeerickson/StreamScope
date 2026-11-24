@@ -318,7 +318,13 @@ public sealed class TsAnalyzer
     }
 }
 
-/// <summary>Keeps the last N seconds of TS so an alert can save a clip of what led up to it.</summary>
+/// <summary>
+/// Keeps the last N seconds of TS so an alert can save a clip of what led up to it. Add() runs on the stream's own
+/// thread (the SRT receiver or FFmpeg's output pump), so it must never wait for the disk: clips are written by a
+/// background thread from a snapshot of the buffer plus a queue of what arrives during the following seconds.
+/// (Writing on the stream thread blocked it for the whole 20 MB write: SRT lost packets, HLS stalled, and the
+/// resulting alerts saved more clips.)
+/// </summary>
 public sealed class TsRing
 {
     private readonly Queue<(double t, byte[] data)> _chunks = new();
@@ -326,7 +332,16 @@ public sealed class TsRing
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly object _lock = new();
     private long _bytes;
-    private readonly List<(FileStream fs, double until)> _recording = new();
+
+    private sealed class ClipJob
+    {
+        public string Path;
+        public byte[][] Past;
+        public double Until;
+        public readonly System.Collections.Concurrent.BlockingCollection<byte[]> After = new(20000);
+        public volatile bool Overflow;
+    }
+    private readonly List<ClipJob> _jobs = new();
 
     public TsRing(double seconds = 30) { _seconds = seconds; }
 
@@ -340,29 +355,45 @@ public sealed class TsRing
             _chunks.Enqueue((now, copy)); _bytes += len;
             while (_chunks.Count > 0 && (now - _chunks.Peek().t > _seconds || _bytes > 200_000_000))
                 _bytes -= _chunks.Dequeue().data.Length;
-            for (int i = _recording.Count - 1; i >= 0; i--)
+            for (int i = _jobs.Count - 1; i >= 0; i--)
             {
-                var (fs, until) = _recording[i];
-                try { fs.Write(copy, 0, len); } catch { }
-                if (now >= until) { try { fs.Dispose(); } catch { } _recording.RemoveAt(i); }
+                var j = _jobs[i];
+                if (now >= j.Until) { j.After.CompleteAdding(); _jobs.RemoveAt(i); continue; }
+                if (!j.After.TryAdd(copy)) j.Overflow = true;   // never block the stream for a clip
             }
         }
     }
 
-    /// <summary>Writes the buffered past plus the next <paramref name="afterSeconds"/> to a .ts file.</summary>
+    /// <summary>Saves the buffered past plus the next <paramref name="afterSeconds"/> to a .ts file, in the background.</summary>
     public string SaveClip(string path, double afterSeconds = 10)
     {
+        var job = new ClipJob { Path = path };
         lock (_lock)
         {
-            var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
-            foreach (var (_, data) in _chunks) fs.Write(data, 0, data.Length);
-            _recording.Add((fs, _clock.Elapsed.TotalSeconds + afterSeconds));
-            return path;
+            job.Past = _chunks.Select(c => c.data).ToArray();   // references only: cheap
+            job.Until = _clock.Elapsed.TotalSeconds + afterSeconds;
+            _jobs.Add(job);
         }
+        var t = new Thread(() => WriteClip(job)) { IsBackground = true, Name = "clip writer", Priority = ThreadPriority.BelowNormal };
+        t.Start();
+        return path;
     }
 
+    /// <summary>Stops collecting for open clips (stream stopped); what was received is still written.</summary>
     public void Close()
     {
-        lock (_lock) { foreach (var (fs, _) in _recording) { try { fs.Dispose(); } catch { } } _recording.Clear(); }
+        lock (_lock) { foreach (var j in _jobs) j.After.CompleteAdding(); _jobs.Clear(); }
+    }
+
+    private static void WriteClip(ClipJob job)
+    {
+        try
+        {
+            using var fs = new FileStream(job.Path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20);
+            foreach (var d in job.Past) fs.Write(d, 0, d.Length);
+            job.Past = null;
+            foreach (var d in job.After.GetConsumingEnumerable()) fs.Write(d, 0, d.Length);
+        }
+        catch (Exception ex) { try { Diagnostics.Write("clip write failed: " + ex.Message); } catch { } }
     }
 }

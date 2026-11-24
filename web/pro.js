@@ -176,7 +176,7 @@ audioStats.reset = function () { _areset(); proAudioReset(); };
 
 // ============================================================ session
 function proReset() {
-  Object.assign(pro, { srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', rtcPrev: null, keyWin: [], events: [], active: {}, lastNotify: {} });
+  Object.assign(pro, { srtWin: [], tsPrev: null, tsWin: [], formats: [], fmtKey: '', fmtCand: null, rtcPrev: null, keyWin: [], events: [], active: {}, lastNotify: {} });
   pro.session = { t0: Date.now(), url: $('#url').value.trim(), health: [], bps: [], cpu: [], tl: [], tsTot: {}, srtTot: { lost: 0, retrans: 0, drop: 0 }, alerts: 0 };
   picReset();
   renderEvents();
@@ -217,9 +217,20 @@ const TS_KEYS = ['syncLoss', 'syncByteErrors', 'patErrors', 'ccErrors', 'pmtErro
 function trackFormat(s) {
   const v = s.video;
   if (!v || !v.w) return;
-  const fps = v.fps ? Math.round(v.fps * 100) / 100 : null;
+  // Frame rate is snapped to the standard rate it's near: WebRTC (and some players) report the rate they measured
+  // each second, which wobbles (29, 30, 31) and isn't a format change.
+  const STD = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 100, 119.88, 120];
+  let fps = v.fps ? +v.fps : null;
+  if (fps) {
+    const near = STD.reduce((a, b) => Math.abs(b - fps) < Math.abs(a - fps) ? b : a);
+    fps = Math.abs(near - fps) / near < 0.08 ? (s.engine === 'whep' && (near === 29.97 || near === 30) ? 30 : s.engine === 'whep' && (near === 59.94 || near === 60) ? 60 : near) : Math.round(fps);
+  }
   const key = `${v.w}x${v.h}@${fps || '?'} ${v.codec || ''}`;
-  if (key === pro.fmtKey) return;
+  if (key === pro.fmtKey) { pro.fmtCand = null; return; }
+  // a format has to hold for 3 s before it counts, the first one too (start-up bursts and momentary measurement glitches don't)
+  if (!pro.fmtCand || pro.fmtCand.key !== key) { pro.fmtCand = { key, n: 1 }; return; }
+  if (++pro.fmtCand.n < 3) return;
+  pro.fmtCand = null;
   if (pro.fmtKey) {
     pro.formats.push({ t: Date.now(), from: pro.fmtKey, to: key });
     addEvent('warn', `Format changed: ${pro.fmtKey} → ${key}`, { thumb: true });

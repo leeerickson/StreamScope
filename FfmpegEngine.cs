@@ -23,6 +23,15 @@ public sealed class FfmpegEngine : IDisposable
         public string SrtStreamId { get; set; }
         /// <summary>Read MPEG-TS from stdin (fed by <see cref="WriteInput"/>, e.g. from the libsrt receiver) instead of the URL.</summary>
         public bool InputFromStdin { get; set; }
+        /// <summary>FFmpeg's major version (0 = unknown); newer options are only passed to versions that have them.</summary>
+        public int FfmpegMajor { get; set; }
+    }
+
+    /// <summary>Major version from "ffmpeg version 9.0.2-essentials…" or "ffmpeg version n7.1…" (0 if unknown).</summary>
+    public static int MajorVersion(string versionLine)
+    {
+        var m = Regex.Match(versionLine ?? "", @"version\s+n?(\d+)\.");
+        return m.Success ? int.Parse(m.Groups[1].Value) : 0;
     }
 
     /// <summary>Stream details from FFmpeg's input report (codec, profile, pixel format/color, resolution, fps).</summary>
@@ -76,6 +85,7 @@ public sealed class FfmpegEngine : IDisposable
     public bool HasClient => _clients.Count > 0;
 
     private Process _proc;
+    private readonly System.Diagnostics.Stopwatch _startClock = System.Diagnostics.Stopwatch.StartNew();
     private TcpListener _listener;
     private readonly List<Client> _clients = new();
     private readonly CancellationTokenSource _cts = new();
@@ -131,7 +141,13 @@ public sealed class FfmpegEngine : IDisposable
         // races to the live edge and then starves until the next segment (stall + silence, worst with long segments).
         // Read them at real-time speed after a short initial cushion instead. (SRT/UDP/RTMP/RTSP are paced by the sender.)
         if (!o.InputFromStdin && IsPullInput(input))
+        {
             a.AddRange(new[] { "-readrate", "1", "-readrate_initial_burst", "6" });
+            // after a slow segment download FFmpeg catches up at only 1.05× by default ("Resumed reading … with rate
+            // 1.050"), so on live HLS with a short playlist it falls behind until segments expire and playback stalls.
+            // Catch up at 2× instead (FFmpeg 8 and newer).
+            if (o.FfmpegMajor >= 8) a.AddRange(new[] { "-readrate_catchup", "2" });
+        }
         a.AddRange(new[] { "-i", o.InputFromStdin ? "pipe:0" : input,
             "-map", "0:v:0?", "-map", "0:a:0?" });
         if (o.TranscodeVideo)
@@ -339,6 +355,9 @@ public sealed class FfmpegEngine : IDisposable
         else if (low.Contains("dts") || low.Contains("pts") || low.Contains("timestamp")) Interlocked.Increment(ref _dts);
         else Interlocked.Increment(ref _other);
 
+        // Joining a live stream mid-GOP, FFmpeg's probe complains until the first SPS/PPS/keyframe arrive. Harmless: count it, don't log it.
+        if (_startClock.Elapsed.TotalSeconds < 15 && (low.Contains("non-existing pps") || low.Contains("non-existing sps") || low.Contains("no frame!") ||
+            low.Contains("decode_slice_header error") || low.Contains("missing picture in access unit"))) return;
         // FFmpeg repeats some warnings constantly: log the first and then every 100th.
         string key = Regex.Replace(line, @"@ (0x)?[0-9a-fA-F]+|0x[0-9a-f]+|[-\d.]+", "#");
         int n;

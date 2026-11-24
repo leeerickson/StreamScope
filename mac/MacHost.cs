@@ -210,7 +210,8 @@ public sealed class MacHost
         var opts = new FfmpegEngine.Options
         {
             TranscodeVideo = transcode,
-            SrtLatencyMs = (int?)srt?["latency"], SrtPassphrase = (string)srt?["passphrase"], SrtKeyLength = (int?)srt?["keyLength"] ?? 0, SrtStreamId = (string)srt?["streamId"]
+            SrtLatencyMs = (int?)srt?["latency"], SrtPassphrase = (string)srt?["passphrase"], SrtKeyLength = (int?)srt?["keyLength"] ?? 0, SrtStreamId = (string)srt?["streamId"],
+            FfmpegMajor = FfmpegEngine.MajorVersion(_ffVersion)
         };
         if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase))
             PageLog("SRT link statistics need libsrt, which the Mac version doesn't include yet; FFmpeg receives SRT if its build supports it", "warn");
