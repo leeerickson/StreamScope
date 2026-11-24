@@ -167,7 +167,7 @@ applyLayout = function () {
   if (document.body.classList.contains('dash')) {
     const cards = $('#slotCards'), evc = document.querySelector('.card[data-sec="Events"]');
     moveTo(evc, cards); cards.insertBefore(evc, cards.firstChild);
-    ['This PC', 'SRT link', 'Transport stream', 'Encoding', 'Picture', 'Audio compliance']
+    ['This PC', 'SRT link', 'Transport stream', 'Encoding', 'Picture', 'Audio compliance', 'Delivery', 'Service']
       .forEach(n => moveTo(document.querySelector(`.card[data-sec="${n}"]`), $('#slotCards')));
     moveTo(document.querySelector('.vscope-card'), $('#slotVscope'));   // top row, between the audio meters and captions
   }
