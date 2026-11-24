@@ -96,7 +96,7 @@ html.theme-nasa .gauge-track { stroke: #1a3266; }
 
 /* NASA Astronomy Picture of the Day in the empty video area (nasa.js) */
 .apod { display: none; }
-html.theme-nasa .apod.ready { display: block; position: absolute; inset: 0; z-index: 0; background: #000 center / cover no-repeat; }
+html.theme-nasa .apod.ready:not([hidden]) { display: block; position: absolute; inset: 0; z-index: 0; background: #000 center / cover no-repeat; }
 html.theme-nasa .apod.ready::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,17,42,.15) 40%, rgba(7,17,42,.85)); }
 html.theme-nasa .apod-cap { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: #fff; font-size: 12px; line-height: 1.35; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 html.theme-nasa .apod-cap b { display: block; font-size: 14px; letter-spacing: .04em; }

@@ -12,6 +12,8 @@ public sealed class AppSettings
     public int Volume { get; set; } = 80;
     public bool Muted { get; set; }
     public string Stun { get; set; } = "stun:stun.l.google.com:19302";
+    /// <summary>Decode WebRTC video in software (Chromium --disable-webrtc-hw-decoding). Some GPUs decode WebRTC H.264 but never show it. Takes effect at next start.</summary>
+    public bool WebRtcSoftwareDecode { get; set; } = true;
     public string Engine { get; set; } = "auto";
     public string HlsEngine { get; set; } = "ffmpeg";
     public int LoudTarget { get; set; } = -23;
@@ -41,7 +43,7 @@ public sealed class AppSettings
         RecentUrls = o.RecentUrls ?? new();
         NetworkCachingMs = Math.Clamp(o.NetworkCachingMs, 0, 60000);
         AutoReconnect = o.AutoReconnect; ShowOsd = o.ShowOsd; HardwareDecoding = o.HardwareDecoding;
-        Volume = Math.Clamp(o.Volume, 0, 100); Muted = o.Muted; Stun = o.Stun ?? "";
+        Volume = Math.Clamp(o.Volume, 0, 100); Muted = o.Muted; Stun = o.Stun ?? ""; WebRtcSoftwareDecode = o.WebRtcSoftwareDecode;
         Engine = o.Engine ?? "auto"; HlsEngine = o.HlsEngine ?? "ffmpeg"; LoudTarget = o.LoudTarget; SilenceDb = o.SilenceDb;
         VlcAudioMeters = o.VlcAudioMeters; Srt = o.Srt ?? new();
         SrtEngine = o.SrtEngine ?? "ffmpeg"; FfTranscode = o.FfTranscode; HwDecoder = o.HwDecoder ?? "auto"; Theme = o.Theme ?? "standard";

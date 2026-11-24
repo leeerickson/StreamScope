@@ -4,7 +4,7 @@
   if (!window.SS_MAC) return;
   document.querySelectorAll('option[value="vlc"]').forEach(o => o.remove());
   const hideOpt = sel => { const el = document.querySelector(sel); const row = el && (el.closest('label.opt') || el); if (row) row.hidden = true; };
-  ['#optVlcMeters', '#optHwDec', '#optSmooth', '#optDeint', '#optCache', '#uaHidden', '#uaMinTray', '#uaCloseTray', '#optGpuPref'].forEach(hideOpt);
+  ['#optVlcMeters', '#optHwDec', '#optSmooth', '#optDeint', '#optCache', '#uaHidden', '#uaMinTray', '#uaCloseTray', '#optGpuPref', '#optRtcSw'].forEach(hideOpt);
   document.querySelectorAll('.side .card > h3').forEach(h => {
     if (/^VLC engine/.test(h.textContent)) h.parentElement.hidden = true;
   });

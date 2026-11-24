@@ -532,7 +532,7 @@ async function startWhep(url) {
   const ice = st.settings.stun ? [{ urls: st.settings.stun.split(',').map(s => s.trim()).filter(Boolean) }] : [];
   const pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: 'max-bundle' });
   rtc.pc = pc; rtc.prev = null;
-  Object.assign(rtc, { painted: 0, paintedPrev: 0, noPaint: 0, repairs: 0, codecLogged: false, decodedNoPaint: false });
+  Object.assign(rtc, { painted: 0, paintedPrev: 0, noPaint: 0, repairs: 0, codecLogged: false, decodedNoPaint: false, decLogged: null, displayChecked: false });
   const stream = new MediaStream();
   rtc.stream = stream;
   pc.addTransceiver('video', { direction: 'recvonly' });
@@ -634,6 +634,19 @@ async function pollRtc(gen) {
     rtc.codecLogged = true;
     const c = byId.get(v.codecId);
     log(`WebRTC video: ${c.mimeType}${c.sdpFmtpLine ? ' (' + c.sdpFmtpLine + ')' : ''}${v.decoderImplementation ? ' · decoder ' + v.decoderImplementation : ''}`);
+  }
+  // the decoder name often arrives a few seconds after the codec: log it once known, plus a one-off display check
+  if (v && v.decoderImplementation && rtc.decLogged !== v.decoderImplementation) {
+    rtc.decLogged = v.decoderImplementation;
+    log(`WebRTC decoder: ${v.decoderImplementation}${v.powerEfficientDecoder ? ' (hardware)' : v.powerEfficientDecoder === false ? ' (software)' : ''}`);
+  }
+  if (!rtc.displayChecked && metrics.startup != null && performance.now() - st.playT0 > metrics.startup * 1000 + 6000) {
+    rtc.displayChecked = true;
+    const r = rtcVideo.getBoundingClientRect(), cs = getComputedStyle(rtcVideo);
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const name = el => !el ? 'nothing' : el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+    log(`WebRTC display check: element ${rtcVideo.videoWidth}×${rtcVideo.videoHeight} shown at ${Math.round(r.width)}×${Math.round(r.height)}, ` +
+        `display ${cs.display}, painted ${fps.toFixed(0)} fps, ready ${rtcVideo.readyState}, paused ${rtcVideo.paused}, on top: ${name(top)}`);
   }
   // Decoder producing frames but nothing painted for 3 s: re-attach the stream (up to 3 times).
   if (canCount && d('dec') > 0 && painted === 0) rtc.noPaint = (rtc.noPaint || 0) + 1; else rtc.noPaint = 0;
@@ -1453,6 +1466,7 @@ function applySettingsToUi() {
   $('#optCache').value = s.networkCachingMs;
   $('#optHw').checked = s.hardwareDecoding;
   $('#optStun').value = s.stun || '';
+  if ($('#optRtcSw')) $('#optRtcSw').checked = s.webRtcSoftwareDecode !== false;
   $('#engineSel').value = s.engine || 'auto';
   $('#optLoudTarget').value = String(s.loudTarget ?? -23);
   $('#optSilence').value = s.silenceDb ?? -60;
@@ -1591,6 +1605,7 @@ $('#optOsd').onchange = e => { st.settings.showOsd = e.target.checked; if (!e.ta
 $('#optCache').onchange = e => { st.settings.networkCachingMs = Math.max(0, Math.min(60000, +e.target.value || 0)); saveSettings(); };
 $('#optHw').onchange = e => { st.settings.hardwareDecoding = e.target.checked; saveSettings(); };
 $('#optStun').onchange = e => { st.settings.stun = e.target.value.trim(); saveSettings(); };
+$('#optRtcSw').onchange = e => { st.settings.webRtcSoftwareDecode = e.target.checked; saveSettings(); log(`WebRTC video will be decoded in ${e.target.checked ? 'software' : 'hardware (GPU)'} after StreamScope restarts`); };
 $('#optLoudTarget').onchange = e => { st.settings.loudTarget = +e.target.value; saveSettings(); };
 $('#optSilence').onchange = e => { st.settings.silenceDb = Math.max(-90, Math.min(-20, +e.target.value || -60)); saveSettings(); };
 $('#optSrtEngine').onchange = e => { st.settings.srtEngine = e.target.value; updateBadge(); saveSettings(); };

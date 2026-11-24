@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>StreamScope</AssemblyName>
     <RootNamespace>StreamScope</RootNamespace>
-    <Version>1.9.2</Version>
-    <FileVersion>1.9.2.0</FileVersion>
-    <AssemblyVersion>1.9.2.0</AssemblyVersion>
+    <Version>1.9.3</Version>
+    <FileVersion>1.9.3.0</FileVersion>
+    <AssemblyVersion>1.9.3.0</AssemblyVersion>
     <Product>StreamScope</Product>
     <AssemblyTitle>StreamScope Stream Player and Analyzer</AssemblyTitle>
     <Description>StreamScope: stream player with live stream, network, audio and caption monitoring</Description>

@@ -98,7 +98,11 @@ public sealed class MainForm : Form
                 // disabled to let hls.js read playlists/segments from servers that don't send CORS headers.
                 // Monitoring must not slow down when the window is covered or minimized.
                 "--autoplay-policy=no-user-gesture-required --disable-web-security " +
-                "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
+                "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows" +
+                // WebRTC video only: on some GPUs the hardware-decoded WebRTC picture is decoded and "painted" but never
+                // appears (audio and stats fine). HLS/FFmpeg keep hardware decoding.
+                (_settings.WebRtcSoftwareDecode ? " --disable-webrtc-hw-decoding" : ""));
+            Diagnostics.Write("WebRTC video decoding: " + (_settings.WebRtcSoftwareDecode ? "software" : "hardware (GPU)"));
             var env = await CoreWebView2Environment.CreateAsync(null, userData, opts);
             await _web.EnsureCoreWebView2Async(env);
         }

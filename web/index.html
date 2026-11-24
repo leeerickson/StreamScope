@@ -222,6 +222,8 @@
         <section class="card">
           <h3>WebRTC engine <span class="muted">(WHEP)</span></h3>
           <label class="opt"><span>STUN server</span><input type="text" id="optStun" spellcheck="false"></label>
+          <label class="opt"><span>Decode WebRTC video in software</span><input type="checkbox" id="optRtcSw"></label>
+          <p class="hint">On by default: some graphics cards decode WebRTC video but never display it (sound and stats work, the picture stays empty). Software decoding avoids that and costs little CPU at 720p/1080p. HLS and FFmpeg still use the graphics card. Takes effect after restarting StreamScope.</p>
           <p class="hint">Used automatically for URLs ending in <code>.whep</code> or containing <code>/whep</code>, or starting with <code>whep://</code>.</p>
         </section>
         <section class="card">
