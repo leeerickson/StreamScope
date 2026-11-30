@@ -129,7 +129,10 @@ jobs:
             README.md
 
   # macOS: StreamScope.app for Apple Silicon and Intel, ad-hoc signed (not notarized), plus a launch smoke test.
+  # Runs only when started by hand (Actions → Build StreamScope → Run workflow): macOS runners aren't available on
+  # this account's plan, so an automatic run would fail on every push.
   build-mac:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v5
