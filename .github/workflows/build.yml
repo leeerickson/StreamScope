@@ -122,6 +122,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: StreamScope-win-x64
+          retention-days: 3   # each build is ~250 MB; keep the artifact storage from filling up
           path: |
             publish/StreamScope.exe
             publish/StreamScope-ui.zip
@@ -164,6 +165,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: StreamScope-mac
+          retention-days: 3   # each build is ~250 MB; keep the artifact storage from filling up
           path: |
             dist/*mac*.zip
             smoke/*.log

@@ -6,7 +6,7 @@
 # certificate profile, and prints the values to paste back. Nothing it prints is a secret.
 set -euo pipefail
 REPO="leeerickson/StreamScope"
-SUBJECT="repo:${REPO}:environment:signing"     # the workflow's build job runs in the GitHub environment "signing"
+SUBJECT="repo:leeerickson@65357223/StreamScope@1468182381:environment:signing"   # GitHub's ID-based subject (owner@id/repo@id) for the "signing" environment
 API="2024-02-05-preview"
 
 echo "Looking for your Artifact Signing account…"
