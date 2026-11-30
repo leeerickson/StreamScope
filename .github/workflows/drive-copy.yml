@@ -1,0 +1,123 @@
+name: Copy builds to Google Drive
+
+# Runs after each successful build. Copies the build's final files into this repository's folder in
+# Google Drive (Claude > GitHub Build Assets > StreamScope), then deletes superseded build artifacts on
+# GitHub so only the newest of each kind stays here.
+#   - A build that published a release: its release files go to a folder named after the release tag.
+#   - Any other build: its uploaded artifacts go to "<workflow> #<number> (<branch>)".
+# Needs the repository secret RCLONE_DRIVE_TOKEN (the token printed by `rclone authorize "drive"`).
+# Until it is set, this workflow only logs a warning and changes nothing.
+
+on:
+  workflow_run:
+    workflows:
+      - Build StreamScope
+    types: [completed]
+
+permissions:
+  contents: read   # read releases
+  actions: write   # read and delete build artifacts
+
+concurrency:
+  group: drive-copy-${{ github.event.workflow_run.id }}
+
+jobs:
+  copy:
+    # Only finished, successful builds of this repository's own branches and tags (not pull requests from forks).
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+      RUN_NAME: ${{ github.event.workflow_run.name }}
+      RUN_STARTED: ${{ github.event.workflow_run.run_started_at }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SKIP_ARTIFACTS: ''   # artifacts whose names match this pattern are not copied (test reports)
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: 1QEgktm0OIDbHu4RDDgiEhcE5QWpSlySN   # Drive: Claude > GitHub Build Assets > StreamScope
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+    steps:
+      - name: Check the Google Drive token is set
+        id: check
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            echo "::warning::The RCLONE_DRIVE_TOKEN secret isn't set, so this build wasn't copied to Google Drive."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect the build's final files
+        id: collect
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          mkdir -p art out
+
+          # This run's artifacts (minus test reports)
+          gh api --paginate "repos/$repo/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.expired | not) | [.id, .name] | @tsv' > artifacts.tsv
+          while IFS=$'\t' read -r id name; do
+            if [ -n "$SKIP_ARTIFACTS" ] && [[ "$name" =~ $SKIP_ARTIFACTS ]]; then continue; fi
+            gh api "repos/$repo/actions/artifacts/$id/zip" > a.zip
+            mkdir -p "art/$name" && unzip -q -o a.zip -d "art/$name" && rm a.zip
+          done < artifacts.tsv
+          find art -type f -printf '%f\n' | sort -u > built.txt
+
+          # The release this run published, if any: published after the run started and sharing file names with its artifacts
+          # shellcheck disable=SC2016  # $ENV is jq's, not the shell's
+          gh api "repos/$repo/releases?per_page=50" \
+            --jq '.[] | select(.draft | not) | select((.published_at // "") >= $ENV.RUN_STARTED) | .tag_name as $t | .assets[] | "\($t)\t\(.name)"' > release_assets.tsv
+          tag=$(awk -F'\t' 'NR==FNR { built[$0] = 1; next } ($2 in built) { n[$1]++ }
+                END { for (t in n) if (n[t] > best) { best = n[t]; pick = t }; print pick }' built.txt release_assets.tsv)
+
+          if [ -n "$tag" ]; then
+            echo "Release $tag: copying its files"
+            gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | [.id, .name] | @tsv' |
+              while IFS=$'\t' read -r id name; do
+                gh api -H 'Accept: application/octet-stream' "repos/$repo/releases/assets/$id" > "out/$name"
+              done
+            folder="$tag"
+          else
+            echo "No release from this build: copying its artifacts"
+            if [ -n "$(ls -A art)" ]; then mv art/* out/; fi
+            folder="$RUN_NAME #$RUN_NUMBER (${HEAD_BRANCH//\//-})"
+          fi
+
+          if [ -z "$(ls -A out)" ]; then
+            echo "::notice::This build produced no files to copy."
+            echo "files=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "files=true" >> "$GITHUB_OUTPUT"
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+          find out -type f -exec ls -lh {} +
+
+      - name: Install rclone
+        if: steps.collect.outputs.files == 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q rclone
+
+      - name: Copy to Google Drive
+        if: steps.collect.outputs.files == 'true'
+        env:
+          FOLDER: ${{ steps.collect.outputs.folder }}
+        run: |
+          rclone copy out "gdrive:$FOLDER" --drive-chunk-size 64M --stats-one-line -v
+          echo "Copied to Google Drive: GitHub Build Assets/StreamScope/$FOLDER" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete superseded build artifacts on GitHub (keep the newest of each name)
+        if: steps.collect.outputs.files == 'true'
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | [.id, .name, .created_at] | @tsv' |
+            sort -t$'\t' -k2,2 -k3,3r | awk -F'\t' 'seen[$2]++ { print $1 "\t" $2 }' |
+            while IFS=$'\t' read -r id name; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "Deleted old $name ($id)"
+            done
