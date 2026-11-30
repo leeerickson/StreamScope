@@ -133,11 +133,18 @@ jobs:
             README.md
 
   # macOS: StreamScope.app for Apple Silicon and Intel, ad-hoc signed (not notarized), plus a launch smoke test.
-  # Runs only when started by hand (Actions → Build StreamScope → Run workflow): macOS runners aren't available on
-  # this account's plan, so an automatic run would fail on every push.
+  # macOS: runs for releases (version tags) and when started by hand (Actions → Build StreamScope → Run workflow).
+  # With the Apple secrets below it signs with the Developer ID certificate and notarizes; otherwise ad-hoc only.
+  #   MAC_CERT_P12_BASE64  the "Developer ID Application" certificate + private key exported as .p12, base64
+  #   MAC_CERT_PASSWORD    the password chosen when exporting the .p12
+  #   APPLE_ID             the Apple Account e-mail of the developer account
+  #   APPLE_APP_PASSWORD   an app-specific password for it (account.apple.com → Sign-In and Security)
+  #   APPLE_TEAM_ID        the 10-character Team ID (developer.apple.com → Membership details)
   build-mac:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
     runs-on: macos-14
+    env:
+      HAS_MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -153,7 +160,31 @@ jobs:
             mkdir -p ff_$p/x && unzip -q ff_$p/*.whl -d ff_$p/x
           done
 
+      - name: Import the Developer ID certificate into a temporary keychain
+        if: ${{ env.HAS_MAC_CERT == 'true' }}
+        env:
+          P12_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          P12_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/signing.keychain-db"; KCPASS=$(uuidgen)
+          echo "$P12_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          ID=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/')
+          [ -n "$ID" ] || { echo "No 'Developer ID Application' identity in the .p12"; exit 1; }
+          echo "Signing identity: $ID"
+          echo "MAC_SIGN_IDENTITY=$ID" >> "$GITHUB_ENV"
+
       - name: Build StreamScope.app (Apple Silicon and Intel)
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           tools/make-mac-app.sh osx-arm64 "$(ls ff_macosx_11_0_arm64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
           tools/make-mac-app.sh osx-x64 "$(ls ff_macosx_10_9_x86_64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
@@ -162,6 +193,7 @@ jobs:
         run: |
           mkdir -p smoke && unzip -q dist/*Apple-Silicon.zip -d smoke
           codesign --verify --deep --strict smoke/StreamScope.app && echo "signature ok"
+          spctl --assess --type execute --verbose=2 smoke/StreamScope.app || echo "(Gatekeeper would ask before opening: not notarized)"
           smoke/StreamScope.app/Contents/Resources/ffmpeg -hide_banner -version | head -1
           smoke/StreamScope.app/Contents/MacOS/StreamScope & PID=$!
           sleep 20
@@ -169,7 +201,20 @@ jobs:
           cat ~/Library/Application\ Support/StreamScope/logs/session_*.log 2>/dev/null | tail -40 || true
           cp ~/Library/Application\ Support/StreamScope/logs/session_*.log smoke/ 2>/dev/null || true
 
+      - name: Attach the Mac apps to the release (version tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
+          gh release upload "$GITHUB_REF_NAME" dist/*mac*.zip --clobber -R "$GITHUB_REPOSITORY"
+
+      - name: Remove the temporary keychain
+        if: ${{ always() && env.HAS_MAC_CERT == 'true' }}
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
       - uses: actions/upload-artifact@v5
+        continue-on-error: true
         with:
           name: StreamScope-mac
           retention-days: 3   # each build is ~250 MB; keep the artifact storage from filling up

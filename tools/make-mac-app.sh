@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds StreamScope.app for macOS and zips it.
 #   tools/make-mac-app.sh <osx-arm64|osx-x64> <path to a macOS ffmpeg binary for that architecture> [out dir]
-# The app is ad-hoc signed when rcodesign (Linux) or codesign (macOS) is available; it is not notarized.
+# Signing: with MAC_SIGN_IDENTITY set (a "Developer ID Application" identity in the keychain, macOS only) the app is
+# signed with the hardened runtime and, with APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_ID also set, notarized by
+# Apple and stapled, so it opens on any Mac without a warning. Otherwise it is ad-hoc signed (rcodesign on Linux,
+# codesign on macOS) and macOS asks once before opening it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 RID=$1; FFMPEG=$2; OUT=${3:-dist}
@@ -45,7 +48,32 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 RCS=${RCODESIGN:-$(command -v rcodesign || true)}
-if [ -n "$RCS" ]; then
+NOTARIZED=0
+if [ -n "${MAC_SIGN_IDENTITY:-}" ]; then
+  ENT="mac/entitlements.plist"
+  # inside out: helper binaries and libraries first, then the app
+  for f in "$APP/Contents/Resources/ffmpeg" "$APP"/Contents/MacOS/*.dylib; do
+    [ -f "$f" ] && codesign --force --timestamp --options runtime -s "$MAC_SIGN_IDENTITY" "$f"
+  done
+  codesign --force --timestamp --options runtime --entitlements "$ENT" -s "$MAC_SIGN_IDENTITY" "$APP/Contents/MacOS/StreamScope"
+  codesign --force --timestamp --options runtime --entitlements "$ENT" -s "$MAC_SIGN_IDENTITY" "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
+  echo "signed with $MAC_SIGN_IDENTITY"
+  if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+    ditto -c -k --keepParent "$APP" "$WORK/notarize.zip"
+    xcrun notarytool submit "$WORK/notarize.zip" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 30m \
+      --output-format json | tee "$WORK/notary.json"
+    if grep -q '"status" *: *"Accepted"' "$WORK/notary.json"; then
+      xcrun stapler staple "$APP" && xcrun stapler validate "$APP"
+      spctl --assess --type execute --verbose=2 "$APP"
+      NOTARIZED=1; echo "notarized and stapled"
+    else
+      id=$(grep -o '"id" *: *"[^"]*"' "$WORK/notary.json" | head -1 | cut -d'"' -f4)
+      [ -n "$id" ] && xcrun notarytool log "$id" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+      echo "NOTARIZATION FAILED"; exit 1
+    fi
+  fi
+elif [ -n "$RCS" ]; then
   "$RCS" sign "$APP/Contents/Resources/ffmpeg" >/dev/null
   "$RCS" sign "$APP" >/dev/null && echo "ad-hoc signed (rcodesign)"
 elif command -v codesign >/dev/null; then
@@ -57,6 +85,17 @@ mkdir -p "$OUT"
 ZIP="$OUT/StreamScope-$VER-mac-$ARCH.zip"
 rm -f "$ZIP"
 cp "web/guide.html" "$WORK/StreamScope Guide.html"
+if [ "$NOTARIZED" = 1 ]; then
+cat > "$WORK/READ ME FIRST.txt" <<TXT
+StreamScope $VER for Mac ($ARCH)
+
+Drag StreamScope.app into your Applications folder and open it. It is signed with an Apple Developer ID and
+notarized by Apple, so it opens without a warning.
+
+Needs macOS 12 Monterey or newer. Settings and logs are in ~/Library/Application Support/StreamScope;
+snapshots, reports, clips and recordings go to ~/Documents/StreamScope unless you choose another folder.
+TXT
+else
 cat > "$WORK/READ ME FIRST.txt" <<TXT
 StreamScope $VER for Mac ($ARCH)
 
@@ -70,6 +109,7 @@ StreamScope $VER for Mac ($ARCH)
 Needs macOS 12 Monterey or newer. Settings and logs are in ~/Library/Application Support/StreamScope;
 snapshots, reports, clips and recordings go to ~/Documents/StreamScope unless you choose another folder.
 TXT
+fi
 (cd "$WORK" && zip -qry "$OLDPWD/$ZIP" StreamScope.app "StreamScope Guide.html" "READ ME FIRST.txt")
 rm -rf "$WORK"
 echo "Built $ZIP"
