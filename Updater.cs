@@ -113,7 +113,36 @@ public static class Updater
         return file;
     }
 
-    /// <summary>null if <paramref name="file"/> has a valid signature by the same certificate as the running exe; otherwise why not.</summary>
+    // Azure Artifact Signing renews its certificates every few days, so the thumbprint changes from build to build. Its
+    // certificates keep the same subject and carry an extra key usage unique to the publisher's validated identity
+    // (1.3.6.1.4.1.311.97.*), issued by Microsoft's "Microsoft ID Verified" CAs: that pair identifies the publisher.
+    private const string ArtifactEkuPrefix = "1.3.6.1.4.1.311.97.";
+    /// <summary>The self-signed certificate used before Azure signing (builds up to 1.13).</summary>
+    private const string LegacyThumbprint = "26C9A0110F7D7741FB5924BAC53BA1000C2F46FF";
+    /// <summary>Organisation (O=) on the Azure certificate. Lets builds signed with the old certificate update to the first
+    /// Azure-signed build; empty until known.</summary>
+    private const string AzurePublisher = "";
+
+    private static HashSet<string> IdentityEkus(X509Certificate2 c) => c.Extensions.OfType<X509EnhancedKeyUsageExtension>()
+        .SelectMany(e => e.EnhancedKeyUsages.Cast<System.Security.Cryptography.Oid>()).Select(o => o.Value ?? "")
+        .Where(v => v.StartsWith(ArtifactEkuPrefix)).ToHashSet();
+    private static bool IsArtifactSigning(X509Certificate2 c) =>
+        c.Issuer.Contains("Microsoft ID Verified", StringComparison.OrdinalIgnoreCase) && IdentityEkus(c).Count > 0;
+    private static string Org(X509Certificate2 c) =>
+        c.Subject.Split(',').Select(p => p.Trim()).FirstOrDefault(p => p.StartsWith("O="))?.Substring(2).Trim('"') ?? "";
+
+    /// <summary>True when both certificates belong to the same publisher (see above).</summary>
+    public static bool SamePublisher(X509Certificate2 mine, X509Certificate2 theirs)
+    {
+        if (mine.Thumbprint == theirs.Thumbprint) return true;
+        if (IsArtifactSigning(mine) && IsArtifactSigning(theirs))
+            return mine.Subject == theirs.Subject && IdentityEkus(mine).Overlaps(IdentityEkus(theirs));
+        // one-time move from the old self-signed certificate to Azure signing
+        return mine.Thumbprint.Equals(LegacyThumbprint, StringComparison.OrdinalIgnoreCase) && AzurePublisher.Length > 0
+            && IsArtifactSigning(theirs) && Org(theirs) == AzurePublisher;
+    }
+
+    /// <summary>null if <paramref name="file"/> has a valid signature by the same publisher as the running exe; otherwise why not.</summary>
     public static string VerifySameSigner(string file)
     {
         try
@@ -122,7 +151,7 @@ public static class Updater
             if (trust != null) return trust;
             var mine = new X509Certificate2(X509Certificate.CreateFromSignedFile(Environment.ProcessPath));
             var theirs = new X509Certificate2(X509Certificate.CreateFromSignedFile(file));
-            return mine.Thumbprint == theirs.Thumbprint ? null : $"it is signed by \"{theirs.GetNameInfo(X509NameType.SimpleName, false)}\", not by the same publisher as this StreamScope.";
+            return SamePublisher(mine, theirs) ? null : $"it is signed by \"{theirs.GetNameInfo(X509NameType.SimpleName, false)}\", not by the same publisher as this StreamScope.";
         }
         catch (CryptographicException) { return "it is not signed (or this StreamScope isn't signed)."; }
         catch (Exception ex) { return ex.Message; }
