@@ -14,9 +14,16 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    environment: signing   # Azure trusts this repository's "signing" environment (federated credential; tools/azure-signing-setup.sh)
     env:
       HAS_PFX: ${{ secrets.SIGNING_PFX_BASE64 != '' }}
-      HAS_AZURE: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_ID != '' }}
+      # Azure Artifact Signing. These are identifiers, not secrets: only this repository's workflow can sign with them.
+      AZURE_TENANT_ID: ''
+      AZURE_SUBSCRIPTION_ID: ''
+      AZURE_CLIENT_ID: ''
+      AZURE_SIGNING_ENDPOINT: ''
+      AZURE_SIGNING_ACCOUNT: ''
+      AZURE_SIGNING_PROFILE: ''
     steps:
       - uses: actions/checkout@v5
 
@@ -49,25 +56,22 @@ jobs:
         run: Compress-Archive -Path web/* -DestinationPath publish/StreamScope-ui.zip -Force
 
       # Code signing with Azure Artifact Signing (publicly trusted; passes SmartScreen / Smart App Control).
-      # Repository variables: AZURE_SIGNING_ENDPOINT (e.g. https://eus.codesigning.azure.net/), AZURE_SIGNING_ACCOUNT,
-      # AZURE_SIGNING_PROFILE. Repository secrets: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID of an app
-      # registration with a federated credential for this repository and the "Artifact Signing Certificate Profile
-      # Signer" role on the certificate profile.
+      # Set up once with tools/azure-signing-setup.sh in Azure Cloud Shell, then fill in the AZURE_* values above.
       - name: Azure sign-in (OIDC)
-        if: ${{ env.HAS_AZURE == 'true' && github.event_name != 'pull_request' }}
+        if: ${{ env.AZURE_CLIENT_ID != '' && github.event_name != 'pull_request' }}
         uses: azure/login@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign StreamScope.exe (Azure Artifact Signing)
-        if: ${{ env.HAS_AZURE == 'true' && github.event_name != 'pull_request' }}
+        if: ${{ env.AZURE_CLIENT_ID != '' && github.event_name != 'pull_request' }}
         uses: azure/artifact-signing-action@v2
         with:
-          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
           files: ${{ github.workspace }}\publish\StreamScope.exe
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
@@ -83,7 +87,7 @@ jobs:
           exclude-azure-developer-cli-credential: true
 
       - name: Check the signature
-        if: ${{ env.HAS_AZURE == 'true' && github.event_name != 'pull_request' }}
+        if: ${{ env.AZURE_CLIENT_ID != '' && github.event_name != 'pull_request' }}
         shell: pwsh
         run: |
           $s = Get-AuthenticodeSignature publish\StreamScope.exe
@@ -93,7 +97,7 @@ jobs:
       # Fallback while Azure isn't configured: the self-signed StreamScope certificate (repository secrets
       # SIGNING_PFX_BASE64 and SIGNING_PFX_PASSWORD). Not publicly trusted.
       - name: Sign StreamScope.exe (self-signed certificate)
-        if: ${{ env.HAS_PFX == 'true' && env.HAS_AZURE != 'true' }}
+        if: ${{ env.HAS_PFX == 'true' && env.AZURE_CLIENT_ID == '' }}
         shell: pwsh
         env:
           PFX_B64: ${{ secrets.SIGNING_PFX_BASE64 }}
