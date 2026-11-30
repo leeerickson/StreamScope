@@ -117,9 +117,13 @@ jobs:
         run: |
           $sha = (Get-FileHash publish\StreamScope.exe -Algorithm SHA256).Hash
           $notes = "StreamScope $($env:GITHUB_REF_NAME)`n`nSHA-256 (StreamScope.exe): $sha`n`nSee README.md for what's new."
-          gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip --title "StreamScope $($env:GITHUB_REF_NAME)" --notes $notes
+          # a release made on github.com (Releases → Draft a new release) already exists: attach the signed files to it
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip --clobber }
+          else { gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip --title "StreamScope $($env:GITHUB_REF_NAME)" --notes $notes }
 
       - uses: actions/upload-artifact@v5
+        continue-on-error: true   # a full Actions storage quota must not fail an otherwise good (signed) build
         with:
           name: StreamScope-win-x64
           retention-days: 3   # each build is ~250 MB; keep the artifact storage from filling up
