@@ -18,12 +18,12 @@ jobs:
     env:
       HAS_PFX: ${{ secrets.SIGNING_PFX_BASE64 != '' }}
       # Azure Artifact Signing. These are identifiers, not secrets: only this repository's workflow can sign with them.
-      AZURE_TENANT_ID: ''
-      AZURE_SUBSCRIPTION_ID: ''
-      AZURE_CLIENT_ID: ''
-      AZURE_SIGNING_ENDPOINT: ''
-      AZURE_SIGNING_ACCOUNT: ''
-      AZURE_SIGNING_PROFILE: ''
+      AZURE_TENANT_ID: '9460eb0f-71c4-4ac0-a6d5-b90828bfcc91'
+      AZURE_SUBSCRIPTION_ID: '1013c898-eebc-421b-bbbc-ae462bdfe177'
+      AZURE_CLIENT_ID: '1cd4d038-65ba-4cba-80b1-7e37b579ea1a'
+      AZURE_SIGNING_ENDPOINT: 'https://eus.codesigning.azure.net/'
+      AZURE_SIGNING_ACCOUNT: 'StreamingIdiot'
+      AZURE_SIGNING_PROFILE: 'recital-show-player'
     steps:
       - uses: actions/checkout@v5
 

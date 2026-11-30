@@ -117,15 +117,19 @@ public static class Updater
     // certificates keep the same subject and carry an extra key usage unique to the publisher's validated identity
     // (1.3.6.1.4.1.311.97.*), issued by Microsoft's "Microsoft ID Verified" CAs: that pair identifies the publisher.
     private const string ArtifactEkuPrefix = "1.3.6.1.4.1.311.97.";
+    private const string ArtifactCommonEku = "1.3.6.1.4.1.311.97.1.0";   // on every Artifact Signing certificate: not an identity
+    /// <summary>The identity key usage of the StreamScope publisher's validated identity (certificate profile
+    /// "recital-show-player").</summary>
+    private const string PublisherEku = "1.3.6.1.4.1.311.97.560187929.203009063.688173935.289411329";
     /// <summary>The self-signed certificate used before Azure signing (builds up to 1.13).</summary>
     private const string LegacyThumbprint = "26C9A0110F7D7741FB5924BAC53BA1000C2F46FF";
     /// <summary>Organisation (O=) on the Azure certificate. Lets builds signed with the old certificate update to the first
     /// Azure-signed build; empty until known.</summary>
-    private const string AzurePublisher = "";
+    private const string AzurePublisher = "Kenneth Erickson";
 
     private static HashSet<string> IdentityEkus(X509Certificate2 c) => c.Extensions.OfType<X509EnhancedKeyUsageExtension>()
         .SelectMany(e => e.EnhancedKeyUsages.Cast<System.Security.Cryptography.Oid>()).Select(o => o.Value ?? "")
-        .Where(v => v.StartsWith(ArtifactEkuPrefix)).ToHashSet();
+        .Where(v => v.StartsWith(ArtifactEkuPrefix) && v != ArtifactCommonEku).ToHashSet();
     private static bool IsArtifactSigning(X509Certificate2 c) =>
         c.Issuer.Contains("Microsoft ID Verified", StringComparison.OrdinalIgnoreCase) && IdentityEkus(c).Count > 0;
     private static string Org(X509Certificate2 c) =>
@@ -139,7 +143,7 @@ public static class Updater
             return mine.Subject == theirs.Subject && IdentityEkus(mine).Overlaps(IdentityEkus(theirs));
         // one-time move from the old self-signed certificate to Azure signing
         return mine.Thumbprint.Equals(LegacyThumbprint, StringComparison.OrdinalIgnoreCase) && AzurePublisher.Length > 0
-            && IsArtifactSigning(theirs) && Org(theirs) == AzurePublisher;
+            && IsArtifactSigning(theirs) && Org(theirs) == AzurePublisher && IdentityEkus(theirs).Contains(PublisherEku);
     }
 
     /// <summary>null if <paramref name="file"/> has a valid signature by the same publisher as the running exe; otherwise why not.</summary>
