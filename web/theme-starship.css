@@ -1,0 +1,164 @@
+/* ============================================================================
+   "Starship console" theme (internal name "lcars" before 1.14): black panels, rounded elbow frames and coloured pill buttons. No logos or assets from any franchise.
+   Active when <html> has class "theme-starship". Black field, rounded elbow frames,
+   pill buttons in orange / peach / lilac / periwinkle, condensed uppercase type.
+   Uses Windows' built-in Bahnschrift (condensed) so nothing is downloaded.
+   ========================================================================== */
+html.theme-starship {
+  --lc-orange: #ff9900;
+  --lc-peach: #ff9966;
+  --lc-tan: #ffcc99;
+  --lc-lilac: #cc99cc;
+  --lc-violet: #9999ff;
+  --lc-blue: #99ccff;
+  --lc-red: #cc6666;
+  --lc-gold: #ffaa33;
+
+  --bg: #000000;
+  --surface-1: #000000;
+  --surface-2: #000000;
+  --surface-3: #1a1408;
+  --border: #33230a;
+  --text-primary: #ffcc99;
+  --text-secondary: #ff9966;
+  --text-muted: #b38fb3;
+  --accent: #ff9900;
+  --accent-hover: #ffb340;
+  --series-1: #ff9900;
+  --series-2: #9999ff;
+  --grid: #2a1d08;
+  --radius: 22px;
+  --font: "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --mono: "Bahnschrift SemiCondensed", "Bahnschrift", "Cascadia Mono", Consolas, monospace;
+}
+html.theme-starship body { background: #000; letter-spacing: .02em; }
+
+/* ---------- type ---------- */
+html.theme-starship .card h3, html.theme-starship .chart-title, html.theme-starship .kpi-label, html.theme-starship .health-label,
+html.theme-starship .loud-label, html.theme-starship .tab, html.theme-starship .btn, html.theme-starship .badge,
+html.theme-starship .brand, html.theme-starship .statusbar { text-transform: uppercase; letter-spacing: .08em; }
+html.theme-starship .rows dt { color: var(--lc-lilac); }
+html.theme-starship .rows dd { color: var(--lc-tan); }
+html.theme-starship .rows dd.na { color: #6e5a6e; }
+html.theme-starship .kpi-value, html.theme-starship .loud-val, html.theme-starship .health-verdict { color: var(--lc-tan); }
+html.theme-starship .kpi-sub, html.theme-starship .health-state, html.theme-starship .hint { color: var(--lc-lilac); }
+
+/* ---------- top bar: elbow + pills ---------- */
+html.theme-starship .topbar { background: #000; border-bottom: 0; padding: 8px 12px 8px 0; gap: 6px; }
+html.theme-starship .brand {
+  background: var(--lc-orange); color: #000; height: 34px; padding: 0 18px 0 16px; margin-right: 6px;
+  border-radius: 0 17px 17px 0; font-weight: 700; font-size: 15px;
+}
+html.theme-starship .brand-mark { filter: grayscale(1) brightness(0); }
+html.theme-starship .urlbox { background: #000; border: 2px solid var(--lc-violet); border-radius: 17px; }
+html.theme-starship .urlbox:focus-within { border-color: var(--lc-orange); }
+html.theme-starship .urlbox input { color: var(--lc-tan); font-family: var(--font); font-size: 14px; letter-spacing: .03em; }
+html.theme-starship #engineSel { color: var(--lc-violet); border-left-color: var(--lc-violet); }
+html.theme-starship .badge { background: var(--lc-lilac); color: #000; border-radius: 10px; }
+html.theme-starship .badge.vlc { background: var(--lc-gold); color: #000; }
+html.theme-starship .badge.whep { background: var(--lc-blue); color: #000; }
+html.theme-starship .badge.hls { background: var(--lc-peach); color: #000; }
+html.theme-starship .badge.ffmpeg { background: var(--lc-violet); color: #000; }
+
+/* ---------- buttons: colored pills with black text ---------- */
+html.theme-starship .btn {
+  border: 0; border-radius: 999px; color: #000; font-weight: 700; font-size: 12.5px; height: 30px;
+  background: var(--lc-lilac); padding: 0 16px;
+}
+html.theme-starship .btn:hover { filter: brightness(1.15); background: var(--lc-lilac); }
+html.theme-starship .btn.primary { background: var(--lc-orange); color: #000; }
+html.theme-starship .btn.ghost { background: var(--lc-violet); }
+html.theme-starship .topbar .btn.ghost:nth-of-type(3n) { background: var(--lc-peach); }
+html.theme-starship .topbar .btn.ghost:nth-of-type(3n+1) { background: var(--lc-tan); }
+html.theme-starship #btnStop { background: var(--lc-red); }
+html.theme-starship .controlbar .btn { background: var(--lc-violet); }
+html.theme-starship .controlbar .btn:nth-of-type(even) { background: var(--lc-lilac); }
+html.theme-starship .controlbar .btn.icon { background: var(--lc-orange); }
+html.theme-starship .btn.cc.on-cc { background: var(--lc-tan); color: #000; }
+html.theme-starship .btn.on { background: var(--lc-red); color: #000; }
+html.theme-starship .dash-btn.on { background: var(--lc-orange); }
+html.theme-starship .btn.small { height: 24px; font-size: 11px; padding: 0 12px; }
+html.theme-starship .clipled { border-radius: 10px; background: #1a1408; color: #6e5a6e; border-color: #33230a; }
+html.theme-starship .clipled.on { background: var(--lc-red); color: #000; }
+html.theme-starship input[type=range] { accent-color: var(--lc-orange); }
+
+/* ---------- frames: elbow (thick left bar + thin top bar, rounded outer corner) ---------- */
+html.theme-starship .card, html.theme-starship .chart, html.theme-starship .kpi, html.theme-starship .health {
+  --lc-c: var(--lc-orange);
+  background: #000; border-style: solid; border-color: var(--lc-c);
+  border-width: 6px 0 0 16px; border-radius: 26px 0 0 0;
+}
+html.theme-starship .card h3, html.theme-starship .chart-title, html.theme-starship .kpi-label { color: var(--lc-c); }
+html.theme-starship .card h3 { font-size: 13px; letter-spacing: .14em; }
+/* cycle frame colors so panels read as separate console blocks */
+html.theme-starship .card:nth-of-type(6n+1), html.theme-starship .chart:nth-of-type(4n+1) { --lc-c: var(--lc-orange); }
+html.theme-starship .card:nth-of-type(6n+2), html.theme-starship .chart:nth-of-type(4n+2) { --lc-c: var(--lc-lilac); }
+html.theme-starship .card:nth-of-type(6n+3), html.theme-starship .chart:nth-of-type(4n+3) { --lc-c: var(--lc-violet); }
+html.theme-starship .card:nth-of-type(6n+4), html.theme-starship .chart:nth-of-type(4n+4) { --lc-c: var(--lc-peach); }
+html.theme-starship .card:nth-of-type(6n+5) { --lc-c: var(--lc-tan); }
+html.theme-starship .card:nth-of-type(6n+6) { --lc-c: var(--lc-blue); }
+html.theme-starship .kpi { border-width: 4px 0 0 12px; border-radius: 18px 0 0 0; padding-left: 10px; }
+html.theme-starship .kpi:nth-child(1) { --lc-c: var(--lc-peach); }
+html.theme-starship .kpi:nth-child(2) { --lc-c: var(--lc-lilac); }
+html.theme-starship .kpi:nth-child(3) { --lc-c: var(--lc-violet); }
+html.theme-starship .kpi:nth-child(4) { --lc-c: var(--lc-tan); }
+html.theme-starship .kpi:nth-child(5) { --lc-c: var(--lc-red); }
+html.theme-starship .health { --lc-c: var(--lc-orange); border-width: 4px 0 0 12px; border-radius: 18px 0 0 0; }
+html.theme-starship .meters-card { --lc-c: var(--lc-violet) !important; }
+html.theme-starship .caption-card { --lc-c: var(--lc-peach) !important; }
+html.theme-starship .loud-item { background: #000; border: 0; border-left: 8px solid var(--lc-lilac); border-radius: 12px 0 0 12px; }
+html.theme-starship .loud-item:nth-child(2) { border-left-color: var(--lc-peach); }
+html.theme-starship .loud-item:nth-child(3) { border-left-color: var(--lc-orange); }
+html.theme-starship .loud-item:nth-child(4) { border-left-color: var(--lc-blue); }
+html.theme-starship .loud-label { color: var(--lc-lilac); }
+html.theme-starship .rows dd[data-k="Diagnosis"] { background: #1a1408; border-radius: 12px; }
+
+/* ---------- video stage framed by an elbow ---------- */
+html.theme-starship .stage {
+  border-style: solid; border-color: var(--lc-orange); border-width: 8px 0 0 18px; border-radius: 34px 0 0 0;
+}
+html.theme-starship body.fs .stage { border-width: 0; border-radius: 0; }
+
+/* ---------- side panel, tabs, drawer ---------- */
+html.theme-starship .side { background: #000; border-left: 0; }
+html.theme-starship .tabs { border-bottom: 0; gap: 6px; padding: 4px 10px 8px; }
+html.theme-starship .tab { background: var(--lc-violet); color: #000; border-radius: 999px; padding: 5px 14px; border: 0; margin: 0; font-weight: 700; font-size: 12px; }
+html.theme-starship .tab:nth-child(2n) { background: var(--lc-lilac); }
+html.theme-starship .tab:nth-child(3n) { background: var(--lc-peach); }
+html.theme-starship .tab.active { background: var(--lc-orange); color: #000; }
+html.theme-starship .drawer-close { color: var(--lc-orange); }
+html.theme-starship body.dash.drawer .side { border-left: 16px solid var(--lc-lilac); border-radius: 26px 0 0 26px; box-shadow: -12px 0 30px rgba(0,0,0,.8); }
+html.theme-starship .dash-bottom { background: #000; border-top: 0; }
+html.theme-starship .log li { border-bottom-color: #1f1606; color: var(--lc-tan); }
+html.theme-starship .log li time { color: var(--lc-lilac); }
+
+/* ---------- inputs ---------- */
+html.theme-starship .opt input[type=number], html.theme-starship .opt input[type=text], html.theme-starship .optsel,
+html.theme-starship .srtbar input, html.theme-starship .srtbar select {
+  background: #000; color: var(--lc-tan); border: 2px solid var(--lc-violet); border-radius: 12px;
+}
+html.theme-starship .opt input[type=checkbox] { accent-color: var(--lc-orange); }
+html.theme-starship .srtbar { background: #000; border-bottom: 0; }
+html.theme-starship .srt-title { background: var(--lc-violet); color: #000; border-radius: 10px; }
+html.theme-starship .tip { background: #000; border: 2px solid var(--lc-orange); border-radius: 12px; color: var(--lc-tan); }
+html.theme-starship .legend { color: var(--lc-tan); }
+
+/* ---------- status bar: bottom elbow ---------- */
+html.theme-starship .statusbar {
+  background: #000; border-top: 0; color: var(--lc-orange); padding: 3px 12px 3px 0; gap: 10px; align-items: center;
+}
+html.theme-starship .statusbar::before {
+  content: ""; flex: none; width: 120px; height: 14px; background: var(--lc-lilac); border-radius: 0 7px 7px 0;
+}
+html.theme-starship .statusbar #statusRight { color: var(--lc-violet); }
+
+/* ---------- scrollbars ---------- */
+html.theme-starship ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-starship ::-webkit-scrollbar-thumb { background: var(--lc-lilac); border-radius: 5px; border: 2px solid #000; }
+html.theme-starship ::-webkit-scrollbar-track { background: #000; }
+
+/* theme picker (Options) */
+.theme-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px; }
+.theme-pick .btn.sel { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+html.theme-starship .tabs { flex-wrap: wrap; row-gap: 6px; }
+html.theme-starship .appver { text-transform: none; letter-spacing: 0; color: inherit; opacity: .7; }

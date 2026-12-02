@@ -7,7 +7,7 @@ const kiosk = { on: false, hideT: null };
 
 (function buildKioskButton() {
   const b = document.createElement('button');
-  b.id = 'btnKiosk'; b.className = 'btn ghost'; b.textContent = '⛶';
+  b.id = 'btnKiosk'; b.className = 'btn ghost'; setIcon(b, 'expand'); b.setAttribute('aria-label', 'Kiosk mode');
   b.title = 'Full-screen view: hides the top bar (F10). Move the mouse to the top edge to bring it back; Esc to leave.';
   const help = document.getElementById('btnHelp');
   (help || document.getElementById('btnLayout')).after(b);

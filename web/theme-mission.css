@@ -1,0 +1,143 @@
+/* ============================================================================
+   "Mission control" theme (was "NASA" before 1.14): red / blue / white mission-control styling, Helvetica-style type,
+   wide tracking and red rules. No agency name, insignia or logotype is used. Active when <html> has class
+   "theme-mission". mission.js adds the Astronomy Picture of the Day (NASA's public open API, credited on screen) to
+   the empty video area.
+   ========================================================================== */
+html.theme-mission {
+  --na-blue: #0b3d91;
+  --na-blue-2: #1f5cc6;
+  --na-red: #fc3d21;
+  --na-navy: #07112a;
+  --na-panel: #0c1a3d;
+  --na-line: #22407f;
+  --na-white: #ffffff;
+  --na-grey: #aab7d6;
+
+  --bg: var(--na-navy);
+  --surface-1: var(--na-panel);
+  --surface-2: #10224d;
+  --surface-3: #16306a;
+  --border: var(--na-line);
+  --text-primary: var(--na-white);
+  --text: var(--na-white);
+  --text-secondary: #d3dcf2;
+  --text-muted: var(--na-grey);
+  --accent: var(--na-red);
+  --accent-hover: #ff5a40;
+  --series-1: #ffffff;
+  --series-2: var(--na-red);
+  --grid: #1a3266;
+  --good: #3ddc84;
+  --warning: #ffc425;
+  --critical: var(--na-red);
+  --radius: 2px;
+  --font: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+html.theme-mission body { background: linear-gradient(180deg, #081536 0%, var(--na-navy) 40%); }
+
+/* ---------- type: uppercase labels with generous tracking ---------- */
+html.theme-mission .card h3, html.theme-mission .chart-title, html.theme-mission .kpi-label, html.theme-mission .health-label,
+html.theme-mission .loud-label, html.theme-mission .tab, html.theme-mission .btn, html.theme-mission .badge, html.theme-mission .subhead { text-transform: uppercase; letter-spacing: .12em; }
+html.theme-mission .card h3, html.theme-mission .chart-title { color: var(--na-white); font-weight: 700; }
+html.theme-mission .card > h3 { padding-bottom: 5px; border-bottom: 2px solid var(--na-red); margin-bottom: 6px; }
+html.theme-mission .rows dt { color: var(--na-grey); }
+html.theme-mission .rows dd { color: var(--na-white); }
+html.theme-mission .rows dd.na { color: #5f6f96; }
+html.theme-mission .kpi-value, html.theme-mission .loud-val, html.theme-mission .health-verdict, html.theme-mission .gauge-num { color: var(--na-white); font-weight: 700; }
+html.theme-mission .kpi-sub, html.theme-mission .health-state, html.theme-mission .hint, html.theme-mission .legend { color: var(--na-grey); }
+
+/* ---------- panels ---------- */
+html.theme-mission .card, html.theme-mission .chart, html.theme-mission .kpi, html.theme-mission .health {
+  background: var(--na-panel); border: 1px solid var(--na-line); border-radius: 2px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+}
+html.theme-mission .kpi, html.theme-mission .health { border-top: 3px solid var(--na-blue-2); }
+html.theme-mission .kpi:nth-child(5n+1) { border-top-color: var(--na-red); }
+html.theme-mission .loud-item { background: #0a1736; border: 1px solid var(--na-line); border-left: 3px solid var(--na-blue-2); border-radius: 2px; }
+html.theme-mission .loud-item:nth-child(3) { border-left-color: var(--na-red); }
+html.theme-mission .rows dd[data-k="Diagnosis"] { background: #0a1736; border: 1px solid var(--na-line); border-radius: 2px; }
+html.theme-mission .caplive { background: #020816; border: 1px solid var(--na-line); }
+html.theme-mission .events-card > h3, html.theme-mission .card[data-sec="Playback health"] > h3 { border-bottom-color: var(--na-red); }
+
+/* ---------- top bar: a white band with the red rule, like a mission print header ---------- */
+html.theme-mission .topbar { background: #ffffff; border-bottom: 4px solid var(--na-red); }
+html.theme-mission .brand { color: var(--na-blue); font-weight: 800; letter-spacing: .28em; text-transform: uppercase; font-size: 15px; }
+html.theme-mission .appver { color: #5d6b8f; letter-spacing: 0; text-transform: none; }
+html.theme-mission .urlbox, html.theme-mission .sessbox input { background: #f2f4f9; border: 1px solid #c3cbe0; border-radius: 2px; }
+html.theme-mission .urlbox:focus-within, html.theme-mission .sessbox input:focus { border-color: var(--na-blue); }
+html.theme-mission .urlbox input, html.theme-mission .sessbox input { color: #0b1a3f; }
+html.theme-mission #engineSel { color: var(--na-blue); background: transparent; border-left-color: #c3cbe0; }
+html.theme-mission .badge { background: var(--na-blue); color: #fff; border-radius: 2px; }
+html.theme-mission .topbar .btn { background: #fff; color: var(--na-blue); border: 1px solid #c3cbe0; }
+html.theme-mission .topbar .btn:hover { background: #eef2fb; }
+html.theme-mission .topbar .btn.primary { background: var(--na-red); color: #fff; border-color: var(--na-red); }
+html.theme-mission .topbar .btn.on { background: var(--na-blue); color: #fff; border-color: var(--na-blue); }
+
+/* ---------- buttons elsewhere ---------- */
+html.theme-mission .btn { border-radius: 2px; border: 1px solid var(--na-line); background: #10224d; color: #fff; font-weight: 700; font-size: 11.5px; }
+html.theme-mission .btn:hover { background: #16306a; }
+html.theme-mission .btn.primary { background: var(--na-red); border-color: var(--na-red); }
+html.theme-mission #btnStop { background: #fff; color: var(--na-red); border-color: var(--na-red); }
+html.theme-mission .btn.on, html.theme-mission .recbtn.on { background: var(--na-red); border-color: var(--na-red); color: #fff; }
+html.theme-mission .btn.cc.on-cc { background: #fff; color: var(--na-blue); }
+html.theme-mission .controlbar .btn { letter-spacing: .06em; padding: 0 8px; }
+html.theme-mission .dvseg { border-color: var(--na-line); border-radius: 2px; }
+html.theme-mission .dvseg button { background: #10224d; color: #c9d4ee; }
+html.theme-mission .dvseg button.on { background: var(--na-red); color: #fff; }
+html.theme-mission .clipled { border-radius: 2px; }
+html.theme-mission .clipled.on { background: var(--na-red); color: #fff; }
+html.theme-mission input[type=range], html.theme-mission input[type=checkbox] { accent-color: var(--na-red); }
+
+/* ---------- video ---------- */
+html.theme-mission .stage { border: 1px solid var(--na-line); border-radius: 2px; }
+html.theme-mission body.alarm .stage { box-shadow: 0 0 0 3px var(--na-red); }
+html.theme-mission .gauge-track { stroke: #1a3266; }
+
+/* Astronomy Picture of the Day in the empty video area (mission.js) */
+.apod { display: none; }
+html.theme-mission .apod.ready:not([hidden]) { display: block; position: absolute; inset: 0; z-index: 0; background: #000 center / cover no-repeat; }
+html.theme-mission .apod.ready::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,17,42,.15) 40%, rgba(7,17,42,.85)); }
+html.theme-mission .apod-cap { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: #fff; font-size: 12px; line-height: 1.35; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+html.theme-mission .apod-cap b { display: block; font-size: 14px; letter-spacing: .04em; }
+html.theme-mission .apod-cap .k { color: #ffb3a6; text-transform: uppercase; letter-spacing: .14em; font-size: 10.5px; font-weight: 700; }
+html.theme-mission .apod-cap a { color: #cfe0ff; }
+html.theme-mission .stage-empty { position: relative; z-index: 1; }
+html.theme-mission .stage.has-apod .stage-empty { display: none; }
+
+/* ---------- side panel, tabs, drawer ---------- */
+html.theme-mission .side { background: #081536; border-left: 1px solid var(--na-line); }
+html.theme-mission .tabs { border-bottom: 1px solid var(--na-line); }
+html.theme-mission .tab { color: var(--na-grey); }
+html.theme-mission .tab.active { color: #fff; box-shadow: inset 0 -3px 0 var(--na-red); }
+html.theme-mission .dash-bottom { background: transparent; border-top: 1px solid var(--na-line); }
+html.theme-mission .log li { border-bottom-color: #13254f; }
+
+/* ---------- inputs ---------- */
+html.theme-mission .opt input[type=number], html.theme-mission .opt input[type=text], html.theme-mission .opt input[type=time], html.theme-mission .optsel,
+html.theme-mission .srtbar input, html.theme-mission .srtbar select, html.theme-mission .mv-head input {
+  background: #07112a; color: #fff; border: 1px solid var(--na-line); border-radius: 2px;
+}
+html.theme-mission .srtbar { background: #0a1736; border-bottom: 1px solid var(--na-line); }
+html.theme-mission .srt-title { background: var(--na-blue); color: #fff; border-radius: 2px; }
+html.theme-mission .tip { background: #07112a; border: 1px solid var(--na-line); border-radius: 2px; }
+
+/* ---------- events, toasts, multiview ---------- */
+html.theme-mission .ev-pill { border-radius: 2px; }
+html.theme-mission .toast { border-radius: 2px; background: #081536; border-color: var(--na-line); border-left-color: var(--na-red); }
+html.theme-mission .mv-tile { border-radius: 2px; background: var(--na-panel); border-color: var(--na-line); }
+html.theme-mission .multiview { background: var(--na-navy); }
+
+/* ---------- status bar: the red rule again ---------- */
+html.theme-mission .statusbar { background: #050d22; border-top: 1px solid var(--na-line); color: #d3dcf2; align-items: center; gap: 10px; }
+html.theme-mission .statusbar::before { content: ""; flex: none; width: 46px; height: 4px; background: var(--na-red); }
+html.theme-mission .statusbar .credit { color: var(--na-grey); text-transform: uppercase; letter-spacing: .2em; }
+
+html.theme-mission ::-webkit-scrollbar { width: 9px; height: 9px; }
+html.theme-mission ::-webkit-scrollbar-thumb { background: #1d3a78; border: 2px solid var(--na-navy); }
+html.theme-mission ::-webkit-scrollbar-track { background: var(--na-navy); }
+html.theme-mission .controlbar .btn { letter-spacing: .03em; padding: 0 6px; font-size: 11px; }
+html.theme-mission .controlbar { gap: 4px; }
+html.theme-mission .controlbar input[type=range] { min-width: 40px; }
+html.theme-mission .dvseg button { min-width: 22px; padding: 0 5px; }
+html.theme-mission .card.collapsed > h3 { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }

@@ -87,7 +87,7 @@ if ($('#btnEvFolder')) $('#btnEvFolder').onclick = () => send({ type: 'openPath'
 (function buildRecentMenu() {
   const box = document.querySelector('.urlbox'), inp = $('#url');
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.id = 'recentBtn'; btn.className = 'recent-btn'; btn.title = 'Recent streams'; btn.setAttribute('aria-label', 'Recent streams'); btn.textContent = '▾';
+  btn.type = 'button'; btn.id = 'recentBtn'; btn.className = 'recent-btn'; btn.title = 'Recent streams'; btn.setAttribute('aria-label', 'Recent streams'); setIcon(btn, 'chevron-down');
   inp.after(btn);
   const menu = document.createElement('div');
   menu.id = 'recentMenu'; menu.className = 'recent-menu'; menu.hidden = true; menu.setAttribute('role', 'listbox');

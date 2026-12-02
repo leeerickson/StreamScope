@@ -24,20 +24,43 @@ function dvApply() {
   $('#btnFs').after(seg);
   seg.addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; dv.cfg.video = v; dvSave(); dvApply(); });
 
+  // one time span for every graph (each graph's own menu still works)
+  const ts = document.createElement('div');
+  ts.id = 'dvSpan'; ts.className = 'dvseg'; ts.title = 'Time shown on every graph'; ts.setAttribute('role', 'group'); ts.setAttribute('aria-label', 'Time shown on every graph');
+  ts.innerHTML = '<span class="dvseg-l">Time</span>' + CHART_SPANS.map(v => `<button type="button" data-s="${v}" aria-label="Show ${v / 60} minutes">${v / 60}m</button>`).join('');
+  $('#slotCharts').before(ts);
+  const mark = () => { const sp = Object.values(charts).map(c => c.span); ts.querySelectorAll('button').forEach(b => b.classList.toggle('on', sp.every(x => x === +b.dataset.s))); };
+  ts.addEventListener('click', e => { const v = e.target.dataset && +e.target.dataset.s; if (!v) return; chartsSetSpan(v); mark(); });
+  document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('chart-span')) mark(); });
+  setTimeout(mark, 0);
+
   // Options → Appearance
   const app = $('#pane-options .card');
   const box = document.createElement('div');
   box.innerHTML = `<div class="subhead">Data view</div>
     <label class="opt"><span>Video size</span><select id="dvVideoSel" class="optsel"><option value="s">Small (most data)</option><option value="m">Medium</option><option value="l">Large</option></select></label>
     <label class="opt"><span>Graphs</span><select id="dvGraphs" class="optsel"><option value="column">Narrow column</option><option value="grid">2 × 2</option><option value="off">Hidden</option></select></label>
-    <label class="opt"><span>Compact panels (more rows on screen)</span><input type="checkbox" id="dvCompact"></label>
+    <input type="checkbox" id="dvCompact" hidden>
     <label class="opt"><span>Hide rows that don't apply (n/a)</span><input type="checkbox" id="dvHideNa"></label>`;
   app.insertBefore(box, app.querySelector('.fold-tools'));
+  // Density (both views): Compact is the classic look, Comfortable adds room around figures and panels
+  const den = document.createElement('label');
+  den.className = 'opt'; den.innerHTML = '<span>Density</span><select id="optDensity" class="optsel"><option value="compact">Compact (more on screen)</option><option value="comfortable">Comfortable (more room)</option></select>';
+  const themeRow = $('#themeSel') && $('#themeSel').closest('.opt');
+  if (themeRow) themeRow.after(den); else app.appendChild(den);
+  $('#optDensity').onchange = () => { dv.cfg.compact = $('#optDensity').value === 'compact'; dvSave(); dvApply(); };
+  // metric tooltips on/off
+  const tips = document.createElement('label');
+  tips.className = 'opt'; tips.innerHTML = '<span>Explain figures on hover</span><input type="checkbox" id="optMetricTips">';
+  den.after(tips);
+  // remembered in this interface (like the theme), so it also works with an older app
+  try { $('#optMetricTips').checked = localStorage.getItem('ss-tips') !== '0'; } catch { $('#optMetricTips').checked = true; }
+  $('#optMetricTips').onchange = e => { try { localStorage.setItem('ss-tips', e.target.checked ? '1' : '0'); } catch { } };
   $('#dvVideoSel').onchange = () => { dv.cfg.video = $('#dvVideoSel').value; dvSave(); dvApply(); };
   $('#dvGraphs').onchange = () => { dv.cfg.graphs = $('#dvGraphs').value; dvSave(); dvApply(); };
   $('#dvCompact').onchange = () => { dv.cfg.compact = $('#dvCompact').checked; dvSave(); dvApply(); };
   $('#dvHideNa').onchange = () => { dv.cfg.hideNa = $('#dvHideNa').checked; dvSave(); dvApply(); };
-  const sync = () => { $('#dvVideoSel').value = dv.cfg.video; };
+  const sync = () => { $('#dvVideoSel').value = dv.cfg.video; $('#optDensity').value = dv.cfg.compact ? 'compact' : 'comfortable'; };
   const _apply = dvApply; dvApply = function () { _apply(); sync(); };
 })();
 
@@ -50,4 +73,5 @@ setRow = function (k, text, lvl = '', title) {
 
 const _applyLayoutDv = applyLayout;
 applyLayout = function () { _applyLayoutDv(); dvApply(); };
+window.setDensity = compact => { dv.cfg.compact = !!compact; dvSave(); dvApply(); };
 dvApply();

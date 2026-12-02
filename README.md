@@ -138,9 +138,24 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.14: new look and feel
+
+- Line icons (Lucide) on the buttons instead of emoji and symbols, and bundled fonts (Inter, JetBrains Mono) so Windows
+  and the Mac look the same. Below about 1700 px wide, the secondary top-bar buttons show only their icon.
+- Metric tooltips: hover a tile, gauge, loudness figure or panel row for what it means and its good / warning / bad
+  ranges (Options → Appearance → Explain figures on hover).
+- Graphs: hovering one graph marks the same moment on all of them; drag to zoom every graph into a stretch of time,
+  Live (or double-click) to go back. Data view: Time buttons set every graph's span at once.
+- Command palette: Ctrl+K (or the search button) finds any action, view, setting, theme or recent stream.
+- Theme picker with a preview of every theme (Options → Appearance → Browse…), and a Density setting
+  (Compact, the classic look, or Comfortable).
+- Themes renamed: "NASA" is now Mission control and the Starship console's internal name changed; saved settings
+  carry over.
+- Fix: starting in the Data view no longer stops the Events panel and the Help button from appearing.
+
 ## 1.13: wall display on a second monitor
 
-- ▦ / W opens a full-screen wall display on the second monitor (Windows): gauges, tiles with sparklines, the 30-minute
+- The wall button / W opens a full-screen wall display on the second monitor (Windows): gauges, tiles with sparklines, the 30-minute
   timeline, four graphs, signal path, picture radar, lip-sync dial, alerts and events, uptime, alerts per hour,
   loudness ribbon and quality levels. The main window sends it a snapshot once a second; it follows the theme.
 - At-a-glance displays in the main window (health timeline, sparklines, quality ladder, signal path, picture radar,

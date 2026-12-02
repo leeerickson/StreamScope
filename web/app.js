@@ -93,31 +93,50 @@ const CHART_SPANS = [120, 300, 600, 900, 1800];
 const chartSpans = (() => { try { return JSON.parse(localStorage.getItem('ss-chartspan') || '{}'); } catch { return {}; } })();
 const fmtAgo = s => s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s` : `${s / 60}m`;
 
+// Hovering one graph shows the same moment on all the others (a synced crosshair); drag across a graph to zoom into
+// that stretch of time on every graph, double-click (or pick a time span) to go back to live.
+const chartView = { ago: -1, src: null, zoom: null };      // zoom: { t0, t1 } in absolute sample numbers
+function chartsAll() { return typeof charts !== 'undefined' ? Object.values(charts) : []; }
+function chartsRedraw(except) { chartsAll().forEach(c => { if (c !== except) { c.renderLegend(); c.draw(); } }); }
+
 class Chart {
   constructor(el, { title, unit, series, decimals = 1, fixedMax = 0, fixedMin = 0, minMax = 1, fmtVal }) {
     Object.assign(this, { el, title, unit, series, decimals, fixedMax, fixedMin, minMax });
     this.cap = 1800;                                           // 30 minutes at one point per second
+    this.total = 0;                                            // points ever pushed (absolute sample number of the newest + 1)
     this.span = CHART_SPANS.includes(chartSpans[title]) ? chartSpans[title] : 120;
     this.data = series.map(() => []);
     this.fmtVal = fmtVal || (v => v.toFixed(decimals) + unit);
     el.innerHTML = `<div class="chart-head"><span class="chart-title">${title}</span><span class="legend"></span>
+      <button type="button" class="chart-live" hidden title="Zoomed in: back to live (or double-click the graph)">${icon('refresh-cw')}Live</button>
       <select class="chart-span" title="Time span shown">${CHART_SPANS.map(v => `<option value="${v}"${v === this.span ? ' selected' : ''}>${v / 60} min</option>`).join('')}</select></div>
       <canvas></canvas><div class="tip"></div>`;
     this.canvas = el.querySelector('canvas');
     this.legend = el.querySelector('.legend');
     this.tip = el.querySelector('.tip');
-    const sel = el.querySelector('.chart-span');
-    ['click', 'mousedown', 'pointerdown'].forEach(t => sel.addEventListener(t, e => e.stopPropagation()));   // the title bar collapses the graph
-    sel.addEventListener('change', () => {
-      this.span = +sel.value; chartSpans[title] = this.span;
-      try { localStorage.setItem('ss-chartspan', JSON.stringify(chartSpans)); } catch { }
-      this.hover = -1; this.tip.style.display = 'none'; this.draw();
-    });
-    this.hover = -1;
+    this.liveBtn = el.querySelector('.chart-live');
+    const sel = this.sel = el.querySelector('.chart-span');
+    [sel, this.liveBtn].forEach(x => ['click', 'mousedown', 'pointerdown'].forEach(t => x.addEventListener(t, e => e.stopPropagation())));   // the title bar collapses the graph
+    sel.addEventListener('change', () => { this.setSpan(+sel.value); chartZoom(null); });
+    this.liveBtn.addEventListener('click', () => chartZoom(null));
+    this.hover = -1; this.drag = null;
     this.canvas.addEventListener('mousemove', e => this.onMove(e));
-    this.canvas.addEventListener('mouseleave', () => { this.hover = -1; this.tip.style.display = 'none'; this.draw(); });
+    this.canvas.addEventListener('mouseleave', () => { this.hover = -1; this.tip.style.display = 'none'; if (!this.drag) chartSyncAgo(-1, this); this.draw(); });
+    this.canvas.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      const i = this.indexAt(e.clientX); if (i < 0) return;
+      this.drag = { a: i, b: i };
+      const up = () => { removeEventListener('mouseup', up); this.endDrag(); };
+      addEventListener('mouseup', up);
+    });
+    this.canvas.addEventListener('dblclick', () => chartZoom(null));
     new ResizeObserver(() => this.draw()).observe(this.canvas);
     this.renderLegend();
+  }
+  setSpan(v) {
+    this.span = v; this.sel.value = String(v); chartSpans[this.title] = v;
+    try { localStorage.setItem('ss-chartspan', JSON.stringify(chartSpans)); } catch { }
+    this.hover = -1; this.tip.style.display = 'none'; this.draw();
   }
   color(i) { return cssv(this.series[i].color); }
   push(values) {
@@ -126,23 +145,42 @@ class Chart {
       d.push(v == null || !isFinite(v) ? null : v);
       if (d.length > this.cap) d.shift();
     });
+    this.total++;
     this.renderLegend();
     if (sizeOf(this.canvas).w > 0 && !uiPaused()) this.draw();   // data keeps coming; drawing waits until visible
   }
-  clear() { this.data = this.series.map(() => []); this.renderLegend(); this.draw(); }
+  clear() { this.data = this.series.map(() => []); this.total = 0; chartView.zoom = null; this.renderLegend(); this.draw(); }
+  /** The stretch shown: last index L and the number of points cnt (live: the newest `span` points). */
+  view(n) {
+    const z = chartView.zoom;
+    if (z) {
+      const base = this.total - n, i0 = Math.max(0, z.t0 - base), i1 = Math.min(n - 1, z.t1 - base);
+      if (i1 - i0 >= 2) return { L: i1, cnt: i1 - i0 + 1 };
+    }
+    return { L: n - 1, cnt: this.span };
+  }
+  /** Index shown at the synced moment (the graph being hovered, or another one). */
+  syncIndex(n) {
+    if (chartView.ago < 0) return -1;
+    const i = n - 1 - chartView.ago, { L, cnt } = this.view(n);
+    return i >= L - cnt + 1 && i <= L && i >= 0 ? i : -1;
+  }
   renderLegend() {
+    const n = this.data[0].length, si = chartView.src && chartView.src !== this ? this.syncIndex(n) : -1;
     const html = this.series.map((s, i) => {
-      const d = this.data[i], last = d.length ? d[d.length - 1] : null;
-      return `<span><i style="background:${this.color(i)}"></i>${s.name} ${last == null ? '—' : this.fmtVal(last)}</span>`;
+      const d = this.data[i], v = si >= 0 ? d[si] : d.length ? d[d.length - 1] : null;
+      return `<span><i style="background:${this.color(i)}"></i>${s.name} ${v == null ? '—' : this.fmtVal(v)}</span>`;
     }).join('');
     if (html !== this._legend) { this._legend = html; this.legend.innerHTML = html; }
+    const z = !!chartView.zoom;
+    if (this.liveBtn.hidden === z) this.liveBtn.hidden = !z;
   }
   /** Index of the first point inside the chosen span. */
   first(n) { return Math.max(0, n - this.span); }
   scaleMax() {
     if (this.fixedMax || this.fixedMin) return this.fixedMax;
     let m = this.minMax;
-    for (const d of this.data) for (let i = this.first(d.length); i < d.length; i++) { const v = d[i]; if (v != null && v > m) m = v; }
+    for (const d of this.data) { const { L, cnt } = this.view(d.length); for (let i = Math.max(0, L - cnt + 1); i <= L; i++) { const v = d[i]; if (v != null && v > m) m = v; } }
     m *= 1.1;
     const e = Math.pow(10, Math.floor(Math.log10(m))), f = m / e;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
@@ -160,12 +198,11 @@ class Chart {
     const x = c.getContext('2d');
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.clearRect(0, 0, g.w, g.h);
-    const css = { getPropertyValue: cssv };
     const pw = g.w - g.l - g.rt, ph = g.h - g.t - g.b, max = this.scaleMax(), min = this.fixedMin;
     // grid + y labels
-    setFont(x, '10px ' + css.getPropertyValue('--font'));
-    x.fillStyle = css.getPropertyValue('--text-muted');
-    x.strokeStyle = css.getPropertyValue('--grid');
+    setFont(x, '10px ' + cssv('--font'));
+    x.fillStyle = cssv('--text-muted');
+    x.strokeStyle = cssv('--grid');
     x.lineWidth = 1;
     x.textAlign = 'right'; x.textBaseline = 'middle';
     for (let i = 0; i <= 2; i++) {
@@ -174,30 +211,38 @@ class Chart {
       const v = max - (max - min) * i / 2;
       x.fillText(Number.isInteger(v) ? v : +v.toFixed(v >= 100 ? 0 : 1), g.l - 6, y);
     }
+    const n = this.data[0].length, { L, cnt } = this.view(n), F = L - cnt + 1;
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    const span = this.span;
-    [['−' + fmtAgo(span), 0], ['−' + fmtAgo(span / 2), .5], ['now', 1]].forEach(([t, f]) =>
+    const agoL = n - 1 - F, agoR = Math.max(0, n - 1 - L), lab = a => a <= 0 ? 'now' : '−' + fmtAgo(Math.round(a));
+    if (chartView.zoom) [[lab(agoL), 0], [lab((agoL + agoR) / 2), .5], [lab(agoR), 1]].forEach(([t, f]) =>
+      x.fillText(t, Math.min(g.w - 18, Math.max(g.l + 18, g.l + pw * f)), g.h - 3));
+    else [['−' + fmtAgo(cnt), 0], ['−' + fmtAgo(cnt / 2), .5], ['now', 1]].forEach(([t, f]) =>
       x.fillText(t, Math.min(g.w - 14, Math.max(g.l + 14, g.l + pw * f)), g.h - 3));
-    const step = pw / (span - 1);
-    const px = (i, n) => g.l + pw - (n - 1 - i) * step;
+    const step = pw / (cnt - 1);
+    const px = i => g.l + pw - (L - i) * step;
     const py = v => g.t + ph - (Math.max(min, Math.min(v, max)) - min) / (max - min) * ph;
+    // drag selection
+    if (this.drag && this.drag.a !== this.drag.b) {
+      const a = px(Math.min(this.drag.a, this.drag.b)), b = px(Math.max(this.drag.a, this.drag.b));
+      x.fillStyle = cssv('--accent'); x.globalAlpha = .18; x.fillRect(a, g.t, b - a, ph); x.globalAlpha = 1;
+    }
     this.data.forEach((d, si) => {
-      const n = d.length; if (n < 2) return;
+      if (d.length < 2) return;
       const col = this.color(si);
-      x.strokeStyle = col; x.lineWidth = span > 300 ? 1.5 : 2; x.lineJoin = 'round';
+      x.strokeStyle = col; x.lineWidth = cnt > 300 ? 1.5 : 2; x.lineJoin = 'round';
       x.beginPath(); let pen = false;
-      const f0 = this.first(n);
+      const f0 = Math.max(0, F);
       if (step >= 1) {
-        for (let i = f0; i < n; i++) {
+        for (let i = f0; i <= L; i++) {
           const v = d[i];
           if (v == null) { pen = false; continue; }
-          pen ? x.lineTo(px(i, n), py(v)) : x.moveTo(px(i, n), py(v)); pen = true;
+          pen ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)); pen = true;
         }
       } else {
         // more points than pixels: one column per pixel, drawn from its highest to its lowest value, so spikes and dips stay visible
         const per = 1 / step;
-        for (let b = 0; b * per < n - f0; b++) {
-          const a = n - 1 - Math.floor((b + 1) * per) + 1, z = n - 1 - Math.floor(b * per);
+        for (let b = 0; b * per < L + 1 - f0; b++) {
+          const a = L - Math.floor((b + 1) * per) + 1, z = L - Math.floor(b * per);
           let lo = Infinity, hi = -Infinity;
           for (let i = Math.max(f0, a); i <= z; i++) { const v = d[i]; if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; } }
           if (hi === -Infinity) { pen = false; continue; }
@@ -208,28 +253,43 @@ class Chart {
       }
       x.stroke();
     });
-    // crosshair
-    const n = this.data[0].length;
-    if (this.hover >= this.first(n) && this.hover < n) {
-      const hx = px(this.hover, n);
-      x.strokeStyle = css.getPropertyValue('--text-muted'); x.lineWidth = 1;
+    // crosshair: this graph's own hover, or the moment hovered on another graph
+    const hi = this.hover >= F && this.hover <= L ? this.hover : this.syncIndex(n);
+    if (hi >= 0 && hi < n) {
+      const hx = px(hi), mine = hi === this.hover;
+      x.strokeStyle = cssv('--text-muted'); x.lineWidth = 1;
+      if (!mine) x.setLineDash([3, 3]);
       x.beginPath(); x.moveTo(hx + .5, g.t); x.lineTo(hx + .5, g.t + ph); x.stroke();
+      x.setLineDash([]);
       this.data.forEach((d, si) => {
-        const v = d[this.hover]; if (v == null) return;
+        const v = d[hi]; if (v == null) return;
         x.fillStyle = this.color(si);
-        x.strokeStyle = css.getPropertyValue('--surface-2'); x.lineWidth = 2;
-        x.beginPath(); x.arc(hx, py(v), 4, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.strokeStyle = cssv('--surface-2'); x.lineWidth = 2;
+        x.beginPath(); x.arc(hx, py(v), mine ? 4 : 3, 0, Math.PI * 2); x.fill(); x.stroke();
       });
     }
   }
+  indexAt(clientX) {
+    const n = this.data[0].length; if (!n) return -1;
+    const g = this.geom(), r = this.canvas.getBoundingClientRect(), { L, cnt } = this.view(n);
+    const step = (g.w - g.l - g.rt) / (cnt - 1);
+    const i = Math.round(L - (g.w - g.rt - (clientX - r.left)) / step);
+    return i < Math.max(0, L - cnt + 1) || i > L ? -1 : i;
+  }
+  endDrag() {
+    const d = this.drag; this.drag = null;
+    if (!d) return;
+    const a = Math.min(d.a, d.b), b = Math.max(d.a, d.b), n = this.data[0].length, base = this.total - n;
+    if (b - a >= 4) chartZoom({ t0: base + a, t1: base + b }); else this.draw();
+  }
   onMove(e) {
     const n = this.data[0].length; if (!n) return;
-    const g = this.geom(), r = this.canvas.getBoundingClientRect();
-    const step = (g.w - g.l - g.rt) / (this.span - 1);
-    const i = Math.round(n - 1 - (g.w - g.rt - (e.clientX - r.left)) / step);
-    if (i < this.first(n) || i >= n) { this.hover = -1; this.tip.style.display = 'none'; this.draw(); return; }
+    const i = this.indexAt(e.clientX);
+    if (this.drag && i >= 0) this.drag.b = i;
+    if (i < 0) { this.hover = -1; this.tip.style.display = 'none'; chartSyncAgo(-1, this); this.draw(); return; }
     this.hover = i;
     const ago = n - 1 - i;
+    chartSyncAgo(ago, this);
     this.tip.innerHTML = `<div style="color:var(--text-muted);margin-bottom:2px">${ago ? fmtAgo(ago) + ' ago' : 'now'}</div>` +
       this.series.map((s, si) => {
         const v = this.data[si][i];
@@ -244,6 +304,18 @@ class Chart {
     this.draw();
   }
 }
+function chartSyncAgo(ago, src) {
+  if (chartView.ago === ago && chartView.src === src) return;
+  chartView.ago = ago; chartView.src = ago < 0 ? null : src;
+  chartsRedraw(src);
+}
+function chartZoom(z) {
+  chartView.zoom = z;
+  chartsAll().forEach(c => { c.hover = -1; c.tip.style.display = 'none'; });
+  chartsRedraw();
+}
+/** Data view: one time span for every graph. */
+function chartsSetSpan(v) { chartView.zoom = null; chartsAll().forEach(c => c.setSpan(v)); chartsRedraw(); }
 
 // ============================================================ metrics engine
 class Metrics {
@@ -565,7 +637,7 @@ function togglePause() {
   metrics.noFrame = 0;
   if (st.mode !== 'vlc') st.paused ? curVideo().pause() : curVideo().play().catch(() => { });
   else send({ type: 'vlcPause' });
-  $('#btnPause').textContent = st.paused ? '▶' : '❚❚';
+  setIcon($('#btnPause'), st.paused ? 'play' : 'pause');
 }
 
 function showStageMsg(text) {
@@ -1338,7 +1410,7 @@ function render() {
     arc.style.stroke = m.score >= 75 ? 'var(--good)' : m.score >= 55 ? 'var(--warning)' : 'var(--critical)';
     $('#scoreLabel').textContent = m.label;
   }
-  $('#scoreState').textContent = active && m.inStall ? '⚠ Stalled / buffering' : (active ? stateText : 'Not connected');
+  $('#scoreState').textContent = active && m.inStall ? 'Stalled / buffering' : (active ? stateText : 'Not connected');
 
   // KPIs
   const v = s && s.video;
@@ -1483,7 +1555,7 @@ function render() {
 
   $('#status').textContent = active ? `${stateText} · ${st.url}` : st.url && st.userStopped ? 'Stopped' : 'Idle — paste a stream URL and press Enter';
   $('#statusRight').textContent = s ? `${fmt.bps(s.netBps)} · ${v ? s.fpsShown.toFixed(0) + ' fps · ' : ''}health ${m.score ?? '—'}` : '';
-  $('#btnPause').textContent = st.paused ? '▶' : '❚❚';
+  setIcon($('#btnPause'), st.paused ? 'play' : 'pause');
 }
 const engName = e => ({ hls: 'HLS', vlc: 'VLC', whep: 'WebRTC', ffmpeg: 'FFmpeg' })[e] || e;
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -1565,6 +1637,7 @@ function applySettingsToUi() {
   $('#optSilence').value = s.silenceDb ?? -60;
   $('#optVlcMeters').checked = s.vlcAudioMeters !== false;
   let savedTheme = s.theme; try { savedTheme = localStorage.getItem('ss-theme') || s.theme; } catch { }
+  savedTheme = ({ lcars: 'starship', nasa: 'mission' })[savedTheme] || savedTheme;
   applyTheme(savedTheme, false);
   $('#optLowLat').checked = !!s.hlsLowLatency;
   $('#optBrowserMeters').checked = s.browserMeters !== false;
@@ -1583,7 +1656,7 @@ function applySettingsToUi() {
   $('#srtKey').value = String(srt.keyLength || 0);
   $('#srtStreamId').value = srt.streamId || '';
   $('#volume').value = s.volume;
-  $('#btnMute').textContent = s.muted ? '🔇' : '🔊';
+  setIcon($('#btnMute'), s.muted ? 'volume-x' : 'volume-2');
   renderRecent();
   if (!$('#url').value && s.recentUrls.length) $('#url').value = s.recentUrls[0];
   updateBadge();
@@ -1687,8 +1760,8 @@ $('#btnSnap').onclick = snapshot;
 $('#btnRec').onclick = () => send({ type: st.recording ? 'csvStop' : 'csvStart' });
 $('#btnCopy').onclick = () => { send({ type: 'clipboard', text: report() }); log('Report copied to clipboard'); };
 $('#btnFs').onclick = () => setFullscreen(!st.fs);
-$('#btnMute').onclick = () => { st.settings.muted = !st.settings.muted; $('#btnMute').textContent = st.settings.muted ? '🔇' : '🔊'; applyVolume(); saveSettings(); };
-$('#volume').oninput = e => { st.settings.volume = +e.target.value; st.settings.muted = false; $('#btnMute').textContent = '🔊'; applyVolume(); };
+$('#btnMute').onclick = () => { st.settings.muted = !st.settings.muted; setIcon($('#btnMute'), st.settings.muted ? 'volume-x' : 'volume-2'); applyVolume(); saveSettings(); };
+$('#volume').oninput = e => { st.settings.volume = +e.target.value; st.settings.muted = false; setIcon($('#btnMute'), 'volume-2'); applyVolume(); };
 $('#volume').onchange = saveSettings;
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); play(); } });
 $('#url').addEventListener('input', updateBadge);
@@ -1730,7 +1803,9 @@ $('#btnSaveTranscript').onclick = () => {
 };
 // ---- theme (remembered locally, so it works even with an exe that doesn't store it) ----
 function applyTheme(name, save = true) {
-  const THEMES = ['lcars', 'cockpit', 'nasa', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack', 'crimson', 'launch', 'orbitaldark'];
+  const RENAMED = { lcars: 'starship', nasa: 'mission' };       // 1.14 renames; saved settings keep working
+  if (RENAMED[name]) name = RENAMED[name];
+  const THEMES = ['starship', 'cockpit', 'mission', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack', 'crimson', 'launch', 'orbitaldark'];
   const theme = THEMES.includes(name) ? name : 'standard';
   THEMES.forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;
@@ -2034,7 +2109,7 @@ function applyLayout() {
   const data = st.settings.layout !== 'video';
   document.body.classList.toggle('dash', data);
   document.body.classList.remove('drawer');
-  $('#btnLayout').textContent = data ? 'Video view' : 'Data view';
+  $('#btnLayout').textContent = data ? 'Video view' : 'Data view'; setIcon($('#btnLayout'), data ? 'video' : 'gauge');
   $('#btnLayout').title = data ? 'Switch to a large video with a tabbed side panel' : 'Switch to a small video with all data visible';
   if (data) {
     moveTo(document.querySelector('.health-row'), $('#slotHealth'));   // Stream health + Picture quality

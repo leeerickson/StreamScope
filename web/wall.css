@@ -1,3 +1,5 @@
+@font-face { font-family: "Inter"; src: url("font-inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("font-jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 /* Wall display (second monitor): big figures, graphs and charts. Uses the same colour variables as the main window, so
    the themes (loaded after this file) restyle it too. */
 :root {
@@ -6,7 +8,7 @@
   --text-primary: #f0efec; --text: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8d8c84;
   --accent: #3987e5; --series-1: #3987e5; --series-2: #d95926; --grid: #2e2e2b;
   --good: #0ca30c; --warning: #fab219; --critical: #d03b3b; --radius: 8px;
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

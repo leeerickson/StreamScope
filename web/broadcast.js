@@ -157,7 +157,7 @@ if (document.body.classList.contains('dash')) applyLayout();
 // ============================================================ Help (built-in guide)
 (function buildHelp() {
   const b = document.createElement('button');
-  b.id = 'btnHelp'; b.className = 'btn ghost'; b.textContent = 'Help'; b.title = 'How to use StreamScope, and what every number means';
+  b.id = 'btnHelp'; b.className = 'btn ghost'; b.textContent = 'Help'; setIcon(b, 'info'); b.title = 'How to use StreamScope, and what every number means';
   $('#btnLayout').after(b);
   const ov = document.createElement('div');
   ov.id = 'helpOverlay'; ov.className = 'help-overlay'; ov.hidden = true;

@@ -61,7 +61,7 @@ const vizLvlColor = (l, c) => l === 3 ? c.critical : l === 2 ? c.warning : l ===
     <div class="viz-actions"><button class="btn ghost small" id="btnDaySum">Day summary</button></div>`);
   // 10. wall mode button
   const wb = document.createElement('button');
-  wb.id = 'btnWall'; wb.className = 'btn ghost'; wb.textContent = '▦';
+  wb.id = 'btnWall'; wb.className = 'btn ghost'; setIcon(wb, 'monitor-up'); wb.setAttribute('aria-label', 'Wall display');
   wb.title = 'Wall display: the figures, graphs and charts full screen on your second monitor (W). With one monitor, or on the Mac, the key figures fill this window instead.';
   (document.getElementById('btnKiosk') || document.getElementById('btnLayout')).after(wb);
   wb.onclick = () => vizWallToggle();
@@ -457,7 +457,7 @@ document.addEventListener('keydown', e => { const b = document.getElementById('v
 
 // ------------------------------------------------------------ wall display on a second monitor (Windows app 1.13+)
 // The app opens a second window (wall.html) on the other screen; this page sends it a snapshot of everything once a
-// second. Without that support (Mac, older app), the ▦ button shows wall mode inside this window instead.
+// second. Without that support (Mac, older app), the wall button shows wall mode inside this window instead.
 const VW = { open: false, asked: 0, timer: null, screen: '' };
 function vizWallToggle() {
   if (document.body.classList.contains('wall')) { vizWall(false); return; }
@@ -510,7 +510,7 @@ function vizWallSend() {
   const anchor = document.getElementById('optAlertSort'), row = anchor && anchor.closest('label.opt');
   if (!row) { if (tries < 40) setTimeout(() => vizWallSetting(tries + 1), 250); return; }   // the Appearance options are built a moment later
   row.insertAdjacentHTML('afterend', `<label class="opt" id="optWallRow"><span>Wall display monitor</span>
-    <span class="opt-pair"><select class="optsel" id="optWallScreen" title="Which monitor the wall display (▦ / W) opens on"><option value="auto">Automatic (the other monitor)</option></select>
+    <span class="opt-pair"><select class="optsel" id="optWallScreen" title="Which monitor the wall display (wall button / W) opens on"><option value="auto">Automatic (the other monitor)</option></select>
     <button class="btn ghost small" id="btnIdentify" title="Show each monitor's number on that monitor for 3 seconds">Identify</button></span></label>`);
   const sel = document.getElementById('optWallScreen');
   sel.onchange = () => { pro.cfg.wallScreen = sel.value; proSave(); if (VW.open) { send({ type: 'wallWindow', on: false }); setTimeout(() => send({ type: 'wallWindow', on: true, screen: sel.value }), 400); } };

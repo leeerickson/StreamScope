@@ -1,5 +1,5 @@
 'use strict';
-// NASA theme: shows NASA's Astronomy Picture of the Day (api.nasa.gov, public open API) in the video area while no
+// Mission control theme: shows NASA's Astronomy Picture of the Day (api.nasa.gov, public open API) in the video area while no
 // stream is playing, with its title, date and credit. Fetched at most once a day and cached; fails quietly offline.
 
 const apod = { data: null, el: null, loading: false };
@@ -47,13 +47,13 @@ function apodRender() {
 // visible only with the NASA theme and while nothing plays
 function apodShow() {
   const stage = $('#stage'); if (!stage) return;
-  const on = document.documentElement.classList.contains('theme-nasa') && !!apod.data && (!st.mode || st.userStopped);
+  const on = document.documentElement.classList.contains('theme-mission') && !!apod.data && (!st.mode || st.userStopped);
   stage.classList.toggle('has-apod', on);
   if (apod.el) apod.el.hidden = !on;
 }
 
-new MutationObserver(() => { if (document.documentElement.classList.contains('theme-nasa')) apodLoad(); apodShow(); })
+new MutationObserver(() => { if (document.documentElement.classList.contains('theme-mission')) apodLoad(); apodShow(); })
   .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 setInterval(apodShow, 1000);
-setInterval(() => { if (document.documentElement.classList.contains('theme-nasa')) apodLoad(); }, 3 * 3600e3);
-if (document.documentElement.classList.contains('theme-nasa')) apodLoad();
+setInterval(() => { if (document.documentElement.classList.contains('theme-mission')) apodLoad(); }, 3 * 3600e3);
+if (document.documentElement.classList.contains('theme-mission')) apodLoad();

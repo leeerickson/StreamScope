@@ -10,7 +10,7 @@ const mvSave = () => { try { localStorage.setItem('ss-mv', JSON.stringify(mv.til
 
 function mvBuild() {
   const btn = document.createElement('button');
-  btn.id = 'btnMulti'; btn.className = 'btn ghost'; btn.textContent = 'Multiview'; btn.title = 'Watch up to 9 streams side by side';
+  btn.id = 'btnMulti'; btn.className = 'btn ghost'; btn.textContent = 'Multiview'; setIcon(btn, 'layout-grid'); btn.title = 'Watch up to 9 streams side by side';
   $('#btnLayout').before(btn);
   btn.onclick = () => mvToggle();
 
@@ -22,7 +22,7 @@ function mvBuild() {
       <button id="mvSaveLayout" class="btn ghost small" title="Save the tile count and streams under a name">Save as…</button>
       <button id="mvDelLayout" class="btn ghost small" title="Delete the selected layout">Delete</button>
       <button id="mvPlayAll" class="btn small">Play all</button><button id="mvStopAll" class="btn ghost small">Stop all</button>
-      <span class="spacer"></span><span class="muted mv-hint">Click 🔈 to listen to a tile · ⤢ opens it in the main player</span>
+      <span class="spacer"></span><span class="muted mv-hint">Click the speaker to listen to a tile · the arrows open it in the main player</span>
       <button id="mvClose" class="btn ghost small">Close</button></div>
     <div id="mvGrid" class="mv-grid"></div>`;
   document.querySelector('.layout').after(wrap);
@@ -71,7 +71,7 @@ function mvTile(i) {
       <button class="btn small mv-play">Play</button><button class="btn ghost small mv-stop">Stop</button></div>
     <div class="mv-stage"><video playsinline muted></video><div class="mv-msg">Empty</div>
       <canvas class="mv-meter"></canvas>
-      <div class="mv-tools"><button class="btn icon mv-listen" title="Listen to this tile">🔈</button><button class="btn icon mv-main" title="Open in the main player">⤢</button></div></div>
+      <div class="mv-tools"><button class="btn icon mv-listen" title="Listen to this tile" aria-label="Listen to this tile">${icon('volume-1')}</button><button class="btn icon mv-main" title="Open in the main player" aria-label="Open in the main player">${icon('maximize-2')}</button></div></div>
     <div class="mv-stats"><span class="mv-eng">—</span><span class="mv-br">—</span><span class="mv-fps">—</span><span class="mv-drop">—</span><span class="mv-lufs" title="Short-term loudness (3 s, LUFS)">—</span><span class="mv-alert"></span></div>`;
   $('#mvGrid').appendChild(el);
   const t = { i, id: 'tile' + (i + 1), el, input: el.querySelector('input'), video: el.querySelector('video'), msg: el.querySelector('.mv-msg'),
@@ -283,7 +283,7 @@ async function mvLoudness(t) {
 }
 function mvListen(i) {
   mv.listen = i;
-  mv.tiles.forEach((t, k) => { t.video.muted = k !== i; t.el.querySelector('.mv-listen').textContent = k === i ? '🔊' : '🔈'; t.el.classList.toggle('listening', k === i); });
+  mv.tiles.forEach((t, k) => { t.video.muted = k !== i; setIcon(t.el.querySelector('.mv-listen'), k === i ? 'volume-2' : 'volume-1'); t.el.classList.toggle('listening', k === i); });
   if (i >= 0 && st.mode && !st.userStopped && !st.settings.muted) log('Tip: mute the main player to hear only the multiview tile', '');
 }
 
