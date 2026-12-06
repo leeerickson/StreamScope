@@ -261,6 +261,7 @@ public sealed class MainForm : Form
                     Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null, appVersion = Application.ProductVersion.Split('+')[0], ui = _uiSource });
                     PostFolder();
                     Post(new { type = "startup", watch = Program.WatchMode && firstLoad, autostart = AutoStartOn(), version = Updater.CurrentVersion, computer = Environment.MachineName });
+                    PostLicense();
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
@@ -297,6 +298,7 @@ public sealed class MainForm : Form
                 case "updCheck": await UpdCheck((string)m["manifest"], (bool?)m["quiet"] ?? false); break;
                 case "updInstall": await UpdInstall((string)m["manifest"], (bool?)m["allowUnsigned"] ?? false); break;
                 case "showWindow": ShowFromTray(); break;
+                case "register": OpenRegister(); break;
                 case "recStop": RecStop(null); break;
                 case "recChunk": RecChunk((string)m["data"]); break;
                 case "perf":
@@ -1167,12 +1169,25 @@ public sealed class MainForm : Form
         _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "StreamScope", Visible = true };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Show StreamScope", null, (_, _) => ShowFromTray());
+        menu.Items.Add("Register StreamScope…", null, (_, _) => { ShowFromTray(); OpenRegister(); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => { _exiting = true; ShowFromTray(); Close(); });
         _tray.ContextMenuStrip = menu;
         _tray.BalloonTipClicked += (_, _) => ShowFromTray();
         _tray.DoubleClick += (_, _) => ShowFromTray();
     }
+    // ---- registration (Licensing.cs / LicenseDialog.cs)
+    private void OpenRegister()
+    {
+        using (var d = new LicenseDialog(License.Current)) d.ShowDialog(this);
+        PostLicense();
+    }
+    private void PostLicense()
+    {
+        var st = License.Current.Status();
+        Post(new { type = "license", state = st.State, licensed = st.Licensed, daysLeft = st.DaysLeft, email = st.Email, tier = st.TierName, message = st.Message });
+    }
+
     private void ShowFromTray()
     {
         Show(); ShowInTaskbar = true;

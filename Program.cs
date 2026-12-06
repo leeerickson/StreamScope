@@ -50,6 +50,10 @@ internal static class Program
         };
         TaskScheduler.UnobservedTaskException += (_, e) => { Diagnostics.Write("Unobserved task exception: " + e.Exception); e.SetObserved(); };
 
+        // 30-day trial, then a registration code from streamingidiot.com (Licensing.cs). Unattended --watch starts
+        // skip the trial reminder; once the trial is over the Register window must be answered.
+        if (!LicenseDialog.Enforce(quietTrial: args.Any(a => a.Equals("--watch", StringComparison.OrdinalIgnoreCase)))) return;
+
         string vlcDir;
         try
         {

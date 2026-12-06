@@ -32,7 +32,11 @@ const uaSave = () => { try { localStorage.setItem('ss-ua', JSON.stringify(ua.cfg
     <div class="opt"><span id="uaUpdState">Version —</span><span class="fold-tools" style="margin:0"><button id="uaUpdCheck" class="btn small">Check now</button><button id="uaUpdInstall" class="btn primary small" hidden>Install</button></span></div>
     <label class="opt"><span>Check for updates once a day</span><input type="checkbox" id="uaUpdAuto"></label>
     <label class="opt"><span>Update source (blank = GitHub releases)</span><input type="text" id="uaUpdManifest" spellcheck="false" placeholder="https://…/streamscope.json"></label>
-    <p class="hint">Updates install only if Windows confirms they're signed by the same publisher as this copy of StreamScope. StreamScope restarts to finish.</p>`;
+    <p class="hint">Updates install only if Windows confirms they're signed by the same publisher as this copy of StreamScope. StreamScope restarts to finish.</p>
+    <div id="uaLicWrap" hidden>
+      <div class="subhead">Registration</div>
+      <div class="opt"><span id="uaLicState">—</span><span class="fold-tools" style="margin:0"><button id="uaLicBtn" class="btn small">Register…</button></span></div>
+    </div>`;
   const files = [...opts.querySelectorAll('.card')].find(c => /Files/.test(c.querySelector('h3').textContent));
   opts.insertBefore(card, files ? files.nextSibling : null);
   const c = ua.cfg;
@@ -46,6 +50,7 @@ const uaSave = () => { try { localStorage.setItem('ss-ua', JSON.stringify(ua.cfg
   $('#uaPin').value = c.remotePin; $('#uaPin').onchange = () => { c.remotePin = $('#uaPin').value.trim(); uaSave(); if (c.remote) sendRemote(); };
   $('#uaUpdManifest').value = c.updManifest; $('#uaUpdManifest').onchange = () => { c.updManifest = $('#uaUpdManifest').value.trim(); uaSave(); };
   $('#uaUpdCheck').onclick = () => { $('#uaUpdState').textContent = 'Checking…'; send({ type: 'updCheck', manifest: c.updManifest, quiet: false }); };
+  $('#uaLicBtn').onclick = () => send({ type: 'register' });
   $('#uaUpdInstall').onclick = () => { $('#uaUpdInstall').disabled = true; $('#uaUpdState').textContent = 'Downloading…'; send({ type: 'updInstall', manifest: c.updManifest, allowUnsigned: !!c.updUnsigned }); };
 })();
 function sendTray() { send({ type: 'tray', minimize: !!ua.cfg.minToTray, close: !!ua.cfg.closeToTray }); }
@@ -62,6 +67,12 @@ if (host) host.addEventListener('message', e => {
       if (ua.cfg.remote) sendRemote();
       if (m.watch) startWatchList();
       if (ua.cfg.updAuto && Date.now() - (ua.cfg.updLast || 0) > 20 * 3600e3) { ua.cfg.updLast = Date.now(); uaSave(); setTimeout(() => send({ type: 'updCheck', manifest: ua.cfg.updManifest, quiet: true }), 15000); }
+      break;
+    case 'license':   // sent by the Windows host only; the Mac build never shows this section
+      $('#uaLicWrap').hidden = false;
+      $('#uaLicState').textContent = m.message || '';
+      $('#uaLicBtn').textContent = m.licensed ? 'Details…' : 'Register…';
+      $('#uaLicBtn').classList.toggle('primary', !m.licensed);
       break;
     case 'autostartState': $('#uaAuto').checked = ua.cfg.autostart = !!m.on; uaSave(); break;
     case 'remoteViewers': ua.viewers = !!m.active; break;   // the next status update (every few seconds) includes pictures
