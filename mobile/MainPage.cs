@@ -1,0 +1,395 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using LibVLCSharp.Shared;
+using LibVLCSharp.MAUI;
+
+namespace StreamScope;
+
+/// <summary>
+/// The phone host. The StreamScope web interface runs in a HybridWebView and talks to this page with the same JSON
+/// messages it sends the desktop hosts (web/mobile-bridge.js gives it the window.chrome.webview shape). VLC draws its
+/// picture in a native view laid over the web view at the rectangle the page reports (videoRect), as on Windows.
+/// </summary>
+public sealed class MainPage : ContentPage
+{
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+    private readonly HybridWebView _web;
+    private readonly AbsoluteLayout _overlay;
+    private readonly VideoView _video;
+    private readonly AppSettings _settings = AppSettings.Load();
+    private bool _webReady, _initSent;
+
+    private LibVLC _libVlc;
+    private MediaPlayer _player;
+    private Media _media;
+    private MediaStats _prev;
+    private bool _havePrev;
+    private float _bufferPct = 100;
+    private DateTime _lastTick;
+    private NetProbe _probe;
+    private IDispatcherTimer _vlcTimer;
+    private bool _wantCaptions;
+    private int _wLate, _wPcrLate, _wDisc;
+    private Task _stopTask = Task.CompletedTask;
+
+    private StreamWriter _csv;
+    private string _csvPath;
+
+    public MainPage()
+    {
+        Diagnostics.Start();
+        BackgroundColor = Color.FromArgb("#23213D");
+        _web = new HybridWebView { HybridRoot = "web", DefaultFile = "index.html" };
+        _web.RawMessageReceived += (_, e) => OnWebMessage(e.Message);
+        _video = new VideoView { IsVisible = false, InputTransparent = true, BackgroundColor = Colors.Black };
+        _overlay = new AbsoluteLayout { InputTransparent = true, CascadeInputTransparent = true };
+        _overlay.Children.Add(_video);
+        var grid = new Grid();
+        grid.Children.Add(_web);
+        grid.Children.Add(_overlay);
+        Content = grid;
+        // keep the page clear of the status bar and the home indicator
+        Padding = new Thickness(0);
+    }
+
+    // ================================================================= page bridge
+    private void Post(object msg)
+    {
+        if (!_webReady) return;
+        string json = JsonSerializer.Serialize(msg, JsonWeb);
+        MainThread.BeginInvokeOnMainThread(() => { try { _web.SendRawMessage(json); } catch { } });
+    }
+    private void PostEvent(string ev) => Post(new { type = "vlcEvent", ev });
+    private void PageLog(string msg, string kind = "")
+    {
+        Diagnostics.Write($"[app{(kind == "" ? "" : " " + kind)}] {msg}");
+        Post(new { type = "log", msg, kind });
+    }
+
+    private async void OnWebMessage(string json)
+    {
+        JsonNode m;
+        try { m = JsonNode.Parse(json); } catch { return; }
+        if (m == null) return;
+        string type = (string)m["type"];
+        try
+        {
+            switch (type)
+            {
+                case "ready":
+                    bool firstLoad = !_initSent;
+                    _webReady = true; _initSent = true;
+                    Post(new { type = "init", settings = _settings, url = (string)null, appVersion = MobileInfo.AppVersion, ui = "built-in", platform = "mobile" });
+                    Post(new { type = "outFolder", root = OutRoot, isDefault = true, current = OutRoot });
+                    Post(new { type = "startup", watch = false, autostart = false, version = MobileInfo.AppVersion, computer = DeviceInfo.Current.Name });
+                    if (firstLoad) PageLog($"StreamScope {MobileInfo.AppVersion} for {MobileInfo.Platform} · {DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}, {MobileInfo.Platform} {DeviceInfo.Current.VersionString}");
+                    break;
+                case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
+                case "state": Diagnostics.SetState((string)m["action"], (string)m["engine"], false); break;
+                case "saveSettings":
+                    var s = m["settings"].Deserialize<AppSettings>(JsonWeb);
+                    if (s != null)
+                    {
+                        if (m["settings"]?["sessionName"] == null) s.SessionName = _settings.SessionName;
+                        if (m["settings"]?["sessionSubfolders"] == null) s.SessionSubfolders = _settings.SessionSubfolders;
+                        s.OutputFolder = "";
+                        _settings.CopyFrom(s); _settings.Save();
+                    }
+                    break;
+                case "session":
+                    _settings.SessionName = ((string)m["name"] ?? "").Trim();
+                    if (m["subfolders"] != null) _settings.SessionSubfolders = (bool?)m["subfolders"] ?? true;
+                    _settings.Save();
+                    break;
+                case "vlcPlay":
+                    _wantCaptions = (bool?)m["captions"] ?? false;
+                    VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, (bool?)m["hw"] ?? true, m["srt"]);
+                    break;
+                case "vlcStop": VlcStop(); break;
+                case "vlcPause": _player?.Pause(); break;
+                case "volume": if (_player != null) _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
+                case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(); break;
+                case "videoRect": PlaceVideo(m); break;
+                case "osd": break;
+                case "ffPlay":
+                    PageLog("The FFmpeg engine isn't in the phone version yet; StreamScope plays this stream with VLC instead", "warn");
+                    Post(new { type = "ffUnavailable", id = (string)m["id"] ?? "main" });
+                    break;
+                case "ffStop": break;
+                case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
+                case "notify": PageLog(((string)m["title"] ?? "") + ": " + ((string)m["text"] ?? ""), (string)m["level"] == "bad" ? "err" : "warn"); break;
+                case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
+                case "clipboard": await Clipboard.Default.SetTextAsync((string)m["text"] ?? ""); break;
+                case "snapshot": await Snapshot((string)m["dataUrl"]); break;
+                case "saveText": await SaveText((string)m["prefix"] ?? "text", (string)m["text"] ?? "", (string)m["ext"] ?? "txt", (bool?)m["open"] ?? false); break;
+                case "openPath": await ShareFile((string)m["path"]); break;
+                case "csvStart": CsvStart(); break;
+                case "csvStop": await CsvStop(); break;
+                case "csvRow": CsvRow(m); break;
+                case "fullscreen": break;     // the web view already fills the screen
+                case "whepOffer": Post(new { type = "whepError", message = "Use the browser WebRTC engine on phones" }); break;
+                // desktop-only features: nothing to do on a phone
+                case "tray": case "autostart": case "remote": case "remoteStatus": case "updCheck": case "updInstall": case "showWindow":
+                case "perf": case "gpuPref": case "memCheck": case "wallWindow": case "screens": case "identifyScreens": case "wallData":
+                case "pickFolder": case "resetFolder": case "saveClip": case "recStart": case "recStop": case "recChunk": case "openFile": case "whepStop":
+                    break;
+            }
+        }
+        catch (Exception ex) { PageLog($"{type}: {ex.Message}", "err"); }
+    }
+
+    // ================================================================= VLC
+    private void EnsureVlc()
+    {
+        if (_libVlc != null) return;
+        _libVlc = new LibVLC("--no-video-title-show");
+        _libVlc.Log += OnVlcLog;
+        _player = new MediaPlayer(_libVlc);
+        _player.Playing += (_, _) => PostEvent("playing");
+        _player.Vout += (_, _) => PostEvent("vout");
+        _player.EncounteredError += (_, _) => PostEvent("error");
+        _player.EndReached += (_, _) => PostEvent("end");
+        _player.Buffering += (_, e) => { try { _bufferPct = e.Cache; } catch { } };
+        _player.Volume = _settings.Muted ? 0 : Math.Clamp(_settings.Volume, 0, 100);
+        _video.MediaPlayer = _player;
+        _vlcTimer = Dispatcher.CreateTimer();
+        _vlcTimer.Interval = TimeSpan.FromSeconds(1);
+        _vlcTimer.Tick += (_, _) => VlcTick();
+    }
+
+    private void VlcPlay(string url, int caching, bool hw, JsonNode srt)
+    {
+        EnsureVlc();
+        VlcStop();
+        _stopTask.Wait(5000);
+        Diagnostics.SetState("VLC playing " + url, "vlc", false);
+        var media = new Media(_libVlc, url, FromType.FromLocation);
+        media.AddOption($":network-caching={caching}");
+        media.AddOption($":live-caching={caching}");
+        if (!hw) media.AddOption(":avcodec-hw=none");
+        if (srt != null)
+        {
+            int? lat = (int?)srt["latency"];
+            string pass = (string)srt["passphrase"], sid = (string)srt["streamId"];
+            int keyLen = (int?)srt["keyLength"] ?? 0;
+            if (lat > 0) media.AddOption($":latency={lat}");
+            if (!string.IsNullOrEmpty(pass)) media.AddOption($":passphrase={pass}");
+            if (keyLen is 16 or 24 or 32) media.AddOption($":key-length={keyLen}");
+            if (!string.IsNullOrEmpty(sid)) media.AddOption($":streamid={sid}");
+        }
+        _wLate = _wPcrLate = _wDisc = 0;
+        _media = media;
+        _havePrev = false;
+        _bufferPct = 100;
+        _probe = NetProbe.TryCreate(url);
+        _player.Play(media);
+        _lastTick = DateTime.UtcNow;
+        _vlcTimer.Start();
+    }
+
+    private void VlcStop()
+    {
+        if (_player == null) return;
+        Diagnostics.SetState("idle", "", false);
+        _vlcTimer?.Stop();
+        _probe?.Dispose(); _probe = null;
+        _video.IsVisible = false;
+        var old = _media; _media = null;
+        var player = _player;
+        _stopTask = Task.Run(() => { try { player.Stop(); } catch { } old?.Dispose(); });
+    }
+
+    private void VlcTick()
+    {
+        var media = _media;
+        if (media == null) return;
+        var now = DateTime.UtcNow;
+        double dt = Math.Max(0.2, (now - _lastTick).TotalSeconds);
+        _lastTick = now;
+        MediaStats cur = media.Statistics;
+        if (!_havePrev) { _prev = cur; _havePrev = true; }
+        long D(long c, long p) => c >= p ? c - p : c;
+
+        object video = null, audio = null;
+        var text = new List<object>();
+        try
+        {
+            foreach (var t in media.Tracks ?? Array.Empty<MediaTrack>())
+            {
+                if (t.TrackType == TrackType.Video && video == null)
+                {
+                    var v = t.Data.Video;
+                    double fps = v.FrameRateDen > 0 ? (double)v.FrameRateNum / v.FrameRateDen : _player.Fps;
+                    video = new { codec = CodecName(media, TrackType.Video, t.Codec), w = v.Width, h = v.Height, fps = fps > 0 ? fps : (double?)null };
+                }
+                else if (t.TrackType == TrackType.Text)
+                    text.Add(new { name = string.IsNullOrEmpty(t.Description) ? (string.IsNullOrEmpty(t.Language) ? $"Track {t.Id}" : t.Language) : t.Description, codec = CodecName(media, TrackType.Text, t.Codec) });
+                else if (t.TrackType == TrackType.Audio && audio == null)
+                {
+                    var a = t.Data.Audio;
+                    audio = new { codec = CodecName(media, TrackType.Audio, t.Codec), rate = a.Rate, ch = a.Channels, lang = t.Language };
+                }
+            }
+        }
+        catch { }
+
+        object probe = null;
+        if (_probe != null)
+        {
+            var p = _probe.Snapshot();
+            probe = new { last = p.last, avg = p.avg, jitter = p.jitter, loss = p.lossPct, samples = p.samples, method = _probe.Method };
+        }
+        Post(new
+        {
+            type = "vlcSample",
+            dt,
+            state = _player.State.ToString(),
+            readBytes = D(cur.ReadBytes, _prev.ReadBytes),
+            demuxBytes = D(cur.DemuxReadBytes, _prev.DemuxReadBytes),
+            displayed = D(cur.DisplayedPictures, _prev.DisplayedPictures),
+            decoded = D(cur.DecodedVideo, _prev.DecodedVideo),
+            lostPictures = D(cur.LostPictures, _prev.LostPictures),
+            playedAudio = D(cur.PlayedAudioBuffers, _prev.PlayedAudioBuffers),
+            lostAudio = D(cur.LostAudioBuffers, _prev.LostAudioBuffers),
+            corrupted = D(cur.DemuxCorrupted, _prev.DemuxCorrupted),
+            discontinuity = D(cur.DemuxDiscontinuity, _prev.DemuxDiscontinuity),
+            bufferPct = _bufferPct,
+            video, audio, text, probe,
+            warnings = new { late = _wLate, pcrLate = _wPcrLate, deadlock = 0, disc = _wDisc, hwSurfaces = 0 }
+        });
+        ApplyVlcCaptions();
+        _prev = cur;
+    }
+
+    private static string CodecName(Media media, TrackType type, uint codec)
+    {
+        string fourcc = new string(new[] { (char)(codec & 0xFF), (char)((codec >> 8) & 0xFF), (char)((codec >> 16) & 0xFF), (char)((codec >> 24) & 0xFF) })
+            .Replace('\0', ' ').Trim();
+        string desc = null;
+        try { desc = media.CodecDescription(type, codec); } catch { }
+        return string.IsNullOrWhiteSpace(desc) ? fourcc : $"{desc} ({fourcc})";
+    }
+
+    private void ApplyVlcCaptions()
+    {
+        try
+        {
+            if (_media == null || _player == null) return;
+            var spus = _player.SpuDescription;
+            if (spus == null) return;
+            var first = spus.FirstOrDefault(d => d.Id != -1);
+            if (_wantCaptions && _player.Spu == -1 && spus.Any(d => d.Id != -1)) _player.SetSpu(first.Id);
+            else if (!_wantCaptions && _player.Spu != -1) _player.SetSpu(-1);
+        }
+        catch { }
+    }
+
+    // Called from native VLC threads: nothing may escape.
+    private void OnVlcLog(object sender, LogEventArgs e)
+    {
+        try
+        {
+            if (e.Level < LogLevel.Warning) return;
+            string low = (e.Message ?? "").ToLowerInvariant();
+            if (low.Contains("too late to be displayed") || low.Contains("picture is too late")) Interlocked.Increment(ref _wLate);
+            else if (low.Contains("is called too late")) Interlocked.Increment(ref _wPcrLate);
+            else if (low.Contains("discontinuity")) Interlocked.Increment(ref _wDisc);
+            if (e.Level == LogLevel.Error) Diagnostics.Write($"[vlc {e.Module}] {e.Message}");
+        }
+        catch { }
+    }
+
+    /// <summary>The page reports where the video belongs (CSS pixels, which equal MAUI's device-independent units).</summary>
+    private void PlaceVideo(JsonNode m)
+    {
+        double x = (double?)m["x"] ?? 0, y = (double?)m["y"] ?? 0, w = (double?)m["w"] ?? 0, h = (double?)m["h"] ?? 0;
+        bool visible = ((bool?)m["visible"] ?? false) && w > 0 && h > 0 && _media != null;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            AbsoluteLayout.SetLayoutBounds(_video, new Rect(x, y, w, h));
+            _video.IsVisible = visible;
+        });
+    }
+
+    // ================================================================= files: saved in the app's folder, then offered to the share sheet
+    private static string OutRoot => Path.Combine(FileSystem.AppDataDirectory, "StreamScope");
+    private string OutDir(string sub = null)
+    {
+        string dir = OutRoot;
+        if (_settings.SessionSubfolders && !string.IsNullOrWhiteSpace(_settings.SessionName))
+            dir = Path.Combine(dir, Regex.Replace(_settings.SessionName, @"[^A-Za-z0-9 _-]+", "_").Trim());
+        if (sub != null) dir = Path.Combine(dir, sub);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+    private string FilePrefix(string what) => string.IsNullOrWhiteSpace(_settings.SessionName) ? what : Regex.Replace(_settings.SessionName, @"[^A-Za-z0-9_-]+", "_") + "_" + what;
+
+    private async Task Snapshot(string dataUrl)
+    {
+        if (string.IsNullOrEmpty(dataUrl)) { PageLog("Snapshot failed (no video?)", "warn"); return; }
+        string file = Path.Combine(OutDir("snapshots"), $"{FilePrefix("snapshot")}_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+        File.WriteAllBytes(file, Convert.FromBase64String(dataUrl[(dataUrl.IndexOf(',') + 1)..]));
+        PageLog($"Snapshot saved: {Path.GetFileName(file)}");
+        Post(new { type = "fileSaved", prefix = "snapshot", file });
+        await ShareFile(file);
+    }
+
+    private async Task SaveText(string prefix, string text, string ext, bool open)
+    {
+        ext = ext is "html" or "csv" or "json" ? ext : "txt";
+        prefix = Regex.Replace(prefix, @"[^A-Za-z0-9_-]+", "_");
+        string file = Path.Combine(OutDir(), $"{FilePrefix(prefix)}_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}");
+        File.WriteAllText(file, text, new UTF8Encoding(false));
+        PageLog($"Saved {Path.GetFileName(file)}");
+        Post(new { type = "fileSaved", prefix, file });
+        if (open) await ShareFile(file);
+    }
+
+    private static async Task ShareFile(string file)
+    {
+        if (string.IsNullOrEmpty(file) || !File.Exists(file)) return;
+        await MainThread.InvokeOnMainThreadAsync(() => Share.Default.RequestAsync(new ShareFileRequest { Title = Path.GetFileName(file), File = new ShareFile(file) }));
+    }
+
+    private void CsvStart()
+    {
+        _csv?.Dispose();
+        _csvPath = Path.Combine(OutDir(), $"{FilePrefix("stats")}_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+        _csv = new StreamWriter(_csvPath, false, new UTF8Encoding(false)) { AutoFlush = true };
+        Post(new { type = "csvStatus", on = true, file = _csvPath });
+    }
+    private async Task CsvStop()
+    {
+        if (_csv == null) return;
+        _csv.Dispose(); _csv = null;
+        Post(new { type = "csvStatus", on = false, file = _csvPath });
+        await ShareFile(_csvPath);
+    }
+    private void CsvRow(JsonNode m)
+    {
+        if (_csv == null) return;
+        static string Cell(JsonNode n)
+        {
+            string s = n == null ? "" : n.GetValueKind() == JsonValueKind.String ? (string)n : n.ToJsonString();
+            return s.IndexOfAny(new[] { ',', '"', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+        }
+        if (_csv.BaseStream.Position == 0 && m["header"] is JsonArray h) _csv.WriteLine(string.Join(",", h.Select(Cell)));
+        if (m["row"] is JsonArray row) _csv.WriteLine(string.Join(",", row.Select(Cell)));
+    }
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private async Task Webhook(string url, JsonNode payload)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http")) return;
+        try { using var r = await Http.PostAsync(u, new StringContent(payload?.ToJsonString() ?? "{}", Encoding.UTF8, "application/json")); }
+        catch (Exception ex) { PageLog("Webhook failed: " + ex.Message, "warn"); }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        try { _csv?.Dispose(); } catch { }
+    }
+}

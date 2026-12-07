@@ -51,6 +51,10 @@
   <ItemGroup>
     <!-- the Mac version (mac/) is a separate project -->
     <Compile Remove="mac/**" />
+    <!-- and so is the phone version (mobile/) -->
+    <Compile Remove="mobile/**" />
+    <None Remove="mobile/**" />
+    <Content Remove="mobile/**" />
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <None Remove="mac/**" />
   </ItemGroup>

@@ -1,4 +1,4 @@
-#if !MACOS
+#if !MACOS && !MOBILE
 using System.Diagnostics.Eventing.Reader;
 #endif
 using System.Text;
@@ -46,7 +46,9 @@ public static class Diagnostics
                     try { old.Delete(); } catch { }
             SessionLogPath = Path.Combine(Dir, $"session_{DateTime.Now:yyyyMMdd_HHmmss}.log");
             _log = new StreamWriter(new FileStream(SessionLogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
-#if MACOS
+#if MOBILE
+            Write($"StreamScope Mobile started, version {MobileInfo.AppVersion}, {Environment.OSVersion}");
+#elif MACOS
             Write($"StreamScope for Mac started, version {MacHost.AppVersion}, {Environment.OSVersion}");
 #else
             Write($"StreamScope started, version {Application.ProductVersion}, {Environment.OSVersion}");
@@ -120,8 +122,8 @@ public static class Diagnostics
     /// <summary>Most recent Windows "Application Error" (1000) or ".NET Runtime" (1026) entry for this exe.</summary>
     public static string LastWindowsCrashReport(DateTime since)
     {
-#if MACOS
-        return null;   // no Windows event log on macOS
+#if MACOS || MOBILE
+        return null;   // no Windows event log on macOS or phones
 #else
         try
         {
