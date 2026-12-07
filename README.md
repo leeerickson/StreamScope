@@ -138,6 +138,16 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.14.1: Standard theme in the SI plugin look
+
+The Standard theme now matches the Streaming Idiot SI plugins (style guide v1, Dec 2026): grainy purple-navy ground,
+glass display panels in a bevelled frame for the video, graphs, figures and scopes, gauges drawn as knobs with the cyan
+inner ring, pill buttons and dropdowns with a bezel outline and accent chevron, toggle switches that fill with the accent,
+"STREAMSCOPE / BY STREAMING IDIOT" header lockup with speed dashes, and Play as the one peach-to-gold action pill.
+StreamScope's accent is sky cyan, set once as `--si-accent` in `web/theme-standard.css`. In Data view the buttons under
+the video are icon-only so the bar fits (it overflowed before). Also fixes Starship console and Mission control rules
+that still used the pre-1.14 class names. Web-only: delivered as a UI update to 1.13.2 and newer.
+
 ## 1.14: new look and feel
 
 - Line icons (Lucide) on the buttons instead of emoji and symbols, and bundled fonts (Inter, JetBrains Mono) so Windows

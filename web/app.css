@@ -626,7 +626,7 @@ body.dv-hidena .dash-cards .card:has(.rows):not(:has(.rows dd:not(.nax))) { disp
 .statusbar { position: relative; }
 .statusbar .credit { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
   color: var(--text-muted); font-size: 11.5px; letter-spacing: .04em; }
-html.theme-lcars .statusbar .credit { color: var(--lc-lilac); text-transform: uppercase; letter-spacing: .12em; }
+html.theme-starship .statusbar .credit { color: var(--lc-lilac); text-transform: uppercase; letter-spacing: .12em; }
 html.theme-cockpit .statusbar .credit { color: var(--ck-amber-dim); text-transform: uppercase; letter-spacing: .2em; }
 @media (max-width: 1100px) { .statusbar .credit { display: none; } }
 
@@ -648,11 +648,11 @@ html.theme-cockpit .statusbar .credit { color: var(--ck-amber-dim); text-transfo
 .rm-foot { display: flex; justify-content: flex-end; padding: 4px 4px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
 .rm-empty { padding: 10px; color: var(--text-muted); font-size: 12.5px; }
 html.theme-cartoon .recent-menu { border: 3px solid #1b1b1f; border-radius: 14px; box-shadow: 4px 4px 0 #1b1b1f; background: #fffbea; }
-html.theme-nasa .recent-menu { background: #fff; border-color: #c3cbe0; }
-html.theme-nasa .rm-url, html.theme-nasa .rm-url b { color: #0b1a3f; }
-html.theme-nasa .rm-item:hover, html.theme-nasa .rm-item.sel { background: #eef2fb; }
-html.theme-nasa .recent-btn { color: #0b3d91; }
-html.theme-lcars .recent-menu, html.theme-cockpit .recent-menu { background: #05070a; }
+html.theme-mission .recent-menu { background: #fff; border-color: #c3cbe0; }
+html.theme-mission .rm-url, html.theme-mission .rm-url b { color: #0b1a3f; }
+html.theme-mission .rm-item:hover, html.theme-mission .rm-item.sel { background: #eef2fb; }
+html.theme-mission .recent-btn { color: #0b3d91; }
+html.theme-starship .recent-menu, html.theme-cockpit .recent-menu { background: #05070a; }
 /* the top bar (and its recent-streams menu) stays above the panels below it */
 .topbar { position: relative; z-index: 120; }
 

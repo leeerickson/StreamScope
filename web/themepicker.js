@@ -3,7 +3,7 @@
 // The preview pictures are made by tools/make-theme-previews.js.
 (function () {
   const THEMES = [
-    ['Professional', 'standard', 'Standard', 'Neutral dark, the default.'],
+    ['Professional', 'standard', 'Standard', 'The default, in the look of the SI plugins: purple-navy, glass displays and knob gauges.'],
     ['Professional', 'cleardark', 'Clear dark', 'Pure black, strong contrast, bigger bold figures: readable from across the room.'],
     ['Professional', 'clearlight', 'Clear light', 'The same high visibility on white.'],
     ['Professional', 'glass', 'Glass', 'Translucent panels with a bevelled edge over a softly lit background.'],

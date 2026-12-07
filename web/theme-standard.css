@@ -1,0 +1,179 @@
+/* Standard theme: the look of the SI plugin family (Streaming Idiot style guide v1, Dec 2026).
+   A grainy purple-navy ground, glass display panels in a bevelled frame, knob-style gauges with the cyan
+   inner ring, pill controls with a bezel outline, toggles that fill with the accent, and one loud action pill.
+   StreamScope's own accent is sky cyan (--si-accent); change that one value to re-tint the whole theme.
+   Applies when no other theme is chosen (the html element has no theme- class). */
+html:not([class*="theme-"]) {
+  --si-ground: #23213d;      /* plugin-ground */
+  --si-display: #16152a;     /* plugin-display: inside the glass panel */
+  --si-bezel: #4a4672;       /* plugin-bezel */
+  --si-control: #2b2848;     /* plugin-control: dropdown and toggle track */
+  --si-knob: #625c96;        /* plugin-knob */
+  --si-ring: #6fe3ff;        /* plugin-knob-ring */
+  --si-label: #ffffff;       /* plugin-label */
+  --si-value: #a9a5c4;       /* plugin-value */
+  --si-line: #34305a;
+  --si-accent: #38c6ff;      /* accent-streamscope */
+  --si-glare: linear-gradient(115deg, transparent 52%, rgba(255,255,255,.035) 52%, rgba(255,255,255,.035) 64%, transparent 64%);
+
+  --bg: #1d1b34;
+  --surface-1: rgba(43,40,72,.55);
+  --surface-2: rgba(43,40,72,.55);
+  --surface-3: #3b3f60;
+  --border: var(--si-line);
+  --text-primary: var(--si-label);
+  --text: var(--si-label);
+  --text-secondary: #d4d1e8;
+  --text-muted: var(--si-value);
+  --accent: var(--si-accent);
+  --accent-hover: #6ad6ff;
+  --series-1: var(--si-accent);
+  --series-2: #c3b9ff;
+  --grid: #2c2a4a;
+  --good: #3fd98a;
+  --warning: #fbbf2a;
+  --serious: #ff8a4c;
+  --critical: #ff4f6d;
+  --radius: 12px;
+  color-scheme: dark;
+}
+/* grainy purple-navy ground; the bottom corners carry a faint wash of the accent */
+html:not([class*="theme-"]) body {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 60% 45% at 0% 100%, rgba(56,198,255,.10), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 100% 100%, rgba(140,44,233,.14), transparent 70%),
+    linear-gradient(170deg, #262344 0%, #1f1d38 55%, #1a1830 100%) fixed;
+}
+
+/* ---- header: app icon with speed dashes, name in the accent, BY STREAMING IDIOT under it ---- */
+html:not([class*="theme-"]) .topbar { background: linear-gradient(90deg, rgba(14,16,48,.75), rgba(25,29,74,.55)); border-bottom: 1px solid var(--si-line); }
+html:not([class*="theme-"]) .brand { display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; column-gap: 9px; row-gap: 0; align-items: end;
+  padding-left: 22px; text-transform: uppercase; font-weight: 800; font-size: 17px; letter-spacing: .01em; line-height: 1; color: var(--si-accent);
+  background: linear-gradient(var(--si-accent), var(--si-accent)) 9px 9px / 9px 2.5px no-repeat, linear-gradient(var(--si-accent), var(--si-accent)) 2px 15px / 16px 2.5px no-repeat,
+              linear-gradient(var(--si-accent), var(--si-accent)) 9px 21px / 9px 2.5px no-repeat; }
+html:not([class*="theme-"]) .brand { background-blend-mode: normal; }
+html:not([class*="theme-"]) .brand-mark { grid-row: 1 / 3; width: 30px; height: 30px; align-self: center; filter: drop-shadow(0 2px 6px rgba(56,198,255,.35)); }
+html:not([class*="theme-"]) .brand::after { content: "BY STREAMING IDIOT"; grid-column: 2 / 4; grid-row: 2; font-size: 7.5px; font-weight: 700; letter-spacing: .24em; color: var(--si-value); margin-top: 4px; }
+html:not([class*="theme-"]) .appver { align-self: start; font-size: 9px; font-weight: 600; color: var(--si-value); text-transform: none; letter-spacing: 0; }
+
+/* ---- controls: pills with a bezel outline on the control fill ---- */
+html:not([class*="theme-"]) .btn { background: var(--si-control); color: var(--si-label); border: 1px solid var(--si-bezel); border-radius: 999px; font-weight: 600; box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 2px 6px rgba(0,0,0,.25); }
+html:not([class*="theme-"]) .btn:hover { background: #36325a; border-color: #6a64a0; }
+html:not([class*="theme-"]) .btn:focus-visible { outline: 2px solid var(--si-accent); outline-offset: 2px; }
+/* the one loud moment: Play is the peach-to-gold action pill with navy uppercase text */
+html:not([class*="theme-"]) .btn.primary { background: linear-gradient(90deg, #f6a58a, #f4c66e); color: #14183c; border: 0; text-transform: uppercase; letter-spacing: .16em; font-weight: 800;
+  box-shadow: 0 4px 14px rgba(244,170,110,.28), 0 1px 0 rgba(255,255,255,.35) inset; }
+html:not([class*="theme-"]) .btn.primary:hover { background: linear-gradient(90deg, #f8b399, #f6d082); }
+html:not([class*="theme-"]) #btnStop { color: #ff8197; }
+html:not([class*="theme-"]) .btn.on, html:not([class*="theme-"]) .recbtn.on { background: var(--critical); color: #fff; border-color: var(--critical); }
+html:not([class*="theme-"]) .dash-btn.on, html:not([class*="theme-"]) .topbar .btn.on, html:not([class*="theme-"]) .btn.cc.on-cc { color: var(--si-accent); border-color: var(--si-accent); background: rgba(56,198,255,.12); }
+html:not([class*="theme-"]) .dvseg { border: 1px solid var(--si-bezel); border-radius: 999px; overflow: hidden; background: var(--si-control); }
+html:not([class*="theme-"]) .dvseg button { background: transparent; color: var(--si-value); }
+html:not([class*="theme-"]) .dvseg button.on { background: var(--si-accent); color: #14183c; font-weight: 700; }
+html:not([class*="theme-"]) .clipled { border-radius: 999px; background: var(--si-control); border-color: var(--si-bezel); color: #5d5885; }
+html:not([class*="theme-"]) .clipled.on { background: var(--critical); color: #fff; }
+
+/* URL box and dropdowns look like the plugin preset menu: a muted key, the value in white, an accent chevron */
+html:not([class*="theme-"]) .urlbox, html:not([class*="theme-"]) .sessbox input { background: var(--si-control); border: 1px solid var(--si-bezel); border-radius: 999px; }
+html:not([class*="theme-"]) .urlbox:focus-within, html:not([class*="theme-"]) .sessbox input:focus { border-color: var(--si-accent); box-shadow: 0 0 0 3px rgba(56,198,255,.16); }
+html:not([class*="theme-"]) .urlbox input, html:not([class*="theme-"]) .sessbox input { color: var(--si-label); }
+html:not([class*="theme-"]) .badge { background: transparent; color: var(--si-value); border: 1px solid var(--si-bezel); border-radius: 999px; font-weight: 600; }
+html:not([class*="theme-"]) select, html:not([class*="theme-"]) .optsel, html:not([class*="theme-"]) #engineSel, html:not([class*="theme-"]) .chart-span {
+  -webkit-appearance: none; appearance: none; color: var(--si-label); background-color: var(--si-control); border: 1px solid var(--si-bezel); border-radius: 999px;
+  padding-right: 24px; background-repeat: no-repeat; background-position: right 8px center; background-size: 10px 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2338c6ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+html:not([class*="theme-"]) #engineSel { background-color: transparent; border: 0; border-left: 1px solid var(--si-bezel); border-radius: 0 999px 999px 0; }
+html:not([class*="theme-"]) .chart-span { padding-right: 18px; background-position: right 5px center; background-size: 8px 5px; }
+html:not([class*="theme-"]) select option { background: #3f3a68; color: #fff; }
+html:not([class*="theme-"]) .opt input[type=number], html:not([class*="theme-"]) .opt input[type=text], html:not([class*="theme-"]) .opt input[type=time], html:not([class*="theme-"]) .srtbar input, html:not([class*="theme-"]) .mv-head input {
+  background: var(--si-control); color: var(--si-label); border: 1px solid var(--si-bezel); border-radius: 8px; }
+html:not([class*="theme-"]) .srtbar { background: rgba(20,22,56,.55); border-bottom: 1px solid var(--si-line); }
+html:not([class*="theme-"]) .srt-title { background: transparent; color: var(--si-accent); border: 1px solid var(--si-accent); border-radius: 999px; }
+/* the recent-streams and command menus use the lavender preset panel */
+html:not([class*="theme-"]) .recent-menu, html:not([class*="theme-"]) .pal, html:not([class*="theme-"]) .tpk { background: #3a3566; border: 1px solid #514b84; border-radius: 14px; box-shadow: 0 18px 40px rgba(6,6,20,.55); }
+html:not([class*="theme-"]) .rm-item:hover, html:not([class*="theme-"]) .rm-item.sel, html:not([class*="theme-"]) .pal-it.sel { background: #4a4580; }
+
+/* toggles: dark track with a bezel outline; on, the track fills with the accent */
+html:not([class*="theme-"]) input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 30px; height: 16px; margin: 0 6px 0 0; vertical-align: middle;
+  border-radius: 999px; background: #1b1934; border: 1px solid var(--si-bezel); cursor: pointer; transition: background .15s, border-color .15s; }
+html:not([class*="theme-"]) input[type=checkbox]::after { content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff, #d9d6ea); box-shadow: 0 1px 3px rgba(0,0,0,.45); transition: transform .15s; }
+html:not([class*="theme-"]) input[type=checkbox]:checked { background: var(--si-accent); border-color: var(--si-accent); }
+html:not([class*="theme-"]) input[type=checkbox]:checked::after { transform: translateX(14px); }
+html:not([class*="theme-"]) input[type=checkbox]:focus-visible { outline: 2px solid var(--si-accent); outline-offset: 2px; }
+html:not([class*="theme-"]) input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+html:not([class*="theme-"]) input[type=range] { accent-color: var(--si-accent); }
+
+/* ---- panels ---- */
+html:not([class*="theme-"]) .card, html:not([class*="theme-"]) .chart { background: linear-gradient(180deg, rgba(48,45,82,.62), rgba(36,34,64,.62)); border: 1px solid var(--si-line); border-radius: 14px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 22px rgba(8,8,24,.35); }
+html:not([class*="theme-"]) .card h3, html:not([class*="theme-"]) .chart-title, html:not([class*="theme-"]) .kpi-label, html:not([class*="theme-"]) .health-label, html:not([class*="theme-"]) .loud-label, html:not([class*="theme-"]) .subhead { color: var(--si-label); text-transform: none; letter-spacing: .01em; font-weight: 600; }
+html:not([class*="theme-"]) .rows dt { color: var(--si-value); }
+html:not([class*="theme-"]) .rows dd { color: var(--si-label); }
+html:not([class*="theme-"]) .rows dd.na { color: #5d5885; }
+html:not([class*="theme-"]) .hint, html:not([class*="theme-"]) .legend, html:not([class*="theme-"]) .kpi-sub, html:not([class*="theme-"]) .health-state { color: var(--si-value); }
+/* the display panel: a bevelled frame around near-black glass with a faint grid and one diagonal glare.
+   Used for the video, the graphs, the figure tiles and the scopes. */
+html:not([class*="theme-"]) .chart canvas, html:not([class*="theme-"]) .vs-canvas { background: var(--si-glare), linear-gradient(180deg, #1a1930, var(--si-display)); border-radius: 8px;
+  box-shadow: 0 0 0 3px #3a3662, 0 0 0 4px #57528a, inset 0 2px 8px rgba(0,0,0,.6); margin: 4px 0 2px; }
+html:not([class*="theme-"]) .stage { border-radius: 14px; border: 0; box-shadow: 0 0 0 4px #3a3662, 0 0 0 5px #5d5892, 0 14px 34px rgba(6,6,20,.55); }
+html:not([class*="theme-"]) body.fs .stage { border-radius: 0; box-shadow: none; }
+html:not([class*="theme-"]) body.alarm .stage { box-shadow: 0 0 0 4px var(--critical), 0 14px 34px rgba(6,6,20,.55); }
+html:not([class*="theme-"]) .stage-empty-title { color: #4e4980; letter-spacing: .2em; }
+html:not([class*="theme-"]) .kpi { background: var(--si-glare), linear-gradient(180deg, #1c1b34, var(--si-display)); border: 1px solid #57528a; border-radius: 12px;
+  box-shadow: 0 0 0 3px rgba(58,54,98,.85), inset 0 2px 8px rgba(0,0,0,.55); }
+html:not([class*="theme-"]) .kpi-value { color: var(--si-label); font-weight: 600; }
+html:not([class*="theme-"]) .loud-item { background: linear-gradient(180deg, #1c1b34, var(--si-display)); border: 1px solid #4a4672; border-radius: 10px; box-shadow: inset 0 2px 6px rgba(0,0,0,.5); }
+html:not([class*="theme-"]) .loud-val { color: var(--si-label); }
+html:not([class*="theme-"]) .rows dd[data-k="Diagnosis"] { background: var(--si-display); border: 1px solid var(--si-bezel); border-radius: 10px; }
+html:not([class*="theme-"]) .caplive { background: var(--si-display); color: #fff; border: 1px solid var(--si-bezel); border-radius: 10px; }
+html:not([class*="theme-"]) .health { background: transparent; }
+
+/* gauges become knobs: knurled well, lit lavender dome, glowing cyan inner ring; the arc keeps its health colour */
+html:not([class*="theme-"]) .gauge { border-radius: 50%; }
+html:not([class*="theme-"]) .gauge::before { content: ""; position: absolute; inset: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 42% 32%, #8f88c8 0%, var(--si-knob) 45%, #3f3a6c 100%);
+  box-shadow: 0 0 0 2.5px var(--si-ring), 0 0 10px 2px rgba(111,227,255,.45), 0 0 0 5px #1c1a33, 0 3px 8px 5px rgba(0,0,0,.35); }
+html:not([class*="theme-"]) .health-row .gauge::before { inset: 8px; }
+html:not([class*="theme-"]) .gauge svg { position: relative; }
+html:not([class*="theme-"]) .gauge-track { stroke: #1c1a33; }
+html:not([class*="theme-"]) .gauge-arc { stroke-width: 5; }
+html:not([class*="theme-"]) .gauge-num { color: #fff; text-shadow: 0 1px 3px rgba(20,16,50,.8); }
+html:not([class*="theme-"]) .health-verdict { color: var(--si-label); font-weight: 700; }
+
+/* side panel, tabs, drawer */
+html:not([class*="theme-"]) .side { background: rgba(28,26,52,.78); border-left: 1px solid var(--si-line); }
+html:not([class*="theme-"]) .tabs { border-bottom: 1px solid var(--si-line); }
+html:not([class*="theme-"]) .tab { color: var(--si-value); font-weight: 600; }
+html:not([class*="theme-"]) .tab.active { color: var(--si-label); box-shadow: inset 0 -2px 0 var(--si-accent); }
+html:not([class*="theme-"]) .drawer-close { color: var(--si-value); }
+html:not([class*="theme-"]) body.dash.drawer .side { box-shadow: -12px 0 32px rgba(6,6,20,.5); }
+html:not([class*="theme-"]) .dash-bottom { background: transparent; border-top: 1px solid var(--si-line); }
+html:not([class*="theme-"]) .tip, html:not([class*="theme-"]) .tip-pop { background: #2c2950; color: var(--si-label); border: 1px solid var(--si-bezel); border-radius: 10px; box-shadow: 0 10px 26px rgba(6,6,20,.55); }
+
+/* log, events, toasts */
+html:not([class*="theme-"]) .log li, html:not([class*="theme-"]) .evlist li { color: var(--si-label); border-bottom-color: var(--si-line); }
+html:not([class*="theme-"]) .log li time { color: var(--si-value); }
+html:not([class*="theme-"]) .log li.err, html:not([class*="theme-"]) .evlist li.bad { color: #ff7d93; }
+html:not([class*="theme-"]) .log li.warn, html:not([class*="theme-"]) .evlist li.warn { color: var(--warning); }
+html:not([class*="theme-"]) .evlist li.good { color: var(--good); }
+html:not([class*="theme-"]) .toast { background: #2c2950; color: var(--si-label); border: 1px solid var(--si-bezel); border-left: 3px solid var(--si-accent); border-radius: 12px; box-shadow: 0 12px 30px rgba(6,6,20,.55); }
+html:not([class*="theme-"]) .mv-tile { background: rgba(43,40,72,.6); border-color: var(--si-line); border-radius: 14px; }
+html:not([class*="theme-"]) .multiview { background: #1d1b34; }
+
+/* status bar: the plugin byline */
+html:not([class*="theme-"]) .statusbar { background: rgba(20,19,40,.7); border-top: 1px solid var(--si-line); color: var(--si-value); }
+html:not([class*="theme-"]) .statusbar .credit { color: var(--si-value); text-transform: uppercase; letter-spacing: .26em; font-size: 9.5px; font-weight: 700; }
+html:not([class*="theme-"]) ::-webkit-scrollbar { width: 8px; height: 8px; }
+html:not([class*="theme-"]) ::-webkit-scrollbar-thumb { background: #3b3f60; border-radius: 999px; }
+html:not([class*="theme-"]) ::-webkit-scrollbar-track { background: transparent; }
+/* fit: knob numbers inside the dome, and the Data view control bar */
+html:not([class*="theme-"]) .gauge-num { font-size: 15px; font-weight: 800; }
+html:not([class*="theme-"]) .health-row .gauge-num { font-size: 12.5px; letter-spacing: -.02em; }
+html:not([class*="theme-"]) body.dash .controlbar .btn { padding: 0 7px; font-size: 11px; gap: 4px; }
+html:not([class*="theme-"]) body.dash .controlbar input[type=range] { min-width: 36px; }
+html:not([class*="theme-"]) body.dash .controlbar { gap: 4px; }
+/* Data view: the bar under the video is narrow, so its buttons show just their icon (the name is in the tooltip) */
+html:not([class*="theme-"]) body.dash .controlbar .btn[data-icon] .s, html:not([class*="theme-"]) body.dash .controlbar .btn:has(> svg.ico) .s { display: none; }
+html:not([class*="theme-"]) body.dash .controlbar .btn:has(> svg.ico) { width: 30px; padding: 0; }
