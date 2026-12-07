@@ -52,7 +52,7 @@ public sealed class MainPage : ContentPage
         // show/hide the video view (a SurfaceView changed from another thread may never get its surface: no picture)
         _web.RawMessageReceived += (_, e) => MainThread.BeginInvokeOnMainThread(() => OnWebMessage(e.Message));
         // no BackgroundColor: on Android the video is a SurfaceView and a background would paint over the picture
-        _video = new VideoView { IsVisible = false, InputTransparent = true };
+        _video = new VideoView { InputTransparent = true, TranslationX = -100000 };   // parked off screen until a stream plays
 #if ANDROID
         // VLC's surface lives behind the window; lift it into the media-overlay layer so it shows above the WebView
         _video.HandlerChanged += (_, _) => { if (_video.Handler?.PlatformView is Android.Views.View v) LiftSurfaces(v); };
@@ -295,8 +295,8 @@ public sealed class MainPage : ContentPage
         Diagnostics.SetState("idle", "", false);
         _vlcTimer?.Stop();
         _probe?.Dispose(); _probe = null;
-        _video.IsVisible = false;
         var old = _media; _media = null;
+        ApplyVideoVisibility();   // _media is null now: parks the view off screen
         var player = _player;
         _stopTask = Task.Run(() => { try { player.Stop(); } catch { } old?.Dispose(); srt?.Dispose(); input?.Dispose(); pipe?.Dispose(); });
     }
@@ -422,15 +422,13 @@ public sealed class MainPage : ContentPage
         });
     }
 
-    // While a stream plays the view stays "visible" even when the page wants the picture hidden (scrolled away, menu
-    // open): it is moved off screen instead. Hiding it would destroy the Android surface, and VLC can't create its video
-    // output without one ("video output creation failed", no frames) until the view comes back.
+    // The view is never hidden, only moved off screen (no stream, scrolled away, menu open). Hiding it destroys the
+    // Android surface, and LibVLCSharp doesn't hand the re-created surface to VLC: the next stream then decodes but has
+    // nowhere to draw ("video output creation failed", black picture). Keeping one surface for the app's life avoids that.
     private bool _videoWanted;
     private void ApplyVideoVisibility()
     {
-        bool playing = _media != null;
-        _video.IsVisible = playing;
-        _video.TranslationX = playing && _videoWanted ? 0 : -100000;
+        _video.TranslationX = _media != null && _videoWanted ? 0 : -100000;
     }
 
     // ================================================================= files: saved in the app's folder, then offered to the share sheet
