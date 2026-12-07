@@ -220,6 +220,7 @@ public sealed class MainPage : ContentPage
         _havePrev = false;
         _bufferPct = 100;
         _probe = NetProbe.TryCreate(url);
+        ApplyVideoVisibility();
         _player.Play(media);
         _lastTick = DateTime.UtcNow;
         _vlcTimer.Start();
@@ -272,6 +273,7 @@ public sealed class MainPage : ContentPage
                 _havePrev = false;
                 _bufferPct = 100;
                 _probe = NetProbe.TryCreate(url);
+                ApplyVideoVisibility();
                 _player.Play(media);
                 _lastTick = DateTime.UtcNow;
                 _vlcTimer.Start();
@@ -408,12 +410,23 @@ public sealed class MainPage : ContentPage
     private void PlaceVideo(JsonNode m)
     {
         double x = (double?)m["x"] ?? 0, y = (double?)m["y"] ?? 0, w = (double?)m["w"] ?? 0, h = (double?)m["h"] ?? 0;
-        bool visible = ((bool?)m["visible"] ?? false) && w > 0 && h > 0 && _media != null;
+        _videoWanted = ((bool?)m["visible"] ?? false) && w > 0 && h > 0;
         MainThread.BeginInvokeOnMainThread(() =>
         {
             AbsoluteLayout.SetLayoutBounds(_video, new Rect(x, y, w, h));
-            _video.IsVisible = visible;
+            ApplyVideoVisibility();
         });
+    }
+
+    // While a stream plays the view stays "visible" even when the page wants the picture hidden (scrolled away, menu
+    // open): it is moved off screen instead. Hiding it would destroy the Android surface, and VLC can't create its video
+    // output without one ("video output creation failed", no frames) until the view comes back.
+    private bool _videoWanted;
+    private void ApplyVideoVisibility()
+    {
+        bool playing = _media != null;
+        _video.IsVisible = playing;
+        _video.TranslationX = playing && _videoWanted ? 0 : -100000;
     }
 
     // ================================================================= files: saved in the app's folder, then offered to the share sheet
