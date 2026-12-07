@@ -281,7 +281,9 @@ jobs:
     needs: build-android
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 40
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -306,6 +308,10 @@ jobs:
           nohup ffmpeg -nostdin -re -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 \
             -c:v libx264 -preset veryfast -g 50 -c:a aac -f rtsp rtsp://127.0.0.1:8554/live > rtsp-ffmpeg.log 2>&1 &
           sleep 8; ls hls
+      - name: Pre-download the emulator system image (retries flaky downloads)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for i in 1 2 3 4; do yes | "$SDKM" "system-images;android-34;google_apis;x86_64" "emulator" >/dev/null && break; echo "retry $i"; sleep 15; done
       - name: Run in the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -323,3 +329,10 @@ jobs:
           path: |
             smoke/
             *.log
+      - name: Publish results to the smoke-results branch
+        if: always()
+        run: |
+          mkdir -p out && cp -r smoke out/ 2>/dev/null; cp *.log out/ 2>/dev/null; cd out
+          git init -q -b smoke-results && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "smoke ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" smoke-results
