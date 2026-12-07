@@ -301,7 +301,14 @@ jobs:
           nohup ffmpeg -nostdin -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
             -c:v libx264 -preset veryfast -g 60 -c:a aac -f hls -hls_time 2 -hls_list_size 6 -hls_flags delete_segments \
             hls/live.m3u8 > hls-ffmpeg.log 2>&1 &
-          (cd hls && nohup python3 -m http.server 8080 > ../http.log 2>&1 &)
+          cat > cors.py <<'PY'
+          import http.server, sys
+          class H(http.server.SimpleHTTPRequestHandler):
+              def end_headers(self):
+                  self.send_header('Access-Control-Allow-Origin', '*'); self.send_header('Cache-Control', 'no-cache'); super().end_headers()
+          http.server.ThreadingHTTPServer(('', 8080), lambda *a: H(*a, directory='hls')).serve_forever()
+          PY
+          nohup python3 cors.py > http.log 2>&1 &
           curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx
           nohup ./mediamtx > mediamtx.log 2>&1 &
           sleep 3

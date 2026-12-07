@@ -106,7 +106,7 @@ public sealed class MainPage : ContentPage
                     break;
                 case "vlcPlay":
                     _wantCaptions = (bool?)m["captions"] ?? false;
-                    VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, (bool?)m["hw"] ?? true, m["srt"]);
+                    VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"]);
                     break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcPause": _player?.Pause(); break;
@@ -157,6 +157,20 @@ public sealed class MainPage : ContentPage
         _vlcTimer.Tick += (_, _) => VlcTick();
     }
 
+    // The page sends true/false or a desktop decoder name ("any", "d3d11va", "none"); only "none"/false turns it off.
+    private static bool HwAllowed(JsonNode n)
+    {
+        try
+        {
+            if (n == null) return true;
+            var k = n.GetValueKind();
+            if (k == System.Text.Json.JsonValueKind.False) return false;
+            if (k == System.Text.Json.JsonValueKind.String) return (string)n != "none";
+            return true;
+        }
+        catch { return true; }
+    }
+
     private void VlcPlay(string url, int caching, bool hw, JsonNode srt)
     {
         EnsureVlc();
@@ -166,7 +180,7 @@ public sealed class MainPage : ContentPage
         var media = new Media(_libVlc, url, FromType.FromLocation);
         media.AddOption($":network-caching={caching}");
         media.AddOption($":live-caching={caching}");
-        if (!hw) media.AddOption(":avcodec-hw=none");
+        if (!hw) media.AddOption(":codec=avcodec,none");   // software decoding instead of the phone's MediaCodec
         // phones are nearly always behind NAT (mobile carriers, guest Wi-Fi), which drops RTP over UDP: use TCP
         if (url.StartsWith("rtsp", StringComparison.OrdinalIgnoreCase)) media.AddOption(":rtsp-tcp");
         Diagnostics.Write($"[vlc] play {url} (caching {caching} ms, hw {hw})");
