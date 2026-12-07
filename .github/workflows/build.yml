@@ -274,3 +274,52 @@ jobs:
           name: StreamScope-android
           retention-days: 7
           path: dist/StreamScope-android.apk
+
+  smoke-android:
+    # Runs the APK in an Android emulator: starts the app, opens an HLS stream and an RTSP stream served from the
+    # runner, and keeps screenshots and the log as the "android-smoke" artifact. Informational; never blocks a release.
+    needs: build-android
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: StreamScope-android
+          path: dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start test streams (HLS on :8080, RTSP on :8554)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p hls
+          nohup ffmpeg -nostdin -re -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
+            -c:v libx264 -preset veryfast -g 60 -c:a aac -f hls -hls_time 2 -hls_list_size 6 -hls_flags delete_segments \
+            hls/live.m3u8 > hls-ffmpeg.log 2>&1 &
+          (cd hls && nohup python3 -m http.server 8080 > ../http.log 2>&1 &)
+          curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx
+          nohup ./mediamtx > mediamtx.log 2>&1 &
+          sleep 3
+          nohup ffmpeg -nostdin -re -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 \
+            -c:v libx264 -preset veryfast -g 50 -c:a aac -f rtsp rtsp://127.0.0.1:8554/live > rtsp-ffmpeg.log 2>&1 &
+          sleep 8; ls hls
+      - name: Run in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/android-smoke.sh dist/StreamScope-android.apk
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: android-smoke
+          retention-days: 7
+          path: |
+            smoke/
+            *.log

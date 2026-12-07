@@ -50,6 +50,7 @@ public sealed class MainPage : ContentPage
         grid.Children.Add(_web);
         grid.Children.Add(_overlay);
         Content = grid;
+        MobileInfo.UrlOpened += url => { if (_webReady) Post(new { type = "fileChosen", path = url }); };
         // keep the page clear of the status bar and the home indicator
         Padding = new Thickness(0);
     }
@@ -81,7 +82,7 @@ public sealed class MainPage : ContentPage
                 case "ready":
                     bool firstLoad = !_initSent;
                     _webReady = true; _initSent = true;
-                    Post(new { type = "init", settings = _settings, url = (string)null, appVersion = MobileInfo.AppVersion, ui = "built-in", platform = "mobile" });
+                    Post(new { type = "init", settings = _settings, url = MobileInfo.TakePendingUrl(), appVersion = MobileInfo.AppVersion, ui = "built-in", platform = "mobile" });
                     Post(new { type = "outFolder", root = OutRoot, isDefault = true, current = OutRoot });
                     Post(new { type = "startup", watch = false, autostart = false, version = MobileInfo.AppVersion, computer = DeviceInfo.Current.Name });
                     if (firstLoad) PageLog($"StreamScope {MobileInfo.AppVersion} for {MobileInfo.Platform} · {DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}, {MobileInfo.Platform} {DeviceInfo.Current.VersionString}");
@@ -113,10 +114,7 @@ public sealed class MainPage : ContentPage
                 case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(); break;
                 case "videoRect": PlaceVideo(m); break;
                 case "osd": break;
-                case "ffPlay":
-                    PageLog("The FFmpeg engine isn't in the phone version yet; StreamScope plays this stream with VLC instead", "warn");
-                    Post(new { type = "ffUnavailable", id = (string)m["id"] ?? "main" });
-                    break;
+                case "ffPlay": Post(new { type = "ffUnavailable", id = (string)m["id"] ?? "main", reason = "not in the phone version" }); break;
                 case "ffStop": break;
                 case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": PageLog(((string)m["title"] ?? "") + ": " + ((string)m["text"] ?? ""), (string)m["level"] == "bad" ? "err" : "warn"); break;

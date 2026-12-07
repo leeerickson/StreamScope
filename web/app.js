@@ -1684,6 +1684,10 @@ function onHost(m) {
       st.appVersion = m.appVersion || '';
       Object.assign(st.settings, m.settings || {});
       if (!st.settings.stun) st.settings.stun = 'stun:stun.l.google.com:19302';
+      if (m.platform === 'mobile') {     // phones: no FFmpeg engine; VLC and the browser engines play everything
+        st.ffAvailable = false;
+        const o = document.querySelector('#engineSel option[value="ffmpeg"]'); if (o) o.remove();
+      }
       applySettingsToUi(); applyVolume();
       if (m.url) { $('#url').value = m.url; play(); }
       break;
