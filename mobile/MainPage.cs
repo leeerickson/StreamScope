@@ -43,7 +43,12 @@ public sealed class MainPage : ContentPage
         BackgroundColor = Color.FromArgb("#23213D");
         _web = new HybridWebView { HybridRoot = "web", DefaultFile = "index.html" };
         _web.RawMessageReceived += (_, e) => OnWebMessage(e.Message);
-        _video = new VideoView { IsVisible = false, InputTransparent = true, BackgroundColor = Colors.Black };
+        // no BackgroundColor: on Android the video is a SurfaceView and a background would paint over the picture
+        _video = new VideoView { IsVisible = false, InputTransparent = true };
+#if ANDROID
+        // VLC's surface lives behind the window; lift it into the media-overlay layer so it shows above the WebView
+        _video.HandlerChanged += (_, _) => { if (_video.Handler?.PlatformView is Android.Views.View v) LiftSurfaces(v); };
+#endif
         _overlay = new AbsoluteLayout { InputTransparent = true, CascadeInputTransparent = true };
         _overlay.Children.Add(_video);
         var grid = new Grid();
@@ -54,6 +59,14 @@ public sealed class MainPage : ContentPage
         // keep the page clear of the status bar and the home indicator
         Padding = new Thickness(0);
     }
+
+#if ANDROID
+    private static void LiftSurfaces(Android.Views.View v)
+    {
+        if (v is Android.Views.SurfaceView sv) sv.SetZOrderMediaOverlay(true);
+        if (v is Android.Views.ViewGroup g) for (int i = 0; i < g.ChildCount; i++) LiftSurfaces(g.GetChildAt(i));
+    }
+#endif
 
     // ================================================================= page bridge
     private void Post(object msg)

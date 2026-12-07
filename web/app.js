@@ -1602,13 +1602,20 @@ function layoutVideo() {
   const stage = $('#stage'), b = stage.getBoundingClientRect();
   // inner box (inside any border the theme draws), so the native VLC surface doesn't cover the frame
   const r = { left: b.left + stage.clientLeft, top: b.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight };
+  // phones scroll: the native surface can't be clipped, so hide it while the video is partly under the sticky top bar or off screen
+  let onScreen = true;
+  if (window.SS_MOBILE) {
+    const tb = $('.topbar'), barBottom = tb ? tb.getBoundingClientRect().bottom : 0;
+    onScreen = r.top >= barBottom - 1 && r.top + r.height <= window.innerHeight + 1;
+  }
   send({
     type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible: !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
+    visible: onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
   });
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));
 window.addEventListener('resize', layoutVideo);
+if (window.SS_MOBILE) { let q = 0; window.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; layoutVideo(); }); }, { passive: true }); }
 
 function setFullscreen(on) {
   st.fs = on;

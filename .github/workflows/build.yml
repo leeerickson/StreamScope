@@ -309,7 +309,7 @@ jobs:
           http.server.ThreadingHTTPServer(('', 8080), lambda *a: H(*a, directory='hls')).serve_forever()
           PY
           nohup python3 cors.py > http.log 2>&1 &
-          curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx
+          curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx mediamtx.yml
           nohup ./mediamtx > mediamtx.log 2>&1 &
           sleep 3
           nohup ffmpeg -nostdin -re -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 \
