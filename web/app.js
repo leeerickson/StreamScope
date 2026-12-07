@@ -2106,7 +2106,7 @@ function restoreHomes() { homes.forEach((ph, el) => ph.parentNode.insertBefore(e
 
 /** 'data' = monitoring wall with a small video; 'video' = large video + tabbed side panel. */
 function applyLayout() {
-  const data = st.settings.layout !== 'video';
+  const data = !window.SS_MOBILE && st.settings.layout !== 'video';     // phones always use Video view
   document.body.classList.toggle('dash', data);
   document.body.classList.remove('drawer');
   $('#btnLayout').textContent = data ? 'Video view' : 'Data view'; setIcon($('#btnLayout'), data ? 'video' : 'gauge');

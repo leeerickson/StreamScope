@@ -1,0 +1,87 @@
+/* Phone layout (StreamScope Mobile). The page scrolls as one column: top bar, video, controls, figures, then the
+   tabbed panels (Stats, Graphs, Audio, Captions, Log, Options). Applies only when web/mobile-bridge.js marks the page
+   with html.mobile, so the desktop apps never see it. Works with every theme. */
+html.mobile, html.mobile body { height: auto; min-height: 100%; }
+html.mobile body {
+  display: block; overflow-x: hidden; overflow-y: auto; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  font-size: 14px;
+}
+html.mobile * { -webkit-tap-highlight-color: transparent; }
+
+/* ---- top bar: brand, Play / Stop and the search button on one row, the stream address full width below ---- */
+html.mobile .topbar { position: sticky; top: 0; z-index: 130; display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; padding: 8px 10px; }
+html.mobile .topbar > * { display: none; }
+html.mobile .topbar > .brand { display: grid; grid-column: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 13.5px; letter-spacing: 0; }
+html.mobile .topbar > .brand::after { display: none; }
+html.mobile .topbar > #btnPlay, html.mobile .topbar > #btnStop, html.mobile .topbar > #btnPalette, html.mobile .topbar > #btnHelp { display: inline-flex; }
+html.mobile .topbar > #btnPlay { grid-column: 2; min-width: 0; height: 38px; padding: 0 16px; }
+html.mobile .topbar > #btnStop { grid-column: 3; width: 38px; height: 38px; padding: 0; font-size: 0; gap: 0; }
+html.mobile .topbar > #btnPalette { grid-column: 4; width: 38px; height: 38px; padding: 0; }
+html.mobile .topbar > #btnHelp { display: none; }
+html.mobile .topbar > .urlbox { display: flex; grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; height: 40px; }
+html.mobile .urlbox input { min-width: 0; font-size: 15px; }       /* 15px+ stops iOS zooming in on focus */
+html.mobile #engineSel { font-size: 13px; }
+html.mobile .palette-btn kbd { display: none; }
+
+/* ---- SRT options wrap onto several lines ---- */
+html.mobile .srtbar { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 8px 10px; }
+html.mobile .srtbar[hidden] { display: none; }
+html.mobile .srtbar label { display: flex; align-items: center; gap: 6px; }
+html.mobile .srtbar label.grow { flex: 1 1 100%; }
+html.mobile .srtbar label.grow input { flex: 1; min-width: 0; }
+html.mobile .srtbar input, html.mobile .srtbar select { font-size: 15px; }
+html.mobile .srt-note { display: none; }
+
+/* ---- one column ---- */
+html.mobile .layout { display: block; }
+html.mobile .stage-col { padding: 10px 10px 4px; gap: 10px; }
+html.mobile .stage { flex: none; width: 100%; aspect-ratio: 16 / 9; min-height: 0; }
+html.mobile .stage-empty-sub { font-size: 13px; }
+html.mobile .stage-empty-sub kbd { font-size: 0; }
+html.mobile .stage-empty-sub kbd::after { content: 'Go'; font-size: 12px; }
+
+/* controls: icon buttons that wrap; no volume slider (use the phone's buttons) */
+html.mobile .controlbar { flex-wrap: wrap; gap: 6px; }
+html.mobile .controlbar .spacer, html.mobile #volume, html.mobile #miniMeter, html.mobile #dvSize, html.mobile #btnFs { display: none; }
+html.mobile .controlbar .btn { height: 38px; min-width: 38px; }
+html.mobile .controlbar .btn .l { display: none; }
+html.mobile .controlbar .btn .s { display: inline; }
+html.mobile .controlbar .btn:has(> svg.ico) .s { display: none; }
+html.mobile .controlbar .btn:has(> svg.ico) { width: 38px; padding: 0; }
+
+/* figures: two columns of tiles */
+html.mobile .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.mobile .kpi, html.mobile .kpi:nth-child(n+4) { display: block; }
+html.mobile .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+html.mobile .kpi-value { font-size: 22px; }
+html.mobile #vizStrip { display: none; }
+
+/* ---- the panels follow below; the tab row sticks under the top bar while scrolling ---- */
+html.mobile .side { display: block; border: 0; background: transparent; min-height: 0; }
+html.mobile .health-row { padding: 0 4px; }
+html.mobile .tabs { position: sticky; top: calc(env(safe-area-inset-top) + 106px); z-index: 120; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 0 6px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+html.mobile .tabs::-webkit-scrollbar { display: none; }
+html.mobile .tab { flex: none; padding: 12px 14px; font-size: 14px; }
+html.mobile .tabpanes { position: static; min-height: 0; }
+html.mobile .pane { position: static; inset: auto; overflow: visible; padding: 10px 10px 16px; }
+html.mobile .rows dt, html.mobile .rows dd { font-size: 14px; }
+html.mobile .chart canvas { height: 130px; }
+html.mobile .opt input[type=number], html.mobile .opt input[type=text], html.mobile .opt input[type=time], html.mobile .optsel { font-size: 15px; }
+
+/* desktop-only features */
+html.mobile #btnOpen, html.mobile #btnMulti, html.mobile #btnWall, html.mobile #btnKiosk, html.mobile #btnLayout, html.mobile #btnRecVid,
+html.mobile .multiview { display: none !important; }
+
+/* status bar: last line of the page, clear of the home indicator */
+html.mobile .statusbar { position: static; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+html.mobile .statusbar .credit { order: 3; flex-basis: 100%; text-align: center; }
+html.mobile #pcMini, html.mobile .card[data-sec="This PC"] { display: none !important; }
+
+/* tooltips and overlays fit the screen */
+html.mobile .tip-pop { max-width: calc(100vw - 16px); }
+html.mobile .pal { width: calc(100vw - 16px); max-height: calc(100vh - 80px); }
+html.mobile .tpk { width: calc(100vw - 16px); max-height: calc(100vh - 40px); }
+html.mobile .tpk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.mobile .pal-foot { display: none; }
