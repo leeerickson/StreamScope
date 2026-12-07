@@ -48,7 +48,9 @@ public sealed class MainPage : ContentPage
         Diagnostics.Start();
         BackgroundColor = Color.FromArgb("#23213D");
         _web = new HybridWebView { HybridRoot = "web", DefaultFile = "index.html" };
-        _web.RawMessageReceived += (_, e) => OnWebMessage(e.Message);
+        // Android delivers page messages on a background thread: handle them all on the UI thread, since they move and
+        // show/hide the video view (a SurfaceView changed from another thread may never get its surface: no picture)
+        _web.RawMessageReceived += (_, e) => MainThread.BeginInvokeOnMainThread(() => OnWebMessage(e.Message));
         // no BackgroundColor: on Android the video is a SurfaceView and a background would paint over the picture
         _video = new VideoView { IsVisible = false, InputTransparent = true };
 #if ANDROID
@@ -125,7 +127,7 @@ public sealed class MainPage : ContentPage
                     break;
                 case "vlcPlay":
                     _wantCaptions = (bool?)m["captions"] ?? false;
-                    VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"]);
+                    await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"]);
                     break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcPause": _player?.Pause(); break;
@@ -190,11 +192,13 @@ public sealed class MainPage : ContentPage
         catch { return true; }
     }
 
-    private void VlcPlay(string url, int caching, bool hw, JsonNode srt)
+    private async Task VlcPlay(string url, int caching, bool hw, JsonNode srt)
     {
         EnsureVlc();
         VlcStop();
-        _stopTask.Wait(5000);
+        int mine = _playGen;
+        await Task.WhenAny(_stopTask, Task.Delay(5000));   // the old player stops off the UI thread
+        if (mine != _playGen) return;                      // another play or stop arrived meanwhile
         Diagnostics.SetState("VLC playing " + url, "vlc", false);
         var media = new Media(_libVlc, url, FromType.FromLocation);
         media.AddOption($":network-caching={caching}");
