@@ -2,6 +2,7 @@
 # Builds libsrt (with mbedTLS for encryption, linked in statically) for the Android ABIs StreamScope Mobile ships,
 # into mobile/native/<abi>/libsrt.so. LibVLC for Android has no SRT module, so the phone app receives SRT itself.
 # Usage: tools/build-libsrt-android.sh [NDK dir]   (CI: the runner's preinstalled NDK)
+# (CMAKE_POLICY_VERSION_MINIMUM: mbedTLS 2.28 and libsrt declare old CMake minimums that CMake 4 rejects.)
 # With HOST=1 it builds once for this machine instead (to check the build options without an NDK).
 set -euo pipefail
 SRT_VER=v1.5.4
@@ -18,12 +19,12 @@ WORK="${WORK:-$(mktemp -d)}"
 build() {   # $1 = abi or "host"; remaining args = cmake toolchain options
   local abi="$1"; shift
   local pre="$WORK/out/$abi"
-  cmake -S "$WORK/mbedtls" -B "$WORK/b-mbed-$abi" -G Ninja "$@" -DCMAKE_BUILD_TYPE=Release \
+  cmake -S "$WORK/mbedtls" -B "$WORK/b-mbed-$abi" -G Ninja "$@" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX="$pre" >/dev/null
   cmake --build "$WORK/b-mbed-$abi" >/dev/null
   cmake --install "$WORK/b-mbed-$abi" >/dev/null
-  cmake -S "$WORK/srt" -B "$WORK/b-srt-$abi" -G Ninja "$@" -DCMAKE_BUILD_TYPE=Release \
+  cmake -S "$WORK/srt" -B "$WORK/b-srt-$abi" -G Ninja "$@" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DUSE_ENCLIB=mbedtls -DMBEDTLS_PREFIX="$pre" -DMBEDTLS_INCLUDE_DIR="$pre/include" -DMBEDTLS_INCLUDE_DIRS="$pre/include" \
     -DMBEDTLS_LIBRARIES="$pre/lib/libmbedtls.a;$pre/lib/libmbedx509.a;$pre/lib/libmbedcrypto.a" \
     -DENABLE_SHARED=ON -DENABLE_STATIC=OFF -DENABLE_APPS=OFF -DENABLE_UNITTESTS=OFF -DENABLE_LOGGING=OFF -DENABLE_HEAVY_LOGGING=OFF \
