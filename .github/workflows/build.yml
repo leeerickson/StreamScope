@@ -311,17 +311,17 @@ jobs:
       - name: Pre-download the emulator system image (retries flaky downloads)
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          for i in 1 2 3 4; do yes | "$SDKM" "system-images;android-34;google_apis;x86_64" "emulator" >/dev/null && break; echo "retry $i"; sleep 15; done
+          for i in 1 2 3 4; do yes | "$SDKM" "system-images;android-34;default;x86_64" "emulator" >/dev/null && break; echo "retry $i"; sleep 15; done
       - name: Run in the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
-          profile: pixel_6
+          target: default
+          profile: pixel_5
           ram-size: 4096M
           heap-size: 512M
-          cores: 3
+          cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/android-smoke.sh dist/StreamScope-android.apk
