@@ -8,6 +8,12 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>().UseLibVLCSharp();
+#if ANDROID
+        // The page is served from https://0.0.0.1, and most test and LAN streams are plain http: allow them,
+        // like the desktop apps do (otherwise the WebView blocks them as "mixed content").
+        Microsoft.Maui.Handlers.HybridWebViewHandler.Mapper.AppendToMapping("StreamScopeMixedContent", (handler, view) =>
+            handler.PlatformView.Settings.MixedContentMode = Android.Webkit.MixedContentHandling.AlwaysAllow);
+#endif
         return builder.Build();
     }
 }

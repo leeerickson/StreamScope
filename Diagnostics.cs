@@ -65,8 +65,11 @@ public static class Diagnostics
         {
             try
             {
-                if (_log == null) return;
                 string l = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {line}";
+#if MOBILE
+                System.Console.WriteLine("StreamScope: " + line);   // phones: also to the system log (logcat / Console)
+#endif
+                if (_log == null) return;
                 _log.WriteLine(l);
                 _logBytes += l.Length + 2;
                 // a session can run for days: continue in a new file every 50 MB (the newest files are kept)

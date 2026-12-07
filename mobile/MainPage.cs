@@ -31,7 +31,7 @@ public sealed class MainPage : ContentPage
     private NetProbe _probe;
     private IDispatcherTimer _vlcTimer;
     private bool _wantCaptions;
-    private int _wLate, _wPcrLate, _wDisc;
+    private int _wLate, _wPcrLate, _wDisc, _vlcWarnLogged;
     private Task _stopTask = Task.CompletedTask;
 
     private StreamWriter _csv;
@@ -145,9 +145,9 @@ public sealed class MainPage : ContentPage
         _libVlc = new LibVLC("--no-video-title-show");
         _libVlc.Log += OnVlcLog;
         _player = new MediaPlayer(_libVlc);
-        _player.Playing += (_, _) => PostEvent("playing");
-        _player.Vout += (_, _) => PostEvent("vout");
-        _player.EncounteredError += (_, _) => PostEvent("error");
+        _player.Playing += (_, _) => { Diagnostics.Write("[vlc] playing"); PostEvent("playing"); };
+        _player.Vout += (_, _) => { Diagnostics.Write("[vlc] video out"); PostEvent("vout"); };
+        _player.EncounteredError += (_, _) => { Diagnostics.Write("[vlc] error"); PostEvent("error"); };
         _player.EndReached += (_, _) => PostEvent("end");
         _player.Buffering += (_, e) => { try { _bufferPct = e.Cache; } catch { } };
         _player.Volume = _settings.Muted ? 0 : Math.Clamp(_settings.Volume, 0, 100);
@@ -167,6 +167,9 @@ public sealed class MainPage : ContentPage
         media.AddOption($":network-caching={caching}");
         media.AddOption($":live-caching={caching}");
         if (!hw) media.AddOption(":avcodec-hw=none");
+        // phones are nearly always behind NAT (mobile carriers, guest Wi-Fi), which drops RTP over UDP: use TCP
+        if (url.StartsWith("rtsp", StringComparison.OrdinalIgnoreCase)) media.AddOption(":rtsp-tcp");
+        Diagnostics.Write($"[vlc] play {url} (caching {caching} ms, hw {hw})");
         if (srt != null)
         {
             int? lat = (int?)srt["latency"];
@@ -294,7 +297,7 @@ public sealed class MainPage : ContentPage
             if (low.Contains("too late to be displayed") || low.Contains("picture is too late")) Interlocked.Increment(ref _wLate);
             else if (low.Contains("is called too late")) Interlocked.Increment(ref _wPcrLate);
             else if (low.Contains("discontinuity")) Interlocked.Increment(ref _wDisc);
-            if (e.Level == LogLevel.Error) Diagnostics.Write($"[vlc {e.Module}] {e.Message}");
+            if (e.Level == LogLevel.Error || _vlcWarnLogged++ < 40) Diagnostics.Write($"[vlc {e.Module}] {e.Message}");
         }
         catch { }
     }
