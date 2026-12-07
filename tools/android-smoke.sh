@@ -21,6 +21,9 @@ sleep 30; alive && shot 2-hls
 alive && A shell am start -a android.intent.action.VIEW -d "rtsp://10.0.2.2:8554/live" $PKG
 sleep 40; alive && shot 3-rtsp
 alive && A shell input swipe 500 1800 500 600 400; sleep 3; alive && shot 4-scrolled
+alive && A shell input swipe 500 600 500 1800 400; sleep 2
+alive && A shell am start -a android.intent.action.VIEW -d "srt://10.0.2.2:9000?passphrase=streamscope-ci-key" $PKG
+sleep 40; alive && shot 5-srt
 alive && A shell dumpsys meminfo $PKG > smoke/meminfo.txt
 kill %1 2>/dev/null
 grep -iE "streamscope|monodroid|mono-rt|libvlc|vlc|chromium|console|AndroidRuntime|FATAL|DEBUG.*signal|lowmemorykiller" smoke/logcat.txt | tail -400 > smoke/logcat-app.txt

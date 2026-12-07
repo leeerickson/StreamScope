@@ -243,6 +243,17 @@ jobs:
       - name: Install the MAUI Android workload
         run: dotnet workload install maui-android
 
+      # LibVLC for Android has no SRT module: the app receives SRT with its own libsrt (with mbedTLS)
+      - name: Cache libsrt for Android
+        id: srtcache
+        uses: actions/cache@v4
+        with:
+          path: mobile/native
+          key: libsrt-android-${{ hashFiles('tools/build-libsrt-android.sh') }}
+      - name: Build libsrt for Android
+        if: steps.srtcache.outputs.cache-hit != 'true'
+        run: bash tools/build-libsrt-android.sh
+
       - name: Decode the release keystore
         if: ${{ env.HAS_KEYSTORE == 'true' }}
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/streamscope.keystore"
@@ -258,6 +269,7 @@ jobs:
           dotnet publish mobile/StreamScope.Mobile.csproj -f net10.0-android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" $SIGN -o mobile-out
           mkdir -p dist
           cp "$(ls mobile-out/*-Signed.apk | head -1)" "dist/StreamScope-android.apk"
+          echo "libsrt in the APK:"; unzip -l dist/StreamScope-android.apk | grep libsrt.so || { echo "::error::libsrt.so missing from the APK (SRT would not play)"; exit 1; }
           ls -la dist
 
       - name: Attach the APK to the release (version tags v*)
@@ -314,6 +326,9 @@ jobs:
           sleep 3
           nohup ffmpeg -nostdin -re -f lavfi -i testsrc=size=1280x720:rate=25 -f lavfi -i sine=frequency=660 \
             -c:v libx264 -preset veryfast -g 50 -c:a aac -f rtsp rtsp://127.0.0.1:8554/live > rtsp-ffmpeg.log 2>&1 &
+          # SRT listener on :9000 (encrypted, like a typical contribution feed); restarts when a caller disconnects
+          nohup bash -c 'while :; do ffmpeg -nostdin -loglevel warning -re -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=880 \
+            -c:v libx264 -preset veryfast -g 50 -c:a aac -f mpegts "srt://0.0.0.0:9000?mode=listener&latency=500000&passphrase=streamscope-ci-key&pbkeylen=16"; sleep 1; done' > srt-ffmpeg.log 2>&1 &
           sleep 8; ls hls
       - name: Pre-download the emulator system image (retries flaky downloads)
         run: |

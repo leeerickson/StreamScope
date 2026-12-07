@@ -11,3 +11,4 @@ tools/jsign/
 # large third-party binary (download in CI / place manually)
 third_party/ffmpeg/*.exe
 third_party/srt/*.dll
+mobile/native/

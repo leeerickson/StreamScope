@@ -42,11 +42,17 @@
 
   <ItemGroup>
     <!-- shared with the desktop apps -->
-    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../NetProbe.cs;../NetCheck.cs" />
+    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../NetProbe.cs;../NetCheck.cs;../SrtReceiver.cs" />
     <!-- the web interface, served to the web view from the app package (Resources/Raw/web/...) -->
     <MauiAsset Include="../web/**/*" Exclude="../web/preview-*.jpg;../web/wall.*;../web/guide.html" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
     <MauiAsset Include="../web/guide.html" LogicalName="web/guide.html" />
     <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#23213D" />
     <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#23213D" BaseSize="160,160" />
+  </ItemGroup>
+  <!-- libsrt for Android, built by CI (tools/build-libsrt-android.sh) into mobile/native/<abi>/; not committed -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
+    <AndroidNativeLibrary Include="native/arm64-v8a/libsrt.so" Abi="arm64-v8a" Condition="Exists('native/arm64-v8a/libsrt.so')" />
+    <AndroidNativeLibrary Include="native/armeabi-v7a/libsrt.so" Abi="armeabi-v7a" Condition="Exists('native/armeabi-v7a/libsrt.so')" />
+    <AndroidNativeLibrary Include="native/x86_64/libsrt.so" Abi="x86_64" Condition="Exists('native/x86_64/libsrt.so')" />
   </ItemGroup>
 </Project>

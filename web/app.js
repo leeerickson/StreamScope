@@ -1357,7 +1357,7 @@ function vlcSample(m) {
   const dt = m.dt || 1;
   const connected = m.state === 'Playing' || m.state === 'Buffering';
   st.vlcState = m.state;
-  const probe = m.probe;
+  const probe = m.probe, srt = m.srt || null;   // srt: link statistics when the host receives SRT with libsrt (phones)
   ingest({
     engine: 'vlc', dt, connected, state: m.state,
     netBytes: m.readBytes, payloadBytes: m.demuxBytes,
@@ -1366,9 +1366,14 @@ function vlcSample(m) {
     fpsShown: m.displayed / dt, fpsDecoded: m.decoded / dt, fpsDropped: m.lostPictures / dt,
     audioPlayed: m.playedAudio, audioLost: m.lostAudio,
     corrupt: m.corrupted, disc: m.discontinuity, bufferPct: m.bufferPct,
-    rttMs: probe && probe.last >= 0 ? probe.last : null, rttSource: probe ? probe.method : null,
+    rttMs: srt ? srt.rttMs : probe && probe.last >= 0 ? probe.last : null, rttSource: srt ? 'SRT' : probe ? probe.method : null,
     jitterMs: probe && probe.jitter >= 0 ? probe.jitter : null, jitterSource: 'probe',
-    lossWindowPct: probe && probe.samples > 0 ? probe.loss : null, probeSamples: probe ? probe.samples : 0,
+    lossWindowPct: srt ? null : probe && probe.samples > 0 ? probe.loss : null, probeSamples: probe ? probe.samples : 0,
+    ...(srt ? {
+      pktsRecv: srt.pktRecv, pktsLost: srt.pktDrop,
+      lossPct: srt.pktRecv + srt.pktDrop ? 100 * srt.pktDrop / (srt.pktRecv + srt.pktDrop) : 0,   // unrecoverable (after retransmission)
+      availBps: srt.bandwidthMbps > 0 ? srt.bandwidthMbps * 1e6 : null, srt, route: 'SRT (libsrt) → VLC'
+    } : {}),
     video: m.video, audio: m.audio, decoderHw: st.settings.hardwareDecoding, textTracks: m.text || [],
     vlcWarn: vlcDiag.push(m.warnings)
   });

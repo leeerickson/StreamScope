@@ -33,6 +33,12 @@ public sealed class MainPage : ContentPage
     private bool _wantCaptions;
     private int _wLate, _wPcrLate, _wDisc, _vlcWarnLogged;
     private Task _stopTask = Task.CompletedTask;
+    // SRT: LibVLC for Android/iOS has no SRT module, so libsrt receives it and VLC reads the TS from a pipe
+    private SrtReceiver _srt;
+    private SrtPipe _srtPipe;
+    private StreamMediaInput _srtInput;
+    private long _srtPrevBytes;
+    private int _playGen;
 
     private StreamWriter _csv;
     private string _csvPath;
@@ -208,6 +214,8 @@ public sealed class MainPage : ContentPage
             if (!string.IsNullOrEmpty(sid)) media.AddOption($":streamid={sid}");
         }
         _wLate = _wPcrLate = _wDisc = 0;
+        int gen = ++_playGen;
+        if (url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase)) { media.Dispose(); StartSrt(url, caching, hw, srt, gen); return; }
         _media = media;
         _havePrev = false;
         _bufferPct = 100;
@@ -217,16 +225,74 @@ public sealed class MainPage : ContentPage
         _vlcTimer.Start();
     }
 
+    private void StartSrt(string url, int caching, bool hw, JsonNode srt, int gen)
+    {
+        if (!SrtReceiver.TryLoad())
+        {
+            PageLog("SRT isn't available in this build (" + (SrtReceiver.LoadError ?? "libsrt missing") + ")", "err");
+            PostEvent("error");
+            return;
+        }
+        var o = new SrtReceiver.Options
+        {
+            LatencyMs = (int?)srt?["latency"] is int l && l > 0 ? l : 1000,
+            Passphrase = (string)srt?["passphrase"],
+            KeyLength = (int?)srt?["keyLength"] ?? 0,
+            StreamId = (string)srt?["streamId"]
+        };
+        var rx = new SrtReceiver();
+        var pipe = new SrtPipe();
+        rx.Data += pipe.Write;
+        rx.Disconnected += reason => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            pipe.Complete();   // VLC reaches the end of input and reports "end"; the page reconnects
+            if (_srt == rx) PageLog("SRT " + reason, "err");
+        });
+        _ = Task.Run(() =>
+        {
+            try { rx.Connect(url, o); }
+            catch (Exception ex)
+            {
+                rx.Dispose();
+                MainThread.BeginInvokeOnMainThread(() => { if (gen == _playGen) { PageLog(ex.Message, "err"); PostEvent("error"); } });
+                return;
+            }
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (gen != _playGen) { rx.Dispose(); pipe.Complete(); return; }   // stopped or restarted while connecting
+                _srt = rx; _srtPipe = pipe; _srtPrevBytes = 0;
+                _srtInput = new StreamMediaInput(pipe);
+                var media = new Media(_libVlc, _srtInput);
+                media.AddOption(":demux=ts");
+                media.AddOption($":network-caching={caching}");
+                media.AddOption($":live-caching={caching}");
+                if (!hw) media.AddOption(":codec=avcodec,none");
+                PageLog($"SRT connected (libsrt, latency {o.LatencyMs} ms): link statistics enabled");
+                _media = media;
+                _havePrev = false;
+                _bufferPct = 100;
+                _probe = NetProbe.TryCreate(url);
+                _player.Play(media);
+                _lastTick = DateTime.UtcNow;
+                _vlcTimer.Start();
+            });
+        });
+    }
+
     private void VlcStop()
     {
         if (_player == null) return;
+        _playGen++;
+        var srt = _srt; var pipe = _srtPipe; var input = _srtInput;
+        _srt = null; _srtPipe = null; _srtInput = null;
+        pipe?.Complete();
         Diagnostics.SetState("idle", "", false);
         _vlcTimer?.Stop();
         _probe?.Dispose(); _probe = null;
         _video.IsVisible = false;
         var old = _media; _media = null;
         var player = _player;
-        _stopTask = Task.Run(() => { try { player.Stop(); } catch { } old?.Dispose(); });
+        _stopTask = Task.Run(() => { try { player.Stop(); } catch { } old?.Dispose(); srt?.Dispose(); input?.Dispose(); pipe?.Dispose(); });
     }
 
     private void VlcTick()
@@ -269,12 +335,21 @@ public sealed class MainPage : ContentPage
             var p = _probe.Snapshot();
             probe = new { last = p.last, avg = p.avg, jitter = p.jitter, loss = p.lossPct, samples = p.samples, method = _probe.Method };
         }
+        object srtStats = null;
+        long readBytes = D(cur.ReadBytes, _prev.ReadBytes);
+        if (_srt != null)
+        {
+            try { srtStats = _srt.Poll(); } catch { }
+            long b = _srtPipe?.BytesIn ?? 0;
+            readBytes = Math.Max(0, b - _srtPrevBytes); _srtPrevBytes = b;   // the real network bytes, from libsrt
+        }
         Post(new
         {
             type = "vlcSample",
             dt,
             state = _player.State.ToString(),
-            readBytes = D(cur.ReadBytes, _prev.ReadBytes),
+            srt = srtStats,
+            readBytes,
             demuxBytes = D(cur.DemuxReadBytes, _prev.DemuxReadBytes),
             displayed = D(cur.DisplayedPictures, _prev.DisplayedPictures),
             decoded = D(cur.DecodedVideo, _prev.DecodedVideo),
