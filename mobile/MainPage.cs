@@ -127,7 +127,7 @@ public sealed class MainPage : ContentPage
                     break;
                 case "vlcPlay":
                     _wantCaptions = (bool?)m["captions"] ?? false;
-                    await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"]);
+                    await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true);
                     break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcPause": _player?.Pause(); break;
@@ -160,22 +160,58 @@ public sealed class MainPage : ContentPage
     }
 
     // ================================================================= VLC
-    private void EnsureVlc()
+    private void EnsureVlc(bool tap)
     {
         if (_libVlc != null) return;
         _libVlc = new LibVLC("--no-video-title-show");
         _libVlc.Log += OnVlcLog;
+        _vlcTimer = Dispatcher.CreateTimer();
+        _vlcTimer.Interval = TimeSpan.FromSeconds(1);
+        _vlcTimer.Tick += (_, _) => VlcTick();
+        CreatePlayer(tap);
+    }
+
+#if ANDROID
+    private AndroidAudioTap _tap;
+#endif
+    private bool _playerHasTap;
+
+    /// <summary>
+    /// (Re)creates the media player. With the audio tap (Android), StreamScope receives VLC's decoded audio for the
+    /// page's meters and plays it itself; audio callbacks can't be removed from a player, so switching makes a new one.
+    /// Call only while nothing plays.
+    /// </summary>
+    private void CreatePlayer(bool tap)
+    {
+#if !ANDROID
+        tap = false;
+#endif
+        if (_player != null && _playerHasTap == tap) return;
+        var old = _player;
         _player = new MediaPlayer(_libVlc);
         _player.Playing += (_, _) => { Diagnostics.Write("[vlc] playing"); PostEvent("playing"); };
         _player.Vout += (_, _) => { Diagnostics.Write("[vlc] video out"); PostEvent("vout"); };
         _player.EncounteredError += (_, _) => { Diagnostics.Write("[vlc] error"); PostEvent("error"); };
         _player.EndReached += (_, _) => PostEvent("end");
         _player.Buffering += (_, e) => { try { _bufferPct = e.Cache; } catch { } };
+#if ANDROID
+        var oldTap = _tap; _tap = null;
+        if (tap)
+        {
+            try { _tap = new AndroidAudioTap(_libVlc, Post); _tap.Attach(_player); }
+            catch (Exception ex) { _tap?.Dispose(); _tap = null; tap = false; PageLog("Audio meters unavailable: " + ex.Message, "warn"); }
+        }
+#endif
+        _playerHasTap = tap;
         _player.Volume = _settings.Muted ? 0 : Math.Clamp(_settings.Volume, 0, 100);
         _video.MediaPlayer = _player;
-        _vlcTimer = Dispatcher.CreateTimer();
-        _vlcTimer.Interval = TimeSpan.FromSeconds(1);
-        _vlcTimer.Tick += (_, _) => VlcTick();
+        if (old != null) Task.Run(() =>
+        {
+            try { old.Dispose(); } catch { }
+#if ANDROID
+            oldTap?.Dispose();
+#endif
+        });
     }
 
     // The page sends true/false or a desktop decoder name ("any", "d3d11va", "none"); only "none"/false turns it off.
@@ -192,13 +228,14 @@ public sealed class MainPage : ContentPage
         catch { return true; }
     }
 
-    private async Task VlcPlay(string url, int caching, bool hw, JsonNode srt)
+    private async Task VlcPlay(string url, int caching, bool hw, JsonNode srt, bool audioTap)
     {
-        EnsureVlc();
+        EnsureVlc(audioTap);
         VlcStop();
         int mine = _playGen;
         await Task.WhenAny(_stopTask, Task.Delay(5000));   // the old player stops off the UI thread
         if (mine != _playGen) return;                      // another play or stop arrived meanwhile
+        CreatePlayer(audioTap);                            // audio meters on or off (Options → Audio monitoring)
         Diagnostics.SetState("VLC playing " + url, "vlc", false);
         var media = new Media(_libVlc, url, FromType.FromLocation);
         media.AddOption($":network-caching={caching}");
@@ -349,6 +386,9 @@ public sealed class MainPage : ContentPage
             long b = _srtPipe?.BytesIn ?? 0;
             readBytes = Math.Max(0, b - _srtPrevBytes); _srtPrevBytes = b;   // the real network bytes, from libsrt
         }
+        long demuxBytes = D(cur.DemuxReadBytes, _prev.DemuxReadBytes);
+        // LibVLC for Android often leaves the input byte counter at 0 (HTTP, RTSP): fall back to what the demuxer read
+        if (readBytes == 0 && demuxBytes > 0) readBytes = demuxBytes;
         Post(new
         {
             type = "vlcSample",
@@ -356,7 +396,7 @@ public sealed class MainPage : ContentPage
             state = _player.State.ToString(),
             srt = srtStats,
             readBytes,
-            demuxBytes = D(cur.DemuxReadBytes, _prev.DemuxReadBytes),
+            demuxBytes,
             displayed = D(cur.DisplayedPictures, _prev.DisplayedPictures),
             decoded = D(cur.DecodedVideo, _prev.DecodedVideo),
             lostPictures = D(cur.LostPictures, _prev.LostPictures),
