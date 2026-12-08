@@ -27,6 +27,8 @@ alive && A shell am start -a android.intent.action.VIEW -d "srt://10.0.2.2:9000?
 sleep 40; alive && shot 5-srt
 # scroll away while SRT plays, then back: the picture has to come back (the surface must survive)
 alive && A shell input swipe 500 1800 500 600 400; sleep 5; alive && top; sleep 8; alive && shot 6-srt-back
+# a short outage while VLC plays: the alert card and "Stream lost" must show below the native picture, not under it
+pkill -STOP -f "srt://0.0.0.0:9000" ; sleep 7; alive && shot 7-srt-alert; pkill -CONT -f "srt://0.0.0.0:9000"; sleep 3
 alive && A shell dumpsys meminfo $PKG > smoke/meminfo.txt
 kill %1 2>/dev/null
 grep -iE "streamscope|monodroid|mono-rt|libvlc|vlc|chromium|console|AndroidRuntime|FATAL|DEBUG.*signal|lowmemorykiller" smoke/logcat.txt | tail -400 > smoke/logcat-app.txt
