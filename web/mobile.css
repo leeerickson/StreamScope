@@ -44,7 +44,7 @@ html.mobile .layout { display: block; }
 /* the video stays put under the top bar while everything below it scrolls (see pinVideo() in mobile-shim.js).
    The column's box is dropped (display: contents) so the pinned video can stick for the whole page, not just
    while its own column is on screen. */
-html.mobile .stage-col { display: contents; }
+html.mobile .stage-col { padding: 0 0 4px; gap: 0; }
 html.mobile .stage-col > .controlbar { margin: 10px 10px 0; }
 html.mobile .stage-col > .kpis { margin: 10px 10px 4px; }
 html.mobile .pin { position: sticky; top: var(--ss-top, calc(env(safe-area-inset-top) + 106px)); z-index: 125; display: flex; flex-direction: column;
