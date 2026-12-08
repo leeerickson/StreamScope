@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Android.Media;
 using LibVLCSharp.Shared;
+using AudioTrack = Android.Media.AudioTrack;
+using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 
 namespace StreamScope;
 
