@@ -93,5 +93,5 @@ html.mobile .native-ov { position: relative; z-index: 60; height: 0; margin-top:
 html.mobile .native-ov > .alert-flash, html.mobile .native-ov > .alert-dock { position: static; transform: none; width: auto; max-width: none; }
 html.mobile .native-ov > .alert-flash:not(.show), html.mobile .native-ov > .alert-dock:not(.show) { display: none; }
 html.mobile .native-ov > .alert-flash.show ~ .alert-dock { display: none; }   /* one stack at a time: new alerts first */
-html.mobile .native-ov > .stage-msg { position: static; transform: none; align-self: center; max-width: 92%; }
+html.mobile .native-ov > .stage-msg { position: static; transform: none; align-self: center; max-width: 92%; background: rgb(20,20,24); box-shadow: 0 6px 18px rgba(0,0,0,.5); }   /* opaque: it sits over the tiles here */
 html.mobile .native-ov > .stage-msg[hidden] { display: none; }
