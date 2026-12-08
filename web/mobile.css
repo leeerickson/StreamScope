@@ -48,11 +48,11 @@ html.mobile .stage-col { display: contents; }
 html.mobile .stage-col > .controlbar { margin: 10px 10px 0; }
 html.mobile .stage-col > .kpis { margin: 10px 10px 4px; }
 html.mobile .pin { position: sticky; top: var(--ss-top, calc(env(safe-area-inset-top) + 106px)); z-index: 125; display: flex; flex-direction: column;
-  padding: 10px 10px 8px; background: var(--bg, #121212); box-shadow: 0 8px 12px -10px rgba(0,0,0,.6); }
+  padding: 10px 10px 8px; background: var(--bg, #121212); border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 /* the video never takes more than ~40% of the screen height, so there is always room for the data below it */
 html.mobile .stage { flex: none; width: min(100%, calc(40vh * 16 / 9)); align-self: center; aspect-ratio: 16 / 9; min-height: 0; }
 /* short landscape screens: no room to pin, so the video scrolls with the page */
-@media (orientation: landscape) and (max-height: 500px) { html.mobile .pin { position: relative; top: auto; box-shadow: none; } }
+@media (orientation: landscape) and (max-height: 500px) { html.mobile .pin { position: relative; top: auto; } }
 html.mobile .stage-empty-sub { font-size: 13px; }
 html.mobile .stage-empty-sub kbd { font-size: 0; }
 html.mobile .stage-empty-sub kbd::after { content: 'Go'; font-size: 12px; }
@@ -76,8 +76,9 @@ html.mobile #vizStrip { display: none; }
 /* ---- the panels follow below; the tab row sticks under the top bar while scrolling ---- */
 html.mobile .side { display: block; border: 0; background: transparent; min-height: 0; }
 html.mobile .health-row { padding: 0 4px; }
-html.mobile .tabs { position: sticky; top: var(--ss-tabs-top, calc(env(safe-area-inset-top) + 106px)); z-index: 120; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 0 6px;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* no backdrop blur: the background is solid anyway, and a blur stacked under the pinned video crashed the Android
+   emulator's software renderer */
+html.mobile .tabs { position: sticky; top: var(--ss-tabs-top, calc(env(safe-area-inset-top) + 106px)); z-index: 120; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 0 6px; }
 html.mobile .tabs::-webkit-scrollbar { display: none; }
 html.mobile .tab { flex: none; padding: 12px 14px; font-size: 14px; }
 html.mobile .tabpanes { position: static; min-height: 0; }
