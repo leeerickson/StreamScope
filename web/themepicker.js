@@ -9,6 +9,7 @@
     ['Professional', 'glass', 'Glass', 'Translucent panels with a bevelled edge over a softly lit background.'],
     ['Professional', 'rack', 'Broadcast rack', 'Old studio equipment: rack faceplates, glowing readouts, square lit keys.'],
     ['Professional', 'launch', 'Launch control', 'Pure black, white hairlines, square corners and thin telemetry figures.'],
+    ['Professional', 'decoder', 'Decoder console', 'Hardware-decoder dashboard look: charcoal panels, teal highlights, round numbered chips, blue-teal side panel.'],
     ['Sci-fi', 'orbital', 'Orbital', 'Very clean, light sci-fi: hairlines and one ice-blue accent.'],
     ['Sci-fi', 'orbitaldark', 'Orbital dark', 'Orbital on a deep night-blue background.'],
     ['Sci-fi', 'mission', 'Mission control', 'Red, blue and white; the empty video area shows the Astronomy Picture of the Day.'],

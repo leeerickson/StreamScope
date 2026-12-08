@@ -1,0 +1,133 @@
+/* ============================================================================
+   "Decoder console" theme: the look of a hardware decoder's web dashboard. Charcoal page, flat slate panels with a
+   coloured strip along the top, uppercase caption bars, teal highlights, round numbered chips, thick ring gauges and a
+   deep blue-teal side panel with faint flowing lines.
+   Active when <html> has class "theme-decoder".
+   ========================================================================== */
+html.theme-decoder {
+  --dc-teal: #2ec4cf;
+  --dc-teal-2: #5fd9e1;
+  --dc-blue: #4a8ff0;
+  --dc-ink: #ececec;
+  --dc-panel: #2d2e31;
+  --dc-panel-2: #36373b;
+  --dc-line: #3d3e42;
+  --dc-field: #232427;
+
+  --bg: #222326;
+  --surface-1: var(--dc-panel);
+  --surface-2: var(--dc-panel-2);
+  --surface-3: #404145;
+  --border: var(--dc-line);
+  --text-primary: var(--dc-ink);
+  --text: var(--dc-ink);
+  --text-secondary: #b3b4b8;
+  --text-muted: #8a8b90;
+  --accent: var(--dc-teal);
+  --accent-hover: var(--dc-teal-2);
+  --series-1: var(--dc-teal);
+  --series-2: #ff5fa8;
+  --grid: #3a3b3f;
+  --good: #5ddc7c;
+  --warning: #f2b636;
+  --serious: #f08a4b;
+  --critical: #ef5350;
+  --radius: 4px;
+  color-scheme: dark;
+}
+html.theme-decoder body { background: var(--bg); }
+
+/* panels: flat slate, a strip along the top, caption headings */
+html.theme-decoder .card, html.theme-decoder .chart, html.theme-decoder .kpi, html.theme-decoder .health {
+  background: var(--dc-panel); border: 0; border-top: 4px solid #6a6b70; border-radius: 4px; box-shadow: none;
+}
+html.theme-decoder .kpi, html.theme-decoder .health { border-top-color: var(--dc-blue); }
+html.theme-decoder .card h3, html.theme-decoder .chart-title, html.theme-decoder .subhead {
+  text-transform: uppercase; letter-spacing: .06em; font-weight: 600; font-size: 11.5px; color: #d6d7da;
+}
+html.theme-decoder .card > h3 { background: var(--dc-panel-2); margin: -8px -12px 8px; padding: 7px 12px; border-radius: 0; }
+html.theme-decoder .kpi-label, html.theme-decoder .health-label, html.theme-decoder .loud-label { color: #a9aaae; text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+html.theme-decoder .kpi-value, html.theme-decoder .loud-val, html.theme-decoder .health-verdict, html.theme-decoder .gauge-num { color: #fff; font-weight: 600; }
+html.theme-decoder .kpi-sub, html.theme-decoder .health-state, html.theme-decoder .hint, html.theme-decoder .legend { color: var(--text-muted); }
+html.theme-decoder .rows dt { color: #a3a4a8; }
+html.theme-decoder .rows dd { color: var(--dc-ink); }
+html.theme-decoder .rows dd.na { color: #5d5e63; }
+html.theme-decoder .loud-item, html.theme-decoder .rows dd[data-k="Diagnosis"] { background: var(--dc-field); border: 1px solid var(--dc-line); border-radius: 4px; }
+html.theme-decoder .chart canvas { background: transparent; }
+html.theme-decoder .gauge-track { stroke: #3c3d41; }
+
+/* top bar */
+html.theme-decoder .topbar { background: #1c1d20; border-bottom: 1px solid #2c2d31; }
+html.theme-decoder .brand { color: #fff; font-weight: 300; font-size: 19px; letter-spacing: .01em; }
+html.theme-decoder .appver { color: var(--dc-teal); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+html.theme-decoder .urlbox, html.theme-decoder .sessbox input { background: var(--dc-field); border: 1px solid #5a5b60; border-radius: 4px; }
+html.theme-decoder .urlbox:focus-within, html.theme-decoder .sessbox input:focus { border-color: var(--dc-teal); box-shadow: 0 0 0 2px rgba(46,196,207,.2); }
+html.theme-decoder .urlbox input, html.theme-decoder .sessbox input { color: var(--dc-ink); }
+html.theme-decoder #engineSel { color: var(--dc-ink); background: transparent; border-left-color: #4a4b50; }
+html.theme-decoder .badge { background: var(--dc-teal); color: #10282b; border: 0; border-radius: 999px; font-weight: 700; }
+
+/* buttons: flat grey; teal for the main action and anything switched on */
+html.theme-decoder .btn { background: #3a3b3f; color: #e2e3e5; border: 1px solid #4a4b50; border-radius: 4px; box-shadow: none; }
+html.theme-decoder .btn:hover { background: #45464b; border-color: #5a5b60; color: #fff; }
+html.theme-decoder .btn.ghost { background: transparent; }
+html.theme-decoder .btn.primary { background: var(--dc-teal); color: #0f2a2d; border-color: var(--dc-teal); font-weight: 600; }
+html.theme-decoder .btn.primary:hover { background: var(--dc-teal-2); border-color: var(--dc-teal-2); }
+html.theme-decoder #btnStop { color: #d8d9db; }
+html.theme-decoder .btn.on, html.theme-decoder .recbtn.on { background: var(--critical); color: #fff; border-color: var(--critical); }
+html.theme-decoder .dash-btn.on, html.theme-decoder .topbar .btn.on, html.theme-decoder .btn.cc.on-cc { color: var(--dc-teal); border-color: var(--dc-teal); background: #20363a; }
+/* segmented choices become round numbered chips */
+html.theme-decoder .dvseg { border: 0; gap: 6px; background: transparent; }
+html.theme-decoder .dvseg button { background: #4a4b50; color: #c9cacd; border-radius: 999px; min-width: 24px; height: 24px; padding: 0 7px; border: 0; }
+html.theme-decoder .dvseg button.on { background: var(--dc-teal); color: #0f2a2d; font-weight: 700; }
+html.theme-decoder .clipled { border-radius: 999px; background: #3a3b3f; color: #66676c; border-color: #4a4b50; }
+html.theme-decoder .clipled.on { background: var(--critical); color: #fff; }
+html.theme-decoder input[type=range], html.theme-decoder input[type=checkbox] { accent-color: var(--dc-teal); }
+
+/* video */
+html.theme-decoder .stage { border: 0; border-radius: 2px; background: #000; }
+html.theme-decoder body.alarm .stage { box-shadow: 0 0 0 3px var(--critical); }
+html.theme-decoder .stage-empty-title { color: #3a3b40; font-weight: 300; }
+
+/* side panel: deep blue-teal with faint flowing lines, like the console's navigation rail */
+html.theme-decoder .side {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900' viewBox='0 0 600 900'%3E%3Cg fill='none' stroke='%232ec4cf' stroke-opacity='.07' stroke-width='1'%3E%3Cpath d='M-50 620 C 120 520 260 760 650 560'/%3E%3Cpath d='M-50 640 C 130 545 270 780 650 585'/%3E%3Cpath d='M-50 660 C 140 570 280 800 650 610'/%3E%3Cpath d='M-50 680 C 150 595 290 820 650 635'/%3E%3Cpath d='M-50 700 C 160 620 300 840 650 660'/%3E%3Cpath d='M-50 720 C 170 645 310 860 650 685'/%3E%3Cpath d='M-50 260 C 160 160 330 380 650 200'/%3E%3Cpath d='M-50 285 C 170 190 340 405 650 228'/%3E%3Cpath d='M-50 310 C 180 220 350 430 650 256'/%3E%3C/g%3E%3C/svg%3E") center bottom / cover no-repeat,
+    linear-gradient(180deg, #1b2733 0%, #15212b 55%, #112530 100%);
+  border-left: 1px solid #1f2d39;
+}
+html.theme-decoder .side .card, html.theme-decoder .side .chart { background: rgba(45,46,49,.86); }
+html.theme-decoder .tabs { border-bottom: 1px solid #263644; }
+html.theme-decoder .tab { color: #9aa6b0; font-weight: 500; }
+html.theme-decoder .tab:hover { color: #fff; }
+html.theme-decoder .tab.active { color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 var(--dc-teal); }
+html.theme-decoder .drawer-close { color: #b3b4b8; }
+html.theme-decoder body.dash.drawer .side { box-shadow: -10px 0 30px rgba(0,0,0,.5); }
+html.theme-decoder .dash-bottom { background: transparent; border-top: 1px solid var(--dc-line); }
+
+/* fields */
+html.theme-decoder .opt input[type=number], html.theme-decoder .opt input[type=text], html.theme-decoder .opt input[type=time], html.theme-decoder .optsel,
+html.theme-decoder .srtbar input, html.theme-decoder .srtbar select, html.theme-decoder .mv-head input { background: var(--dc-field); color: var(--dc-ink); border: 1px solid #5a5b60; border-radius: 4px; }
+html.theme-decoder .srtbar { background: #26272a; border-bottom: 1px solid var(--dc-line); }
+html.theme-decoder .srt-title { background: var(--dc-teal); color: #0f2a2d; border: 0; border-radius: 999px; font-weight: 700; }
+html.theme-decoder .tip { background: #303135; color: var(--dc-ink); border: 1px solid #4a4b50; border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+
+/* log, events, toasts, menus */
+html.theme-decoder .log li { color: var(--dc-ink); border-bottom-color: var(--dc-line); }
+html.theme-decoder .log li time { color: #85868b; }
+html.theme-decoder .log li.err, html.theme-decoder .evlist li.bad { color: #ff6b68; }
+html.theme-decoder .log li.warn, html.theme-decoder .evlist li.warn { color: var(--warning); }
+html.theme-decoder .evlist li.good { color: var(--good); }
+html.theme-decoder .evlist li { border-bottom-color: var(--dc-line); color: var(--dc-ink); }
+html.theme-decoder .toast { background: #303135; color: var(--dc-ink); border: 0; border-top: 4px solid var(--dc-teal); border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+html.theme-decoder .recent-menu { background: #2a2b2e; border: 1px solid #4a4b50; border-radius: 4px; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+html.theme-decoder .rec, html.theme-decoder .rec.recvid { color: var(--critical); }
+html.theme-decoder .caplive { background: #000; color: #fff; border: 0; border-radius: 2px; }
+html.theme-decoder .mv-tile { background: var(--dc-panel); border: 0; border-top: 4px solid #6a6b70; border-radius: 4px; }
+html.theme-decoder .multiview { background: var(--bg); }
+html.theme-decoder .mv-stats { color: #b3b4b8; }
+html.theme-decoder .statusbar { background: #1c1d20; border-top: 1px solid #2c2d31; color: #a3a4a8; }
+html.theme-decoder .statusbar .credit { color: #77787d; }
+html.theme-decoder .statusbar .pcmini { color: #c9cacd; }
+html.theme-decoder ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.theme-decoder ::-webkit-scrollbar-thumb { background: #505156; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+html.theme-decoder ::-webkit-scrollbar-track { background: transparent; }

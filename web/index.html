@@ -25,8 +25,9 @@
 <link rel="stylesheet" href="theme-crimson.css">
 <link rel="stylesheet" href="theme-launch.css">
 <link rel="stylesheet" href="theme-orbitaldark.css">
+<link rel="stylesheet" href="theme-decoder.css">
 <link rel="stylesheet" href="mobile.css">
-<script>try { var t = localStorage.getItem('ss-theme'); t = ({ lcars: 'starship', nasa: 'mission' })[t] || t; if (/^(starship|cockpit|mission|cartoon|retro|rain|fairytale|orbital|christmas|cinema|crayon|broken|cleardark|clearlight|glass|rack|crimson|launch|orbitaldark)$/.test(t)) document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
+<script>try { var t = localStorage.getItem('ss-theme'); t = ({ lcars: 'starship', nasa: 'mission' })[t] || t; if (/^(starship|cockpit|mission|cartoon|retro|rain|fairytale|orbital|christmas|cinema|crayon|broken|cleardark|clearlight|glass|rack|crimson|launch|orbitaldark|decoder)$/.test(t)) document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -221,7 +222,7 @@
         <section class="card">
           <h3>Appearance</h3>
           <label class="opt"><span>Theme</span><select id="themeSel" class="optsel" aria-label="Theme">
-            <option value="standard">Standard (SI plugin look)</option><option value="cleardark">Clear dark (high visibility)</option><option value="clearlight">Clear light (high visibility)</option><option value="glass">Glass</option><option value="rack">Broadcast rack</option><option value="crimson">Crimson houndstooth</option><option value="launch">Launch control</option><option value="starship">Starship console</option>
+            <option value="standard">Standard (SI plugin look)</option><option value="cleardark">Clear dark (high visibility)</option><option value="clearlight">Clear light (high visibility)</option><option value="glass">Glass</option><option value="rack">Broadcast rack</option><option value="crimson">Crimson houndstooth</option><option value="launch">Launch control</option><option value="decoder">Decoder console</option><option value="starship">Starship console</option>
             <option value="cockpit">Hyperspace cockpit</option><option value="mission">Mission control</option><option value="cartoon">Cartoon</option><option value="retro">Woodgrain retro</option><option value="rain">Digital rain</option><option value="fairytale">Fairytale</option><option value="orbital">Orbital (clean light sci-fi)</option><option value="orbitaldark">Orbital dark</option><option value="christmas">Christmas</option><option value="cinema">Cinema red</option><option value="crayon">Crayon box</option><option value="broken">Broken (deliberately sloppy)</option></select></label>
           <label class="opt"><span>Highlight panels with an issue</span><input type="checkbox" id="optIssueHl" checked></label>
           <div class="theme-pick" hidden>

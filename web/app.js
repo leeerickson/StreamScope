@@ -1869,7 +1869,7 @@ $('#btnSaveTranscript').onclick = () => {
 function applyTheme(name, save = true) {
   const RENAMED = { lcars: 'starship', nasa: 'mission' };       // 1.14 renames; saved settings keep working
   if (RENAMED[name]) name = RENAMED[name];
-  const THEMES = ['starship', 'cockpit', 'mission', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack', 'crimson', 'launch', 'orbitaldark'];
+  const THEMES = ['starship', 'cockpit', 'mission', 'cartoon', 'retro', 'rain', 'fairytale', 'orbital', 'christmas', 'cinema', 'crayon', 'broken', 'cleardark', 'clearlight', 'glass', 'rack', 'crimson', 'launch', 'orbitaldark', 'decoder'];
   const theme = THEMES.includes(name) ? name : 'standard';
   THEMES.forEach(t => document.documentElement.classList.toggle('theme-' + t, theme === t));
   const sel = document.getElementById('themeSel'); if (sel) sel.value = theme;
