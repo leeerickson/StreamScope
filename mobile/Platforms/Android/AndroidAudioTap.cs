@@ -32,7 +32,7 @@ public sealed class AndroidAudioTap : IDisposable
     private int _rHead, _rCount;
     private long _written;                                // frames handed to AudioTrack
     private volatile bool _started;
-    private int _underruns;
+    private int _underruns, _emptyRun;
 
     private volatile int _inCh = 2;
     private float _volume = 1f;
@@ -193,8 +193,13 @@ public sealed class AndroidAudioTap : IDisposable
                 int cap = _ring.Length;
                 for (int i = 0; i < have; i++) { chunk[i] = _ring[_rHead]; if (++_rHead == cap) _rHead = 0; }
                 _rCount -= have;
-                if (have == n) _started = true;
-                else if (_started && !_paused) _underruns++;
+                if (have == n) { _started = true; _emptyRun = 0; }
+                else if (_started && !_paused)
+                {
+                    // a short gap is an audible underrun; a long one is the stream stopping or reconnecting: stop counting
+                    if (have == 0 && ++_emptyRun >= 20) { _started = false; _emptyRun = 0; }
+                    else _underruns++;
+                }
             }
             if (have < n) Array.Clear(chunk, have, n - have);   // ran dry: play silence instead of stopping the track
             try
