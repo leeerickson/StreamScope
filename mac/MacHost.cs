@@ -195,7 +195,7 @@ public sealed class MacHost
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard((string)m["text"] ?? ""); break;
-                case "copyScreen": CopyScreen((double?)m["top"] ?? 0, (double?)m["innerHeight"] ?? 0); break;
+                case "copyScreen": CopyScreen((double?)m["top"] ?? 0, (double?)m["bottom"] ?? 0, (double?)m["innerHeight"] ?? 0); break;
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;
                 case "csvRow": CsvRow(m); break;
@@ -568,7 +568,7 @@ public sealed class MacHost
     /// Copy screen: macOS's screencapture copies the window area below the page's URL bar straight to the clipboard.
     /// The first time, macOS asks to allow Screen Recording for StreamScope.
     /// </summary>
-    private void CopyScreen(double topCss, double innerHeight)
+    private void CopyScreen(double topCss, double bottomCss, double innerHeight)
     {
         Task.Run(() =>
         {
@@ -576,7 +576,7 @@ public sealed class MacHost
             {
                 var loc = _win.Location; var size = _win.Size;          // window frame, in points
                 double titleBar = innerHeight > 0 ? Math.Max(0, size.Height - innerHeight) : 28;
-                int x = loc.X, y = (int)Math.Round(loc.Y + titleBar + topCss), w = size.Width, h = (int)Math.Round(size.Height - titleBar - topCss);
+                int x = loc.X, y = (int)Math.Round(loc.Y + titleBar + topCss), w = size.Width, h = (int)Math.Round(size.Height - titleBar - topCss - Math.Max(0, bottomCss));
                 if (w < 2 || h < 2) { Later(() => Post(new { type = "screenCopied", ok = false, error = "nothing to copy" })); return; }
                 Thread.Sleep(120);
                 var psi = new System.Diagnostics.ProcessStartInfo("/usr/sbin/screencapture") { UseShellExecute = false };

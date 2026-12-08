@@ -1835,8 +1835,11 @@ $('#btnShot').onclick = () => {
   if (!host) { log('Copy screen works in the StreamScope app', 'warn'); return; }
   const bar = document.querySelector('.topbar'), r = bar && bar.offsetParent !== null ? bar.getBoundingClientRect() : null;
   const top = r && r.height ? Math.max(0, r.bottom) : 0;
+  // and the status line at the bottom ("Playing …")
+  const sb = document.querySelector('.statusbar'), sr = sb && sb.offsetParent !== null ? sb.getBoundingClientRect() : null;
+  const bottom = sr && sr.height ? Math.max(0, window.innerHeight - sr.top) : 0;
   document.activeElement && document.activeElement.blur && document.activeElement.blur();   // no focus ring in the picture
-  send({ type: 'copyScreen', top, dpr: window.devicePixelRatio || 1, innerHeight: window.innerHeight, innerWidth: window.innerWidth });
+  send({ type: 'copyScreen', top, bottom, dpr: window.devicePixelRatio || 1, innerHeight: window.innerHeight, innerWidth: window.innerWidth });
 };
 $('#btnRec').onclick = () => send({ type: st.recording ? 'csvStop' : 'csvStart' });
 $('#btnCopy').onclick = () => { send({ type: 'clipboard', text: report() }); log('Report copied to clipboard'); };

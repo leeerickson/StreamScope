@@ -388,7 +388,7 @@ public sealed class MainForm : Form
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard.SetText((string)m["text"] ?? ""); break;
-                case "copyScreen": await CopyScreen((double?)m["top"] ?? 0, (double?)m["dpr"] ?? 1); break;
+                case "copyScreen": await CopyScreen((double?)m["top"] ?? 0, (double?)m["bottom"] ?? 0, (double?)m["dpr"] ?? 1); break;
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;
                 case "csvRow": CsvRow(m); break;
@@ -1498,18 +1498,19 @@ public sealed class MainForm : Form
     }
 
     /// <summary>
-    /// Copy screen: copies what the window shows below the page's URL bar to the clipboard. It is read from the screen,
+    /// Copy screen: copies what the window shows between the page's URL bar and status line to the clipboard. It is read from the screen,
     /// so the VLC video (a native surface over the page) and GPU-drawn video are in the picture as you see them.
     /// </summary>
-    private async Task CopyScreen(double topCss, double dpr)
+    private async Task CopyScreen(double topCss, double bottomCss, double dpr)
     {
         try
         {
             if (WindowState == FormWindowState.Minimized || !Visible) { Post(new { type = "screenCopied", ok = false, error = "the window is minimized" }); return; }
             await Task.Delay(120);   // let the button's pressed look and any tooltip clear
             var client = RectangleToScreen(ClientRectangle);
-            int top = (int)Math.Round(Math.Max(0, topCss) * (dpr > 0 ? dpr : 1));
-            var area = Rectangle.Intersect(new Rectangle(client.X, client.Y + top, client.Width, client.Height - top), SystemInformation.VirtualScreen);
+            double k = dpr > 0 ? dpr : 1;
+            int top = (int)Math.Round(Math.Max(0, topCss) * k), bottom = (int)Math.Round(Math.Max(0, bottomCss) * k);   // URL bar, status line
+            var area = Rectangle.Intersect(new Rectangle(client.X, client.Y + top, client.Width, client.Height - top - bottom), SystemInformation.VirtualScreen);
             if (area.Width < 2 || area.Height < 2) { Post(new { type = "screenCopied", ok = false, error = "the window is off screen" }); return; }
             using var bmp = new Bitmap(area.Width, area.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(area.Location, Point.Empty, area.Size, CopyPixelOperation.SourceCopy);
