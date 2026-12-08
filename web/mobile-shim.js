@@ -31,7 +31,26 @@
     b.classList.remove('fit-1', 'fit-2', 'fit-3');
     for (const c of ['fit-1', 'fit-2', 'fit-3']) { if (b.scrollWidth <= b.clientWidth + 1) break; b.classList.add(c); }
   };
+  // the video is pinned under the top bar while the data below scrolls: wrap it (and the alert holder that
+  // placeNativeOverlays() puts after it) in a sticky box, and keep the sticky offsets in step with the real heights
+  const pinVideo = () => {
+    const stage = document.getElementById('stage'); if (!stage || stage.parentElement.classList.contains('pin')) return;
+    const pin = document.createElement('div'); pin.className = 'pin';
+    stage.before(pin); pin.appendChild(stage);
+    const ov = document.getElementById('nativeOverlays'); if (ov) pin.appendChild(ov);
+    const bar = document.querySelector('.topbar'), root = document.documentElement.style;
+    const sync = () => {
+      const top = bar ? bar.offsetHeight : 0;
+      const pinned = getComputedStyle(pin).position === 'sticky';
+      root.setProperty('--ss-top', top + 'px');
+      root.setProperty('--ss-tabs-top', (top + (pinned ? pin.offsetHeight : 0)) + 'px');
+    };
+    sync();
+    if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(pin); if (bar) ro.observe(bar); }
+    addEventListener('resize', sync);
+  };
   addEventListener('DOMContentLoaded', () => {
+    pinVideo();
     fitBrand();
     const b = document.querySelector('.topbar');
     if (b && window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitBrand)).observe(b);
