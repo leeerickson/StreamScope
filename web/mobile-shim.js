@@ -25,4 +25,16 @@
   console.error = (...a) => { fwd('console.error', a); ce(...a); };
   addEventListener('error', e => fwd('page error', [e.message + ' @ ' + (e.filename || '') + ':' + (e.lineno || '')]));
   addEventListener('unhandledrejection', e => fwd('unhandled rejection', [e.reason]));
+  // the wordmark never gets clipped mid-word: step its size down until it fits, then show only the logo
+  const fitBrand = () => {
+    const b = document.querySelector('.topbar > .brand'); if (!b) return;
+    b.classList.remove('fit-1', 'fit-2', 'fit-3');
+    for (const c of ['fit-1', 'fit-2', 'fit-3']) { if (b.scrollWidth <= b.clientWidth + 1) break; b.classList.add(c); }
+  };
+  addEventListener('DOMContentLoaded', () => {
+    fitBrand();
+    const b = document.querySelector('.topbar');
+    if (b && window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitBrand)).observe(b);
+    if (document.fonts) document.fonts.ready.then(fitBrand);
+  });
 })();

@@ -14,8 +14,12 @@ html.mobile .topbar { position: sticky; top: 0; z-index: 130; display: grid; gri
 html.mobile .topbar > * { display: none; }
 html.mobile .topbar > .brand { display: grid; grid-column: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 13.5px; letter-spacing: 0; }
 html.mobile .topbar > .brand::after { display: none; }
+/* the wordmark shrinks to fit (narrow phones, large system text), and as a last resort only the logo shows: fitBrand() */
+html.mobile .topbar > .brand.fit-1 { font-size: 12px; }
+html.mobile .topbar > .brand.fit-2 { font-size: 10.5px; }
+html.mobile .topbar > .brand.fit-3 { font-size: 0; }
 html.mobile .topbar > #btnPlay, html.mobile .topbar > #btnStop, html.mobile .topbar > #btnPalette, html.mobile .topbar > #btnHelp { display: inline-flex; }
-html.mobile .topbar > #btnPlay { grid-column: 2; min-width: 0; height: 38px; padding: 0 16px; }
+html.mobile .topbar > #btnPlay { grid-column: 2; min-width: 0; height: 38px; padding: 0 12px; letter-spacing: .06em; }
 html.mobile .topbar > #btnStop { grid-column: 3; width: 38px; height: 38px; padding: 0; font-size: 0; gap: 0; }
 html.mobile .topbar > #btnPalette { grid-column: 4; width: 38px; height: 38px; padding: 0; }
 html.mobile .topbar > #btnHelp { display: none; }
@@ -88,8 +92,9 @@ html.mobile .pal-foot { display: none; }
 
 /* ---- VLC on phones: its picture is a native layer above the page, so the alert cards, ongoing alerts and the
    "Connecting…" message sit just below the video (over the controls) instead of on it. See placeNativeOverlays(). ---- */
-html.mobile .native-ov { position: relative; z-index: 60; height: 0; margin-top: -10px; overflow: visible;   /* takes no space */
-  display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding-top: 6px; }
+html.mobile .native-ov { position: relative; z-index: 60; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: -10px; }
+/* while something is showing it takes real space, so the controls move down instead of being covered */
+html.mobile .native-ov:has(> .show, > .stage-msg:not([hidden])) { margin-top: 0; }
 html.mobile .native-ov > .alert-flash, html.mobile .native-ov > .alert-dock { position: static; transform: none; width: auto; max-width: none; }
 html.mobile .native-ov > .alert-flash:not(.show), html.mobile .native-ov > .alert-dock:not(.show) { display: none; }
 html.mobile .native-ov > .alert-flash.show ~ .alert-dock { display: none; }   /* one stack at a time: new alerts first */
