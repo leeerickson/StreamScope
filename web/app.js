@@ -512,6 +512,7 @@ function resolveEngine0(url) {
   if (isHls(url)) {
     if (pref === 'browser' || st.settings.hlsEngine === 'browser' || st.hlsBrowserForUrl === url) return 'hls';
     if (st.settings.hlsEngine === 'vlc') return 'vlc';
+    if (window.SS_MOBILE) return 'vlc';   // phones: VLC decodes straight to the screen; the app relays and analyses the stream
     return st.ffAvailable !== false ? 'ffmpeg' : 'hls';   // default: FFmpeg (reliable audio, captions, steady pacing)
   }
   return 'vlc';
@@ -560,7 +561,7 @@ function play(isReconnect = false, forceEngine = null) {
   else if (st.mode === 'ffmpeg') { startFfmpeg(url); ensureAudioGraph(); }
   else send({ type: 'vlcPlay', url, caching: st.settings.networkCachingMs, hw: st.settings.hwDecoder || (st.settings.hardwareDecoding === false ? 'none' : 'auto'), srt: isSrt(url) ? srtOptions() : null,
               audioTap: st.settings.vlcAudioMeters !== false, captions: !!st.settings.showCaptions,
-              smooth: !!st.settings.vlcSmooth, deinterlace: !!st.settings.vlcDeinterlace });
+              smooth: !!st.settings.vlcSmooth, deinterlace: !!st.settings.vlcDeinterlace, hls: isHls(url) });
   vlcDiag.reset();
   layoutVideo();
   render();
@@ -1386,6 +1387,7 @@ function vlcSample(m) {
       availBps: srt.bandwidthMbps > 0 ? srt.bandwidthMbps * 1e6 : null, srt, route: 'SRT (libsrt) → VLC'
     } : {}),
     video: m.video, audio: m.audio, decoderHw: st.settings.hardwareDecoding, textTracks: m.text || [],
+    ...(m.ts ? { ts: m.ts, tsSource: 'input' } : {}),   // phones: the app analyses the TS it relays (HLS) or receives (SRT)
     vlcWarn: vlcDiag.push(m.warnings)
   });
   if (metrics.startup == null && (m.displayed > 0 || (!m.video && m.playedAudio > 0))) {

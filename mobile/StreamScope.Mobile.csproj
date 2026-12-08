@@ -42,7 +42,7 @@
 
   <ItemGroup>
     <!-- shared with the desktop apps -->
-    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../NetProbe.cs;../NetCheck.cs;../SrtReceiver.cs;../AudioMeter.cs;../AudioSync.cs;../AudioProbe.cs;../HlsProxy.cs" />
+    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../NetProbe.cs;../NetCheck.cs;../SrtReceiver.cs;../AudioMeter.cs;../AudioSync.cs;../AudioProbe.cs;../HlsProxy.cs;../TsAnalyzer.cs" />
     <!-- the web interface, served to the web view from the app package (Resources/Raw/web/...) -->
     <MauiAsset Include="../web/**/*" Exclude="../web/preview-*.jpg;../web/wall.*;../web/guide.html" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
     <MauiAsset Include="../web/guide.html" LogicalName="web/guide.html" />

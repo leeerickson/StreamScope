@@ -333,8 +333,9 @@ function picReset() {
 }
 // Frames are fetched with createImageBitmap, scaled down on the GPU and delivered asynchronously, so the
 // UI thread never waits for a full-size frame to be copied back from the video decoder.
-// The phone app's VLC player draws outside the page, so it sends a snapshot instead: a 160×90 picture and a
-// 128×128 crop at native resolution (vlcFrame), one per request, which feed the same checks.
+// The phone app's VLC player draws outside the page, so it sends a snapshot instead (vlcFrame, every few seconds,
+// taken at reduced size so it costs the player little): a 160×90 picture and a 128×128 crop, which feed the same checks.
+// Blockiness and sharpness from a reduced snapshot are estimates.
 function vlcFramesAvailable() { return !!window.SS_MOBILE && st.mode === 'vlc' && !st.userStopped; }
 async function picFrames() {
   if (vlcFramesAvailable()) {
@@ -365,7 +366,9 @@ async function picSample() {
   try { fr = await picFrames(); } catch { fr = 'wait'; }
   pic.busy = false;
   pic.enabled = !!fr;
-  if (!fr || fr === 'wait') { pic.lastT = performance.now(); return; }
+  // (VLC snapshots come every few seconds: keep timing from the last one, so black/frozen durations stay right)
+  if (!fr || (fr === 'wait' && !vlcFramesAvailable())) pic.lastT = performance.now();
+  if (!fr || fr === 'wait') return;
   const { small, crop, el } = fr;
   if (!pic.c) {
     pic.c = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
@@ -963,7 +966,7 @@ function renderPro(s) {
   else if (!pic.enabled) setRow('Picture checks', pro.cfg.light ? 'off (lightweight mode)' : pro.cfg.picture === false ? 'off' : '—');
   else {
     const snaps = st.mode === 'vlc';   // the phone's VLC player: one snapshot a second, no per-frame timing
-    setRow('Picture checks', snaps ? 'Active (VLC snapshot each second)' : 'Active', 'good');
+    setRow('Picture checks', snaps ? 'Active (VLC snapshot every 3 s; blockiness and sharpness estimated)' : 'Active', 'good');
     setRow('Black picture', pic.blackSec > 0 ? `BLACK for ${pic.blackSec.toFixed(0)} s` : 'no', pic.blackSec >= 3 ? 'bad' : pic.blackSec > 0 ? 'warn' : 'good');
     setRow('Frozen picture', pic.frozenSec > 1 ? `no change for ${pic.frozenSec.toFixed(0)} s` : 'no', pic.frozenSec >= 4 ? 'bad' : pic.frozenSec > 1 ? 'warn' : 'good',
       'Decoder delivers frames but the picture is identical (frozen encoder/source, or a still slate)');

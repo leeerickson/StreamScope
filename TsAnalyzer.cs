@@ -83,6 +83,13 @@ public sealed class TsAnalyzer
 
     private double Now => _clock.Elapsed.TotalSeconds;
 
+    /// <summary>
+    /// The TS arrives as HLS segments (read through the relay). Packagers commonly put one PAT/PMT at the start of
+    /// each segment and segments arrive in bursts, so the broadcast timing checks (PAT/PMT every 0.5 s, PCR arrival
+    /// jitter) don't apply and are skipped; everything else (continuity, PCR, PTS, GOP, A/V offset, PIDs) still does.
+    /// </summary>
+    public bool Segmented { get; set; }
+
     private Pid GetPid(int id)
     {
         if (!_pids.TryGetValue(id, out var p))
@@ -188,7 +195,7 @@ public sealed class TsAnalyzer
         // delivery (a slow HLS segment, FFmpeg catching up) isn't mistaken for a missing PAT. Gaps over 10 s are
         // clock resets, not errors.
         double t = StreamTime(now);
-        if (_lastPat >= 0 && t - _lastPat > 0.5 && t - _lastPat < 10) PatErrors++;
+        if (!Segmented && _lastPat >= 0 && t - _lastPat > 0.5 && t - _lastPat < 10) PatErrors++;
         _lastPat = t; _lastPatWall = now;
         if (!SectionOk(b, s, end, out int secLen)) return;
         int loopEnd = s + 3 + secLen - 4;
@@ -205,7 +212,7 @@ public sealed class TsAnalyzer
         s += 1 + b[s];
         if (s + 12 > end || b[s] != 0x02) { PmtErrors++; return; }
         double t = StreamTime(now);
-        if (_lastPmt >= 0 && t - _lastPmt > 0.5 && t - _lastPmt < 10) PmtErrors++;
+        if (!Segmented && _lastPmt >= 0 && t - _lastPmt > 0.5 && t - _lastPmt < 10) PmtErrors++;
         _lastPmt = t;
         if (!SectionOk(b, s, end, out int secLen)) return;
         _pcrPid = ((b[s + 8] & 0x1F) << 8) | b[s + 9];
@@ -270,17 +277,17 @@ public sealed class TsAnalyzer
             double now = Now;
             // PID error: an elementary stream announced in the PMT not seen for 5 s
             foreach (var p in _pids.Values)
-                if ((p.Kind == "video" || p.Kind == "audio") && p.Packets > 0 && now - p.LastSeen > 5) { PidErrors++; p.LastSeen = now; }
+                if ((p.Kind == "video" || p.Kind == "audio") && p.Packets > 0 && now - p.LastSeen > (Segmented ? 30 : 5)) { PidErrors++; p.LastSeen = now; }   // HLS: segments can be 10 s apart
             // forget PIDs not seen for a minute that aren't announced streams (corrupt packets create random PIDs,
             // which would otherwise pile up and be serialised every second for hours)
             foreach (var stale in _pids.Values.Where(p => p.Kind is not ("video" or "audio" or "PAT" or "PMT") && now - p.LastSeen > 60).Select(p => p.Id).ToList())
                 _pids.Remove(stale);
             // PAT absent for over a second while the stream itself moved on (not just paused)
-            if (_lastPatWall >= 0 && now - _lastPatWall > 1.0 && StreamTime(now) - _lastPat > 1.0) { PatErrors++; _lastPatWall = now; _lastPat = StreamTime(now); }
+            if (!Segmented && _lastPatWall >= 0 && now - _lastPatWall > 1.0 && StreamTime(now) - _lastPat > 1.0) { PatErrors++; _lastPatWall = now; _lastPat = StreamTime(now); }
 
             // PCR arrival jitter: residual of arrival vs PCR after removing the linear trend (last 5 s)
             double? pcrJitterMs = null;
-            if (_pcrWin.Count >= 10)
+            if (_pcrWin.Count >= 10 && !Segmented)
             {
                 var a = _pcrWin.ToArray();
                 double mx = a.Average(x => x.pcr), my = a.Average(x => x.arrival);

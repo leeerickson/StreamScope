@@ -127,7 +127,7 @@ public sealed class MainPage : ContentPage
                     break;
                 case "vlcPlay":
                     _wantCaptions = (bool?)m["captions"] ?? false;
-                    await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true);
+                    await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true, (bool?)m["hls"] ?? false);
                     break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcFrameReq": VlcFrame(); break;
@@ -232,7 +232,7 @@ public sealed class MainPage : ContentPage
         catch { return true; }
     }
 
-    private async Task VlcPlay(string url, int caching, bool hw, JsonNode srt, bool audioTap)
+    private async Task VlcPlay(string url, int caching, bool hw, JsonNode srt, bool audioTap, bool hls)
     {
         EnsureVlc(audioTap);
         VlcStop();
@@ -241,7 +241,11 @@ public sealed class MainPage : ContentPage
         if (mine != _playGen) return;                      // another play or stop arrived meanwhile
         CreatePlayer(audioTap);                            // audio meters on or off (Options → Audio monitoring)
         Diagnostics.SetState("VLC playing " + url, "vlc", false);
-        var media = new Media(_libVlc, url, FromType.FromLocation);
+        // the stream's own structure (GOP, A/V offset, continuity...) where the app sees the TS: HLS via the relay, SRT
+        _ts = hls || url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase) ? new TsAnalyzer() : null;
+        string playUrl = url;
+        if (hls) playUrl = RelayForVlc(url);   // HLS: VLC reads through the app's relay, which analyses every segment
+        var media = new Media(_libVlc, playUrl, FromType.FromLocation);
         media.AddOption($":network-caching={caching}");
         media.AddOption($":live-caching={caching}");
         if (!hw) media.AddOption(":codec=avcodec,none");   // software decoding instead of the phone's MediaCodec
@@ -289,6 +293,7 @@ public sealed class MainPage : ContentPage
         var rx = new SrtReceiver();
         var pipe = new SrtPipe();
         rx.Data += pipe.Write;
+        var ts = _ts; rx.Data += (b, n) => ts?.Feed(b, n);   // analyse the TS as received (before VLC)
         rx.Disconnected += reason => MainThread.BeginInvokeOnMainThread(() =>
         {
             pipe.Complete();   // VLC reaches the end of input and reports "end"; the page reconnects
@@ -336,6 +341,8 @@ public sealed class MainPage : ContentPage
         Diagnostics.SetState("idle", "", false);
         _vlcTimer?.Stop();
         _probe?.Dispose(); _probe = null;
+        _relay?.Close(_vlcRelaySession); _vlcRelaySession = null;
+        _ts = null;
         var old = _media; _media = null;
         ApplyVideoVisibility();   // _media is null now: parks the view off screen
         var player = _player;
@@ -382,6 +389,8 @@ public sealed class MainPage : ContentPage
             var p = _probe.Snapshot();
             probe = new { last = p.last, avg = p.avg, jitter = p.jitter, loss = p.lossPct, samples = p.samples, method = _probe.Method };
         }
+        object ts = null;
+        try { ts = _ts?.Snapshot(); } catch { }
         object srtStats = null;
         long readBytes = D(cur.ReadBytes, _prev.ReadBytes);
         if (_srt != null)
@@ -410,6 +419,7 @@ public sealed class MainPage : ContentPage
             discontinuity = D(cur.DemuxDiscontinuity, _prev.DemuxDiscontinuity),
             bufferPct = _bufferPct,
             video, audio, text, probe,
+            ts = ts,
             warnings = new { late = _wLate, pcrLate = _wPcrLate, deadlock = 0, disc = _wDisc, hwSurfaces = 0 }
         });
         ApplyVlcCaptions();
@@ -456,7 +466,29 @@ public sealed class MainPage : ContentPage
     // directly. The relay (127.0.0.1 only) fetches them for the page and adds the headers, so the stream plays in the
     // browser engine with all of its measurements (segments, GOP, A/V timing, picture checks) instead of VLC.
     private HlsProxy _relay;
-    private HlsProxy.Session _relaySession;
+    private HlsProxy.Session _relaySession, _vlcRelaySession;
+    private TsAnalyzer _ts;   // the stream as it arrives (HLS segments through the relay, or SRT), like the desktop's FFmpeg engine
+
+    /// <summary>
+    /// HLS for VLC: played through the relay (best quality only, as the desktop's FFmpeg engine does, so the analysis
+    /// sees one continuous stream), and every media segment goes through the TS analyser on the way.
+    /// </summary>
+    private string RelayForVlc(string url)
+    {
+        try
+        {
+            _relay ??= new HlsProxy();
+            _relay.Close(_vlcRelaySession);
+            var (session, local) = _relay.Open(url);
+            var ts = _ts;
+            if (ts != null) ts.Segmented = true;
+            session.SegmentData = (b, n) => ts?.Feed(b, n);
+            _vlcRelaySession = session;
+            Diagnostics.Write($"[hls] VLC through the relay: {url}");
+            return local;
+        }
+        catch (Exception ex) { Diagnostics.Write("[hls] relay unavailable: " + ex.Message); return url; }
+    }
 
     private void HlsRelayOpen(string url)
     {
@@ -475,13 +507,17 @@ public sealed class MainPage : ContentPage
 
     // ---- picture checks: the page can't read pixels from VLC's native view, so it asks for a snapshot each second
     private int _frameBusy;
+    private long _frameLast;
     private bool _frameWarned, _frameOk;
 
     private void VlcFrame()
     {
 #if ANDROID
         var player = _player;
-        if (_media == null || player == null || !player.IsPlaying || Interlocked.Exchange(ref _frameBusy, 1) == 1) return;
+        if (_media == null || player == null || !player.IsPlaying) return;
+        if (Environment.TickCount64 - _frameLast < 3000) return;   // one every 3 s: a snapshot costs the player some work
+        if (Interlocked.Exchange(ref _frameBusy, 1) == 1) return;
+        _frameLast = Environment.TickCount64;
         int gen = _playGen;
         long t = player.Time;
         _ = Task.Run(() =>
@@ -490,7 +526,7 @@ public sealed class MainPage : ContentPage
             {
                 string file = Path.Combine(FileSystem.CacheDirectory, "frame.png");
                 File.Delete(file);
-                bool ok = player.TakeSnapshot(0, file, 0, 0) && File.Exists(file);   // native resolution
+                bool ok = player.TakeSnapshot(0, file, 640, 0) && File.Exists(file);   // 640 px wide (height keeps the aspect)
                 using var bmp = ok ? Android.Graphics.BitmapFactory.DecodeFile(file) : null;
                 if (bmp == null)
                 {
