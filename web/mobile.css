@@ -12,7 +12,9 @@ html.mobile * { -webkit-tap-highlight-color: transparent; }
 /* ---- top bar: brand, Play / Stop and the search button on one row, the stream address full width below ---- */
 html.mobile .topbar { position: sticky; top: 0; z-index: 130; display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; padding: 8px 10px; }
 html.mobile .topbar > * { display: none; }
-html.mobile .topbar > .brand { display: grid; grid-column: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 13.5px; letter-spacing: 0; }
+/* themes give the bar a see-through background; while it sticks to the top, the page must not show through it */
+html.mobile .topbar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg, #121212); }
+html.mobile .topbar > .brand { display: grid; grid-template-columns: auto auto; grid-template-rows: auto; grid-auto-flow: column; justify-content: start; align-items: center; align-self: center; grid-column: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 13.5px; letter-spacing: 0; }
 html.mobile .topbar > .brand::after { display: none; }
 /* the wordmark shrinks to fit (narrow phones, large system text), and as a last resort only the logo shows: fitBrand() */
 html.mobile .topbar > .brand.fit-1 { font-size: 12px; }
@@ -100,3 +102,4 @@ html.mobile .native-ov > .alert-flash:not(.show), html.mobile .native-ov > .aler
 html.mobile .native-ov > .alert-flash.show ~ .alert-dock { display: none; }   /* one stack at a time: new alerts first */
 html.mobile .native-ov > .stage-msg { position: static; transform: none; align-self: center; max-width: 92%; background: rgb(20,20,24); box-shadow: 0 6px 18px rgba(0,0,0,.5); }   /* opaque: it sits over the tiles here */
 html.mobile .native-ov > .stage-msg[hidden] { display: none; }
+html.mobile .topbar > .brand > .brand-mark { grid-row: 1; }

@@ -97,12 +97,13 @@ public sealed class AndroidAudioTap : IDisposable
     {
         try
         {
-            // `format` is VLC's 4-character buffer: write exactly 4 bytes, never a whole IntPtr.
+            // `format` is VLC's 4-character buffer: write exactly 4 bytes, never a whole IntPtr. LibVLC for Android
+            // doesn't map the "FL32" alias the desktop uses, so name the codec directly: f32l (float32 little-endian).
             ref byte f = ref System.Runtime.CompilerServices.Unsafe.As<IntPtr, byte>(ref format);
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'F';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 1) = (byte)'L';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 2) = (byte)'3';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 3) = (byte)'2';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'f';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 1) = (byte)'3';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 2) = (byte)'2';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 3) = (byte)'l';
             int ch = channels >= 6 ? 6 : 2;
             rate = Rate; channels = (uint)ch;
             lock (_lock) { _inCh = ch; _meter.Reset(ch); }
