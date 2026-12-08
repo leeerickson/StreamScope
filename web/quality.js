@@ -342,7 +342,27 @@ function qWithToken(u) {
     return x.toString();
   } catch { return u; }
 }
+// Phone app: the page can't read servers that send no CORS headers (the desktop's web view runs without that check),
+// so the app makes the request and hands back status, headers and body.
+const qHostWait = new Map(); let qHostId = 0;
+function qHostResult(m) { const f = qHostWait.get(m.id); if (f) { qHostWait.delete(m.id); f(m); } }
+function qHostFetch(url, opt, t0) {
+  return new Promise(resolve => {
+    const id = ++qHostId, timeout = opt.timeout || 8000;
+    const to = setTimeout(() => { qHostWait.delete(id); resolve({ ok: false, status: 0, error: 'timed out', ms: qMs() - t0 }); }, timeout + 1000);
+    qHostWait.set(id, m => {
+      clearTimeout(to);
+      const r = { ok: !!m.ok, status: m.status || 0, headers: new Headers(m.headers || {}), ms: m.ms != null ? m.ms : qMs() - t0 };
+      if (m.error) r.error = m.error;
+      if (opt.head) { const b = atob(m.b64 || ''), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); r.buf = u.buffer; }
+      else r.text = m.text || '';
+      resolve(r);
+    });
+    send({ type: 'httpFetch', id, url: qWithToken(url), headers: opt.headers || {}, head: opt.head || 0, timeout });
+  });
+}
 async function qFetch(url, opt = {}) {
+  if (window.SS_MOBILE && /^https?:/i.test(url)) return qHostFetch(url, opt, qMs());
   const ctl = new AbortController(), t0 = qMs(), to = setTimeout(() => ctl.abort(), opt.timeout || 8000);
   try {
     const r = await fetch(qWithToken(url), { cache: 'no-store', signal: ctl.signal, headers: opt.headers || {} });

@@ -132,6 +132,7 @@ public sealed class MainPage : ContentPage
                 case "vlcStop": VlcStop(); break;
                 case "vlcFrameReq": VlcFrame(); break;
                 case "hlsRelay": HlsRelayOpen((string)m["url"]); break;
+                case "httpFetch": _ = HttpFetch(m); break;
                 case "vlcPause": _player?.Pause(); break;
                 case "volume": if (_player != null) _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
                 case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(); break;
@@ -413,6 +414,42 @@ public sealed class MainPage : ContentPage
         });
         ApplyVlcCaptions();
         _prev = cur;
+    }
+
+    // ---- HTTP for the page's playlist checks: the page can't read servers without CORS headers, so the app fetches
+    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = true, AutomaticDecompression = System.Net.DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    });
+
+    private async Task HttpFetch(JsonNode m)
+    {
+        int id = (int?)m["id"] ?? 0, head = (int?)m["head"] ?? 0, timeout = Math.Clamp((int?)m["timeout"] ?? 8000, 1000, 30000);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            using var cts = new CancellationTokenSource(timeout);
+            var req = new HttpRequestMessage(HttpMethod.Get, (string)m["url"]);
+            if (m["headers"] is JsonObject hs)
+                foreach (var kv in hs) req.Headers.TryAddWithoutValidation(kv.Key, (string)kv.Value);
+            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            var headers = new Dictionary<string, string>();
+            foreach (var h in resp.Headers) headers[h.Key.ToLowerInvariant()] = string.Join(", ", h.Value);
+            foreach (var h in resp.Content.Headers) headers[h.Key.ToLowerInvariant()] = string.Join(", ", h.Value);
+            using var src = await resp.Content.ReadAsStreamAsync(cts.Token);
+            int max = head > 0 ? head : 4 * 1024 * 1024;   // playlists are small; never pull a whole segment for a check
+            var buf = new byte[Math.Min(max, 256 * 1024)];
+            using var ms = new MemoryStream();
+            int n;
+            while (ms.Length < max && (n = await src.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, max - ms.Length)), cts.Token)) > 0) ms.Write(buf, 0, n);
+            long took = sw.ElapsedMilliseconds;
+            if (head > 0) Post(new { type = "httpFetchResult", id, ok = resp.IsSuccessStatusCode, status = (int)resp.StatusCode, headers, b64 = Convert.ToBase64String(ms.ToArray()), ms = took });
+            else Post(new { type = "httpFetchResult", id, ok = resp.IsSuccessStatusCode, status = (int)resp.StatusCode, headers, text = Encoding.UTF8.GetString(ms.ToArray()), ms = took });
+        }
+        catch (Exception ex)
+        {
+            Post(new { type = "httpFetchResult", id, ok = false, status = 0, error = ex is OperationCanceledException ? "timed out" : ex.Message, ms = sw.ElapsedMilliseconds });
+        }
     }
 
     // ---- HLS relay: many HLS servers send no CORS headers, so the page's browser engine (hls.js) can't load them

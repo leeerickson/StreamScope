@@ -1730,6 +1730,7 @@ function onHost(m) {
       if (m.url) { $('#url').value = m.url; play(); }
       break;
     case 'vlcSample': if (st.mode === 'vlc' && !st.userStopped) vlcSample(m); break;
+    case 'httpFetchResult': if (typeof qHostResult === 'function') qHostResult(m); break;
     case 'hlsRelayUrl':
       if (st.mode !== 'hls' || st.userStopped || hlsS.relayWanted !== m.url || st.url !== m.url) break;
       hlsS.relayWanted = null;
