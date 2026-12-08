@@ -99,12 +99,12 @@ public sealed class AndroidAudioTap : IDisposable
         try
         {
             // `format` is VLC's 4-character buffer: write exactly 4 bytes, never a whole IntPtr. LibVLC for Android's
-            // audio callbacks only accept 16-bit samples (float is "format not supported"): s16l, converted to float here.
+            // audio callbacks (VLC 3.0 amem) accept exactly the name "S16N" (native 16-bit); converted to float here.
             ref byte f = ref System.Runtime.CompilerServices.Unsafe.As<IntPtr, byte>(ref format);
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'s';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'S';
             System.Runtime.CompilerServices.Unsafe.Add(ref f, 1) = (byte)'1';
             System.Runtime.CompilerServices.Unsafe.Add(ref f, 2) = (byte)'6';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 3) = (byte)'l';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 3) = (byte)'N';
             int ch = channels >= 6 ? 6 : 2;
             rate = Rate; channels = (uint)ch;
             lock (_lock) { _inCh = ch; _meter.Reset(ch); }
