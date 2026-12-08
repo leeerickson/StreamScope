@@ -138,6 +138,30 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.15.0: StreamScope for Android
+
+A phone version for Android 7 or newer: `StreamScope-android.apk` on the release page (install it from the phone's browser and
+allow installing from that source when asked). It's the same interface in a phone layout, with these engines:
+
+- **VLC** (default for everything except WebRTC) decodes with the phone's hardware straight to the screen.
+  - **HLS**: VLC reads through a relay inside the app (127.0.0.1 only). Every segment passes through the same
+    transport-stream analyser the desktop's FFmpeg engine uses (GOP, A/V offset and drift, rate control, continuity,
+    PIDs, codecs). The relay plays the stream's best quality only, as the desktop does, so it can use more mobile data.
+  - **SRT**: received by the app itself with libsrt (caller mode, encryption supported), so the SRT link statistics
+    and the same analysis are available. Listener mode isn't supported on the phone.
+  - **Audio meters**: the app takes VLC's decoded audio, measures it and plays it, kept in step with VLC's clock.
+    Turn this off in *Options → Audio monitoring* to let VLC play audio itself, without meters.
+  - **Picture checks**: work from a VLC snapshot every 3 s (black, frozen, levels, noise, bars, combing;
+    blockiness and sharpness are estimates).
+- **Browser (hls.js)** can still be picked in the engine menu. Streams whose server sends no CORS headers go
+  through the app's relay. The playlist checks always fetch through the app, so those servers don't cause false
+  HTTP errors.
+- **WebRTC (WHEP)** plays in the browser engine.
+
+Not on the phone: the FFmpeg engine, so no pixel format, colour or scan type, and no recording or clips. Multiview, the wall
+display, the tray and the status page aren't available either. Broadcast timing checks that don't apply to HLS segments are skipped for
+HLS: the PAT/PMT 0.5 s interval and PCR arrival jitter. The source is in `mobile/` (.NET MAUI with LibVLC).
+
 ## 1.14.1: Standard theme in the SI plugin look
 
 The Standard theme now matches the Streaming Idiot SI plugins (style guide v1, Dec 2026): grainy purple-navy ground,
