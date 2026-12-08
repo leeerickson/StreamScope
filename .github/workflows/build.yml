@@ -347,7 +347,7 @@ jobs:
           heap-size: 512M
           cores: 4
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/android-smoke.sh dist/StreamScope-android.apk
       - uses: actions/upload-artifact@v5
         if: always()
