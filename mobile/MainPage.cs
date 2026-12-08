@@ -130,6 +130,7 @@ public sealed class MainPage : ContentPage
                     await VlcPlay((string)m["url"], (int?)m["caching"] ?? 1000, HwAllowed(m["hw"]), m["srt"], (bool?)m["audioTap"] ?? true);
                     break;
                 case "vlcStop": VlcStop(); break;
+                case "vlcFrameReq": VlcFrame(); break;
                 case "vlcPause": _player?.Pause(); break;
                 case "volume": if (_player != null) _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
                 case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(); break;
@@ -410,6 +411,50 @@ public sealed class MainPage : ContentPage
         });
         ApplyVlcCaptions();
         _prev = cur;
+    }
+
+    // ---- picture checks: the page can't read pixels from VLC's native view, so it asks for a snapshot each second
+    private int _frameBusy;
+    private bool _frameWarned, _frameOk;
+
+    private void VlcFrame()
+    {
+#if ANDROID
+        var player = _player;
+        if (_media == null || player == null || !player.IsPlaying || Interlocked.Exchange(ref _frameBusy, 1) == 1) return;
+        int gen = _playGen;
+        long t = player.Time;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                string file = Path.Combine(FileSystem.CacheDirectory, "frame.png");
+                File.Delete(file);
+                bool ok = player.TakeSnapshot(0, file, 0, 0) && File.Exists(file);   // native resolution
+                using var bmp = ok ? Android.Graphics.BitmapFactory.DecodeFile(file) : null;
+                if (bmp == null)
+                {
+                    if (!_frameWarned) { _frameWarned = true; Diagnostics.Write("[vlc] snapshot for picture checks failed"); }
+                    return;
+                }
+                int w = bmp.Width, h = bmp.Height;
+                int sx = Math.Max(0, (w / 2 - 64) / 16 * 16), sy = Math.Max(0, (h / 2 - 64) / 16 * 16);
+                using var small = Android.Graphics.Bitmap.CreateScaledBitmap(bmp, 160, 90, true);
+                using var crop = Android.Graphics.Bitmap.CreateBitmap(bmp, sx, sy, Math.Min(128, w - sx), Math.Min(128, h - sy));
+                static string Png(Android.Graphics.Bitmap b)
+                {
+                    using var ms = new MemoryStream();
+                    b.Compress(Android.Graphics.Bitmap.CompressFormat.Png, 100, ms);
+                    return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+                }
+                string s = Png(small), c = Png(crop);
+                if (gen == _playGen) Post(new { type = "vlcFrame", small = s, crop = c, w, h, t });
+                if (!_frameOk) { _frameOk = true; Diagnostics.Write($"[vlc] picture snapshots for the picture checks: {w}x{h}"); }
+            }
+            catch (Exception ex) { if (!_frameWarned) { _frameWarned = true; Diagnostics.Write("[vlc] picture snapshot: " + ex.Message); } }
+            finally { Interlocked.Exchange(ref _frameBusy, 0); }
+        });
+#endif
     }
 
     private static string CodecName(Media media, TrackType type, uint codec)

@@ -1719,6 +1719,7 @@ function onHost(m) {
       if (m.url) { $('#url').value = m.url; play(); }
       break;
     case 'vlcSample': if (st.mode === 'vlc' && !st.userStopped) vlcSample(m); break;
+    case 'vlcFrame': if (st.mode === 'vlc' && !st.userStopped) { pic.vlcFrame = m; pic.vlcThumb = m.small; } break;
     case 'vlcEvent':
       if (st.mode !== 'vlc' || st.userStopped) break;
       if (m.ev === 'playing') { st.vlcState = 'Playing'; markPlaying(); showStageMsg(null); log('Playing'); }

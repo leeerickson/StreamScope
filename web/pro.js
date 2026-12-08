@@ -328,27 +328,45 @@ function profileFromFmtp(mime, fmtp) {
 const pic = { c: null, x: null, cc: null, cx: null, prev: null, timer: null, blackSec: 0, frozenSec: 0, blackEvents: 0, frozenEvents: 0,
   blocky: null, sharp: null, mean: null, std: null, lastT: 0, rvfc: { gen: 0, dts: [], skipped: 0, frames: 0, last: null }, enabled: false };
 function picReset() {
-  Object.assign(pic, { prev: null, blackSec: 0, frozenSec: 0, blackEvents: 0, frozenEvents: 0, blocky: null, sharp: null, mean: null, std: null, lastT: performance.now() });
+  Object.assign(pic, { vlcFrame: null, vlcThumb: null, prev: null, blackSec: 0, frozenSec: 0, blackEvents: 0, frozenEvents: 0, blocky: null, sharp: null, mean: null, std: null, lastT: performance.now() });
   pic.rvfc = { gen: pic.rvfc.gen + 1, dts: [], skipped: 0, frames: 0, last: null, el: null };
 }
 // Frames are fetched with createImageBitmap, scaled down on the GPU and delivered asynchronously, so the
 // UI thread never waits for a full-size frame to be copied back from the video decoder.
-async function picSample() {
+// The phone app's VLC player draws outside the page, so it sends a snapshot instead: a 160×90 picture and a
+// 128×128 crop at native resolution (vlcFrame), one per request, which feed the same checks.
+function vlcFramesAvailable() { return !!window.SS_MOBILE && st.mode === 'vlc' && !st.userStopped; }
+async function picFrames() {
+  if (vlcFramesAvailable()) {
+    if (pro.cfg.picture === false || pro.cfg.light) return null;
+    send({ type: 'vlcFrameReq' });   // the reply arrives within about a second; this round uses the previous one
+    const f = pic.vlcFrame; pic.vlcFrame = null;
+    if (!f) return 'wait';
+    const bm = async u => createImageBitmap(await (await fetch(u)).blob());
+    const [small, crop] = await Promise.all([bm(f.small), bm(f.crop)]);
+    return { small, crop, el: { videoWidth: f.w, videoHeight: f.h, currentTime: f.t / 1000 } };
+  }
   // Never read pixels from the WebRTC element: copying frames out of a hardware-decoded WebRTC video can make
   // WebView2 stop displaying it (audio keeps playing). WebRTC freezes come from its own statistics instead.
   const el = st.mode && !st.userStopped && st.mode !== 'vlc' && st.mode !== 'whep' ? curVideo() : null;
-  pic.enabled = !!el && pro.cfg.picture !== false && !pro.cfg.light;
-  if (!pic.enabled || !el.videoWidth || el.readyState < 2 || el.paused || pic.busy) { pic.lastT = performance.now(); return; }
+  if (!el || pro.cfg.picture === false || pro.cfg.light) return null;
+  if (!el.videoWidth || el.readyState < 2 || el.paused) return 'wait';
+  const sx = Math.max(0, Math.floor((el.videoWidth / 2 - 64) / 16) * 16), sy = Math.max(0, Math.floor((el.videoHeight / 2 - 64) / 16) * 16);
+  const [small, crop] = await Promise.all([
+    createImageBitmap(el, { resizeWidth: 160, resizeHeight: 90, resizeQuality: 'low' }),
+    createImageBitmap(el, sx, sy, Math.min(128, el.videoWidth), Math.min(128, el.videoHeight))
+  ]);
+  return { small, crop, el };
+}
+async function picSample() {
+  if (pic.busy) return;
   pic.busy = true;
-  let small, crop;
-  try {
-    const sx = Math.max(0, Math.floor((el.videoWidth / 2 - 64) / 16) * 16), sy = Math.max(0, Math.floor((el.videoHeight / 2 - 64) / 16) * 16);
-    [small, crop] = await Promise.all([
-      createImageBitmap(el, { resizeWidth: 160, resizeHeight: 90, resizeQuality: 'low' }),
-      createImageBitmap(el, sx, sy, Math.min(128, el.videoWidth), Math.min(128, el.videoHeight))
-    ]);
-  } catch { pic.busy = false; return; }
+  let fr;
+  try { fr = await picFrames(); } catch { fr = 'wait'; }
   pic.busy = false;
+  pic.enabled = !!fr;
+  if (!fr || fr === 'wait') { pic.lastT = performance.now(); return; }
+  const { small, crop, el } = fr;
   if (!pic.c) {
     pic.c = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
     pic.x = pic.c.getContext('2d', { willReadFrequently: true });
@@ -657,6 +675,7 @@ function alarm(sev) {
 
 // ============================================================ events / timeline
 function thumbnail() {
+  if (vlcFramesAvailable()) return pic.vlcThumb || null;   // the phone's VLC picture: the latest snapshot
   const el = st.mode && st.mode !== 'vlc' && st.mode !== 'whep' ? curVideo() : null;   // see picSample: never read the WebRTC element
   if (!el || !el.videoWidth) return null;
   try {
@@ -931,7 +950,7 @@ function renderPro(s) {
   setRow('Format changes', pro.formats.length ? `${pro.formats.length} · last ${pro.formats[pro.formats.length - 1].to}` : 'none', pro.formats.length ? 'warn' : 'good');
 
   // Picture
-  if (st.mode === 'vlc') ['Picture checks', 'Black picture', 'Frozen picture', 'Blockiness', 'Sharpness', 'Brightness / contrast', 'Frame cadence', 'Presented FPS']
+  if (st.mode === 'vlc' && !vlcFramesAvailable()) ['Picture checks', 'Black picture', 'Frozen picture', 'Blockiness', 'Sharpness', 'Brightness / contrast', 'Frame cadence', 'Presented FPS']
     .forEach((k, i) => setRow(k, i ? '—' : 'n/a with VLC (picture is drawn natively): use the FFmpeg or browser engine'));
   else if (st.mode === 'whep') {
     setRow('Picture checks', 'WebRTC: freezes from WebRTC statistics (picture analysis off to keep video displaying)');
@@ -943,7 +962,8 @@ function renderPro(s) {
   }
   else if (!pic.enabled) setRow('Picture checks', pro.cfg.light ? 'off (lightweight mode)' : pro.cfg.picture === false ? 'off' : '—');
   else {
-    setRow('Picture checks', 'Active', 'good');
+    const snaps = st.mode === 'vlc';   // the phone's VLC player: one snapshot a second, no per-frame timing
+    setRow('Picture checks', snaps ? 'Active (VLC snapshot each second)' : 'Active', 'good');
     setRow('Black picture', pic.blackSec > 0 ? `BLACK for ${pic.blackSec.toFixed(0)} s` : 'no', pic.blackSec >= 3 ? 'bad' : pic.blackSec > 0 ? 'warn' : 'good');
     setRow('Frozen picture', pic.frozenSec > 1 ? `no change for ${pic.frozenSec.toFixed(0)} s` : 'no', pic.frozenSec >= 4 ? 'bad' : pic.frozenSec > 1 ? 'warn' : 'good',
       'Decoder delivers frames but the picture is identical (frozen encoder/source, or a still slate)');
@@ -953,8 +973,8 @@ function renderPro(s) {
     setRow('Sharpness', pic.sharp != null ? `${Math.round(pic.sharp)}${pic.sharp < 40 ? ' (soft / blurry)' : ''}` : '—', pic.sharp != null && pic.sharp < 40 ? 'warn' : '',
       'Laplacian variance of the center of the picture. Content-dependent: compare against the same feed over time.');
     setRow('Brightness / contrast', pic.mean != null ? `${Math.round(pic.mean)} / ${Math.round(pic.std)} (0–255)` : '—', pic.mean != null && (pic.mean > 235 || pic.std < 8) ? 'warn' : '');
-    const cd = cadence();
-    setRow('Frame cadence', cd ? (cd.offPct < 3 ? `Even (${cd.fps.toFixed(2)} fps content)` : `Uneven: ${cd.offPct.toFixed(0)}% of frames off-cadence (judder)`) : 'measuring…',
+    const cd = snaps ? null : cadence();
+    setRow('Frame cadence', snaps ? 'n/a with VLC' : cd ? (cd.offPct < 3 ? `Even (${cd.fps.toFixed(2)} fps content)` : `Uneven: ${cd.offPct.toFixed(0)}% of frames off-cadence (judder)`) : 'measuring…',
       cd ? (cd.offPct < 3 ? 'good' : cd.offPct < 10 ? 'warn' : 'bad') : '', 'Spacing of presented frames (requestVideoFrameCallback). Uneven spacing is visible as judder.');
     setRow('Presented FPS', `${(s.fpsShown || 0).toFixed(1)}${cd && cd.skipped ? ` · ${cd.skipped} skipped by display` : ''}`);
   }
