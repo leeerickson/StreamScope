@@ -28,20 +28,22 @@ function dvlLayout() {
   const n = Math.max(1, Math.floor((W + DVL_GAP) / (minW + DVL_GAP)));
   const colW = Math.floor((W - DVL_GAP * (n - 1)) / n);
   const key = n + '|' + colW + '|' + items.map(c => c.dataset.sec || c.id || foldKey(c)).join(',');
-  for (const el of items) { el.style.position = 'absolute'; el.style.width = colW + 'px'; dvl.styled.add(el); }
+  const wpx = colW + 'px';
+  for (const el of items) { if (el.style.position !== 'absolute') el.style.position = 'absolute'; if (el.style.width !== wpx) el.style.width = wpx; dvl.styled.add(el); }
+  const heights = items.map(el => el.offsetHeight);   // one layout for all of them
   if (key !== dvl.key) {
     dvl.key = key; dvl.assign.clear();
     const h = Array(n).fill(0);
-    for (const el of items) { const k = h.indexOf(Math.min(...h)); dvl.assign.set(el, k); h[k] += el.offsetHeight + DVL_GAP; }
+    items.forEach((el, i) => { const k = h.indexOf(Math.min(...h)); dvl.assign.set(el, k); h[k] += heights[i] + DVL_GAP; });
   }
   const tops = Array(n).fill(0);
-  for (const el of items) {
+  items.forEach((el, i) => {
     const k = dvl.assign.get(el) ?? 0;
     const left = k * (colW + DVL_GAP) + 'px', top = tops[k] + 'px';
     if (el.style.left !== left) el.style.left = left;
     if (el.style.top !== top) el.style.top = top;
-    tops[k] += el.offsetHeight + DVL_GAP;
-  }
+    tops[k] += heights[i] + DVL_GAP;
+  });
   const hh = Math.max(0, ...tops) + 'px';
   if (box.style.height !== hh) box.style.height = hh;
 }

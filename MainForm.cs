@@ -710,10 +710,9 @@ public sealed class MainForm : Form
             _web.Top + (int)Math.Round(((double?)m["y"] ?? 0) * dpr),
             (int)Math.Round(((double?)m["w"] ?? 0) * dpr),
             (int)Math.Round(((double?)m["h"] ?? 0) * dpr));
-        _video.Bounds = r;
+        if (_video.Bounds != r) _video.Bounds = r;
         bool visible = ((bool?)m["visible"] ?? false) && r.Width > 0 && r.Height > 0;
-        if (_video.Visible != visible) _video.Visible = visible;
-        if (visible) _video.BringToFront();
+        if (_video.Visible != visible) { _video.Visible = visible; if (visible) _video.BringToFront(); }
     }
 
     // VLC timing warnings, counted so the page can explain choppy playback.

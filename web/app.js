@@ -88,6 +88,12 @@ function sizeOf(el) {
   return s;
 }
 // ============================================================ chart
+// Resizing redraws each graph once per frame, all together (not once per size change per graph).
+const _chartDirty = new Set(); let _chartRaf = 0;
+function chartDrawSoon(c) {
+  _chartDirty.add(c);
+  if (!_chartRaf) _chartRaf = requestAnimationFrame(() => { _chartRaf = 0; const l = [..._chartDirty]; _chartDirty.clear(); l.forEach(x => x.draw()); });
+}
 // Graph time spans: every graph keeps 30 min of 1-second points; each shows the span chosen in its title bar.
 const CHART_SPANS = [120, 300, 600, 900, 1800];
 const chartSpans = (() => { try { return JSON.parse(localStorage.getItem('ss-chartspan') || '{}'); } catch { return {}; } })();
@@ -130,7 +136,7 @@ class Chart {
       addEventListener('mouseup', up);
     });
     this.canvas.addEventListener('dblclick', () => chartZoom(null));
-    new ResizeObserver(() => this.draw()).observe(this.canvas);
+    new ResizeObserver(() => chartDrawSoon(this)).observe(this.canvas);
     this.renderLegend();
   }
   setSpan(v) {
@@ -1654,8 +1660,11 @@ function placeNativeOverlays(on) {
     for (const el of els) target.appendChild(el);
   document.body.classList.toggle('native-video', on);
 }
-new ResizeObserver(layoutVideo).observe($('#stage'));
-window.addEventListener('resize', layoutVideo);
+// while the window is being resized, the video position is worked out and sent to the app once per frame
+let _lvRaf = 0;
+const layoutVideoSoon = () => { if (!_lvRaf) _lvRaf = requestAnimationFrame(() => { _lvRaf = 0; layoutVideo(); }); };
+new ResizeObserver(layoutVideoSoon).observe($('#stage'));
+window.addEventListener('resize', layoutVideoSoon);
 if (window.SS_MOBILE) { let q = 0; window.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; layoutVideo(true); }); }, { passive: true }); }
 
 function setFullscreen(on) {

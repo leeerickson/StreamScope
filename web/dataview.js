@@ -22,6 +22,17 @@ function dvApply() {
   seg.id = 'dvSize'; seg.className = 'dvseg dash-only'; seg.title = 'Video size in the Data view: smaller video, more room for data';
   seg.innerHTML = ['s', 'm', 'l'].map(v => `<button type="button" data-v="${v}" aria-label="Video size ${v.toUpperCase()}">${v.toUpperCase()}</button>`).join('');
   $('#btnFs').after(seg);
+  // The bar under the video fits itself: when its contents don't fit (narrow window, medium/small video, more buttons)
+  // the buttons drop their words and keep their icons, then the volume slider and the CLIP light give way.
+  const cb = document.querySelector('.controlbar'), LEVELS = ['cb-icons', 'cb-tight', 'cb-novol', 'cb-min', 'cb-wrap'];
+  let fitRaf = 0;
+  const over = () => cb.scrollWidth > cb.clientWidth + 1;
+  const fit = () => { fitRaf = 0; if (!cb.clientWidth) return; cb.classList.remove(...LEVELS); for (const l of LEVELS) { if (!over()) break; cb.classList.add(l); } };
+  const fitSoon = () => { if (!fitRaf) fitRaf = requestAnimationFrame(fit); };
+  new ResizeObserver(fitSoon).observe(cb);
+  // buttons appearing or changing text (REC timer, …): re-fit only if that made it overflow, or room may have freed up
+  new MutationObserver(recs => { if (recs.every(r => r.target === cb)) return; if (!fitRaf) fitRaf = requestAnimationFrame(() => { fitRaf = 0; if (over() || LEVELS.some(l => cb.classList.contains(l))) fit(); }); })
+    .observe(cb, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   seg.addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; dv.cfg.video = v; dvSave(); dvApply(); });
 
   // one time span for every graph (each graph's own menu still works)

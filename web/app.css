@@ -1062,3 +1062,14 @@ body:not(.dash):not(.dv-compact) .health { padding: 18px 18px 12px; }
 #stage.shotflash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: shotflash .35s ease-out; z-index: 50; }
 @keyframes shotflash { from { opacity: .35; } to { opacity: 0; } }
 html.mobile #btnShot { display: none; }
+
+/* control bar too narrow for its contents (set by dataview.js): icons only, then fewer extras */
+.controlbar.cb-icons .btn:has(> svg) > .l, .controlbar.cb-icons .btn:has(> svg) > .s,
+.controlbar.cb-icons .recbtn > .l, .controlbar.cb-icons .recbtn > .s { display: none !important; }
+.controlbar.cb-icons .btn:has(> svg), .controlbar.cb-icons .recbtn { padding: 0 8px !important; gap: 0; min-width: 30px; justify-content: center; }
+.controlbar.cb-novol #volume, .controlbar.cb-novol #miniMeter { display: none !important; }
+.controlbar.cb-min #clipLed { display: none !important; }
+.controlbar.cb-tight { gap: 3px !important; }
+.controlbar.cb-tight .btn:has(> svg), .controlbar.cb-tight .recbtn, .controlbar.cb-tight .btn.icon { padding: 0 5px !important; min-width: 26px; width: auto; }
+.controlbar.cb-tight .dvseg button { min-width: 22px; padding: 0 5px; }
+.controlbar.cb-wrap { flex-wrap: wrap !important; row-gap: 4px; }
