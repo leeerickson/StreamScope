@@ -1029,3 +1029,10 @@ body:not(.dash):not(.dv-compact) .health { padding: 18px 18px 12px; }
   .topbar .btn.ghost[data-icon] .ico { width: 18px; height: 18px; }
   .palette-btn kbd { display: none; }
 }
+
+/* Options → Updates: release notes of the latest version */
+#updCard details { margin: 4px 0 6px; }
+#updCard summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
+.upd-notes { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: var(--text-secondary); max-height: 220px; overflow: auto; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.04)); }
+#updCur { font-family: var(--mono, monospace); }
+.upd-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

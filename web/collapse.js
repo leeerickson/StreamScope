@@ -49,7 +49,7 @@ document.addEventListener('click', e => {
 
 // "Expand all" in Options → Appearance
 (() => {
-  const card = document.querySelector('#pane-options .card');
+  const card = document.querySelector('#pane-options .card:not(#updCard)');
   if (!card) return;
   const p = document.createElement('div');
   p.className = 'fold-tools';

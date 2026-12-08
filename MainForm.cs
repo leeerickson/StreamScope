@@ -360,6 +360,7 @@ public sealed class MainForm : Form
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
+                case "openUrl": OpenProjectUrl((string)m["url"]); break;
                 case "pickFolder": PickFolder(); break;
                 case "resetFolder": _settings.OutputFolder = ""; _settings.Save(); PostFolder(); PageLog("Files will be saved in " + OutRoot); break;
                 case "session":
@@ -1358,6 +1359,13 @@ public sealed class MainForm : Form
     }
 
     /// <summary>Opens a file StreamScope saved (report/clip/snapshot) or its folder. Only paths under Documents/Pictures\StreamScope.</summary>
+    /// <summary>Opens a page of the StreamScope project (release page, notes) in the default browser; nothing else.</summary>
+    private static void OpenProjectUrl(string url)
+    {
+        if (url == null || !url.StartsWith("https://github.com/" + Updater.Repo + "/", StringComparison.Ordinal) || !Uri.TryCreate(url, UriKind.Absolute, out _)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+    }
+
     private void OpenPath(string path)
     {
         try

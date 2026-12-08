@@ -29,6 +29,8 @@ public static class Updater
         public string Sha256 { get; set; }
         public string Error { get; set; }
         public string Source { get; set; }
+        public string ReleaseUrl { get; set; }
+        public string Published { get; set; }
     }
 
     public static string CurrentVersion => System.Windows.Forms.Application.ProductVersion.Split('+')[0];
@@ -61,6 +63,8 @@ public static class Updater
                 var j = JsonNode.Parse(await resp.Content.ReadAsStringAsync());
                 info.Latest = ((string)j?["tag_name"] ?? "").TrimStart('v', 'V');
                 info.Notes = (string)j?["body"];
+                info.ReleaseUrl = (string)j?["html_url"];
+                info.Published = (string)j?["published_at"];
                 foreach (var a in j?["assets"]?.AsArray() ?? new JsonArray())
                 {
                     string name = (string)a?["name"] ?? "";
@@ -69,9 +73,10 @@ public static class Updater
                 }
                 var sha = System.Text.RegularExpressions.Regex.Match(info.Notes ?? "", @"SHA-?256[^0-9a-fA-F]*([0-9a-fA-F]{64})");
                 if (sha.Success) info.Sha256 = sha.Groups[1].Value;
-                if (info.DownloadUrl == null) info.Error = "The latest release has no StreamScope.exe attached.";
             }
             info.Newer = Version.TryParse(Pad(info.Latest), out var l) && Version.TryParse(Pad(info.Current), out var c) && l > c;
+            // only a problem when there is something newer to install
+            if (info.Newer && info.DownloadUrl == null) info.Error = "The latest release has no StreamScope.exe attached.";
         }
         catch (Exception ex) { info.Error = ex.Message; }
         return info;

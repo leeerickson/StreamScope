@@ -147,6 +147,13 @@ public sealed class MainPage : ContentPage
                 case "snapshot": await Snapshot((string)m["dataUrl"]); break;
                 case "saveText": await SaveText((string)m["prefix"] ?? "text", (string)m["text"] ?? "", (string)m["ext"] ?? "txt", (bool?)m["open"] ?? false); break;
                 case "openPath": await ShareFile((string)m["path"]); break;
+                case "openUrl":
+                {
+                    string u = (string)m["url"];
+                    if (u != null && u.StartsWith("https://github.com/leeerickson/StreamScope/", StringComparison.Ordinal) && Uri.TryCreate(u, UriKind.Absolute, out var uri))
+                        try { await Launcher.Default.OpenAsync(uri); } catch { }
+                    break;
+                }
                 case "csvStart": CsvStart(); break;
                 case "csvStop": await CsvStop(); break;
                 case "csvRow": CsvRow(m); break;

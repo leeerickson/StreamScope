@@ -69,7 +69,7 @@ document.addEventListener('click', e => { if (arrange.suppressClick) { e.stopImm
 
 // "Reset panel order" next to Expand all
 (() => {
-  const tools = document.querySelector('#pane-options .fold-tools');
+  const tools = document.querySelector('#pane-options .card:not(#updCard) .fold-tools');
   if (!tools) return;
   const b = document.createElement('button');
   b.className = 'btn ghost small'; b.textContent = 'Reset panel order';

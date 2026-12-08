@@ -12,7 +12,7 @@ const uaSave = () => { try { localStorage.setItem('ss-ua', JSON.stringify(ua.cfg
   const opts = $('#pane-options');
   const card = document.createElement('section');
   card.className = 'card';
-  card.innerHTML = `<h3>Watch list, remote &amp; updates</h3>
+  card.innerHTML = `<h3>Watch list &amp; remote</h3>
     <div class="subhead">Unattended monitoring</div>
     <label class="opt"><span>Start StreamScope when Windows starts</span><input type="checkbox" id="uaAuto"></label>
     <label class="opt"><span>…then play the main stream (last URL)</span><input type="checkbox" id="uaMain"></label>
@@ -28,13 +28,23 @@ const uaSave = () => { try { localStorage.setItem('ss-ua', JSON.stringify(ua.cfg
     <label class="opt"><span>Port</span><input type="number" id="uaPort" min="1024" max="65535"></label>
     <label class="opt"><span>PIN (recommended)</span><input type="text" id="uaPin" inputmode="numeric" maxlength="12" spellcheck="false" placeholder="none"></label>
     <div id="uaRemoteUrls" class="hint"></div>
-    <div class="subhead">Updates</div>
-    <div class="opt"><span id="uaUpdState">Version —</span><span class="fold-tools" style="margin:0"><button id="uaUpdCheck" class="btn small">Check now</button><button id="uaUpdInstall" class="btn primary small" hidden>Install</button></span></div>
-    <label class="opt"><span>Check for updates once a day</span><input type="checkbox" id="uaUpdAuto"></label>
-    <label class="opt"><span>Update source (blank = GitHub releases)</span><input type="text" id="uaUpdManifest" spellcheck="false" placeholder="https://…/streamscope.json"></label>
-    <p class="hint">Updates install only if Windows confirms they're signed by the same publisher as this copy of StreamScope. StreamScope restarts to finish.</p>`;
+`;
   const files = [...opts.querySelectorAll('.card')].find(c => /Files/.test(c.querySelector('h3').textContent));
   opts.insertBefore(card, files ? files.nextSibling : null);
+  // Updates: its own section, first in Options
+  const upd = document.createElement('section');
+  upd.className = 'card'; upd.id = 'updCard';
+  const win = !window.SS_MAC && !window.SS_MOBILE;
+  upd.innerHTML = `<h3>Updates</h3>
+    <div class="opt"><span>This version</span><b id="updCur">—</b></div>
+    <div class="opt"><span id="uaUpdState">Not checked yet</span><span class="upd-btns"><button id="uaUpdCheck" class="btn small">Check for latest version</button><button id="uaUpdInstall" class="btn primary small" hidden>${win ? 'Install' : 'Download'}</button></span></div>
+    <div id="updMeta" class="hint" hidden></div>
+    <details id="updNotesBox" hidden><summary>What's new</summary><div id="updNotes" class="upd-notes"></div></details>
+    <label class="opt"><span>Check for updates once a day</span><input type="checkbox" id="uaUpdAuto"></label>
+    ${win ? `<label class="opt"><span>Update source (blank = GitHub releases)</span><input type="text" id="uaUpdManifest" spellcheck="false" placeholder="https://…/streamscope.json"></label>
+    <p class="hint">Updates install only if Windows confirms they're signed by the same publisher as this copy of StreamScope. StreamScope restarts to finish.</p>`
+    : `<p class="hint">${window.SS_MAC ? 'Download opens the release page: get the zip for your Mac (Apple Silicon or Intel) and replace StreamScope.app.' : 'Download opens the release page: get StreamScope-android.apk and install it over this version.'}</p>`}`;
+  opts.insertBefore(upd, opts.firstElementChild);
   const c = ua.cfg;
   const bindC = (id, key, after) => { const el = $(id); el.checked = !!c[key]; el.onchange = () => { c[key] = el.checked; uaSave(); after && after(); }; };
   bindC('#uaAuto', 'autostart', () => send({ type: 'autostart', on: c.autostart }));
@@ -44,10 +54,55 @@ const uaSave = () => { try { localStorage.setItem('ss-ua', JSON.stringify(ua.cfg
   $('#uaDaily').value = c.dailyAt || ''; $('#uaDaily').onchange = () => { c.dailyAt = $('#uaDaily').value; uaSave(); };
   $('#uaPort').value = c.remotePort; $('#uaPort').onchange = () => { c.remotePort = +$('#uaPort').value || 8899; uaSave(); if (c.remote) sendRemote(); };
   $('#uaPin').value = c.remotePin; $('#uaPin').onchange = () => { c.remotePin = $('#uaPin').value.trim(); uaSave(); if (c.remote) sendRemote(); };
-  $('#uaUpdManifest').value = c.updManifest; $('#uaUpdManifest').onchange = () => { c.updManifest = $('#uaUpdManifest').value.trim(); uaSave(); };
-  $('#uaUpdCheck').onclick = () => { $('#uaUpdState').textContent = 'Checking…'; send({ type: 'updCheck', manifest: c.updManifest, quiet: false }); };
-  $('#uaUpdInstall').onclick = () => { $('#uaUpdInstall').disabled = true; $('#uaUpdState').textContent = 'Downloading…'; send({ type: 'updInstall', manifest: c.updManifest, allowUnsigned: !!c.updUnsigned }); };
+  if ($('#uaUpdManifest')) { $('#uaUpdManifest').value = c.updManifest; $('#uaUpdManifest').onchange = () => { c.updManifest = $('#uaUpdManifest').value.trim(); uaSave(); }; }
+  $('#uaUpdCheck').onclick = () => updCheck(false);
+  $('#uaUpdInstall').onclick = () => {
+    if (!win) { updOpen(ua.upd && ua.upd.releaseUrl); return; }
+    $('#uaUpdInstall').disabled = true; $('#uaUpdState').textContent = 'Downloading…'; send({ type: 'updInstall', manifest: c.updManifest, allowUnsigned: !!c.updUnsigned });
+  };
 })();
+
+// ------------------------------------------------------------ checking for the latest version
+const UPD_REPO = 'leeerickson/StreamScope';
+const updOpen = url => { if (url && url.startsWith('https://github.com/' + UPD_REPO + '/')) send({ type: 'openUrl', url }); };
+function updCheck(quiet) {
+  ua.cfg.updLast = Date.now(); uaSave();
+  if (!quiet) { $('#uaUpdState').textContent = 'Checking…'; $('#uaUpdCheck').disabled = true; }
+  // Windows asks the app (it can also install); the Mac and phone versions ask GitHub directly
+  if (!window.SS_MAC && !window.SS_MOBILE) { send({ type: 'updCheck', manifest: ua.cfg.updManifest, quiet }); return; }
+  const current = ua.version || st.appVersion || '';
+  fetch(`https://api.github.com/repos/${UPD_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+    .then(r => r.status === 404 ? Promise.reject(new Error('no published release yet')) : r.ok ? r.json() : Promise.reject(new Error('GitHub answered ' + r.status)))
+    .then(j => {
+      const latest = String(j.tag_name || '').replace(/^v/i, '');
+      updShow({ current, latest, newer: updNewer(latest, current), notes: j.body || '', releaseUrl: j.html_url, published: j.published_at }, quiet);
+    })
+    .catch(e => updShow({ current, error: 'couldn\'t check (' + (e && e.message || 'offline') + ')' }, quiet));
+}
+function updNewer(a, b) {
+  const p = v => String(v || '0').split(/[.+-]/).map(n => parseInt(n, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+function updShow(i, quiet) {
+  ua.upd = i;
+  $('#uaUpdCheck').disabled = false;
+  if (i.current) $('#updCur').textContent = i.current;
+  $('#uaUpdState').textContent = i.error ? 'Update check: ' + i.error : i.newer ? `StreamScope ${i.latest} is available` : `Up to date (latest is ${i.latest || i.current})`;
+  $('#uaUpdState').style.color = i.error ? 'var(--warning)' : i.newer ? 'var(--good)' : '';
+  const win = !window.SS_MAC && !window.SS_MOBILE;
+  $('#uaUpdInstall').hidden = !i.newer || (!win && !i.releaseUrl); $('#uaUpdInstall').disabled = false;
+  const when = i.published ? new Date(i.published) : null;
+  const meta = [when && !isNaN(when) ? 'Released ' + when.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '',
+    i.releaseUrl ? '<a href="#" id="updPage">Release page</a>' : '', 'checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })].filter(Boolean);
+  $('#updMeta').innerHTML = i.error ? '' : meta.join(' · '); $('#updMeta').hidden = !!i.error;
+  const pg = $('#updPage'); if (pg) pg.onclick = e => { e.preventDefault(); updOpen(i.releaseUrl); };
+  $('#updNotes').textContent = (i.notes || '').trim().slice(0, 6000);
+  $('#updNotesBox').hidden = !i.notes || !!i.error;
+  if (i.newer && typeof toast === 'function') toast(`StreamScope ${i.latest} is available (Options → Updates)`);
+  if (i.newer && typeof addEvent === 'function') addEvent('info', `Update available: StreamScope ${i.latest}`);
+}
 function sendTray() { send({ type: 'tray', minimize: !!ua.cfg.minToTray, close: !!ua.cfg.closeToTray }); }
 function sendRemote() { send({ type: 'remote', on: !!ua.cfg.remote, port: ua.cfg.remotePort, pin: ua.cfg.remotePin }); }
 
@@ -57,11 +112,11 @@ if (host) host.addEventListener('message', e => {
     case 'startup':
       $('#uaAuto').checked = ua.cfg.autostart = !!m.autostart; uaSave();
       ua.computer = m.computer;
-      $('#uaUpdState').textContent = `Version ${m.version || '—'}`;
+      ua.version = m.version || ''; $('#updCur').textContent = m.version || '—';
       sendTray();
       if (ua.cfg.remote) sendRemote();
       if (m.watch) startWatchList();
-      if (ua.cfg.updAuto && Date.now() - (ua.cfg.updLast || 0) > 20 * 3600e3) { ua.cfg.updLast = Date.now(); uaSave(); setTimeout(() => send({ type: 'updCheck', manifest: ua.cfg.updManifest, quiet: true }), 15000); }
+      if (ua.cfg.updAuto && Date.now() - (ua.cfg.updLast || 0) > 20 * 3600e3) { ua.cfg.updLast = Date.now(); uaSave(); setTimeout(() => updCheck(true), 15000); }
       break;
     case 'autostartState': $('#uaAuto').checked = ua.cfg.autostart = !!m.on; uaSave(); break;
     case 'remoteViewers': ua.viewers = !!m.active; break;   // the next status update (every few seconds) includes pictures
@@ -70,14 +125,7 @@ if (host) host.addEventListener('message', e => {
       $('#uaRemoteUrls').innerHTML = m.on ? `Open on your phone (same Wi-Fi/network): ${ua.remoteUrls.map(u => `<b>${esc(u)}</b>`).join(' or ')}${ua.cfg.remotePin ? ' — it asks for the PIN' : ''}`
         : m.error ? `<span style="color:var(--critical)">Couldn't start: ${esc(m.error)}</span>` : '';
       break;
-    case 'updInfo': {
-      const i = m.info || {}; ua.upd = i;
-      $('#uaUpdState').textContent = i.error ? `Version ${i.current} · ${i.error}` : i.newer ? `Version ${i.current} · ${i.latest} available` : `Version ${i.current} · up to date`;
-      $('#uaUpdInstall').hidden = !i.newer; $('#uaUpdInstall').disabled = false;
-      if (i.newer && typeof toast === 'function') toast(`StreamScope ${i.latest} is available (Options → Updates)`);
-      if (i.newer && typeof addEvent === 'function') addEvent('info', `Update available: StreamScope ${i.latest}`);
-      break;
-    }
+    case 'updInfo': if (!window.SS_MAC && !window.SS_MOBILE) updShow(m.info || {}, m.quiet); break;
     case 'updProgress': $('#uaUpdState').textContent = `Downloading… ${m.total ? Math.round(100 * m.got / m.total) + '%' : fmt.bytes(m.got)}`; break;
     case 'updReady': $('#uaUpdState').textContent = `Installing ${m.version}… StreamScope will restart`; break;
     case 'updError': $('#uaUpdState').textContent = 'Update failed: ' + m.message; $('#uaUpdInstall').disabled = false; break;

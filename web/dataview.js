@@ -35,7 +35,7 @@ function dvApply() {
   setTimeout(mark, 0);
 
   // Options → Appearance
-  const app = $('#pane-options .card');
+  const app = $('#pane-options .card:not(#updCard)');
   const box = document.createElement('div');
   box.innerHTML = `<div class="subhead">Data view</div>
     <label class="opt"><span>Video size</span><select id="dvVideoSel" class="optsel"><option value="s">Small (most data)</option><option value="m">Medium</option><option value="l">Large</option></select></label>

@@ -176,6 +176,13 @@ public sealed class MacHost
                 case "notify": Notify((string)m["title"], (string)m["text"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
+                case "openUrl":
+                {
+                    string u = (string)m["url"];
+                    if (u != null && u.StartsWith("https://github.com/leeerickson/StreamScope/", StringComparison.Ordinal) && Uri.TryCreate(u, UriKind.Absolute, out _))
+                        try { var psi = new System.Diagnostics.ProcessStartInfo("/usr/bin/open") { UseShellExecute = false }; psi.ArgumentList.Add(u); System.Diagnostics.Process.Start(psi); } catch { }
+                    break;
+                }
                 case "pickFolder": PickFolder(); break;
                 case "resetFolder": _settings.OutputFolder = ""; _settings.Save(); PostFolder(); PageLog("Files will be saved in " + OutRoot); break;
                 case "session":
