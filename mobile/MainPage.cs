@@ -417,7 +417,7 @@ public sealed class MainPage : ContentPage
     }
 
     // ---- HTTP for the page's playlist checks: the page can't read servers without CORS headers, so the app fetches
-    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    private static readonly HttpClient PageHttp = new(new SocketsHttpHandler
     {
         AllowAutoRedirect = true, AutomaticDecompression = System.Net.DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     });
@@ -432,7 +432,7 @@ public sealed class MainPage : ContentPage
             var req = new HttpRequestMessage(HttpMethod.Get, (string)m["url"]);
             if (m["headers"] is JsonObject hs)
                 foreach (var kv in hs) req.Headers.TryAddWithoutValidation(kv.Key, (string)kv.Value);
-            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            using var resp = await PageHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             var headers = new Dictionary<string, string>();
             foreach (var h in resp.Headers) headers[h.Key.ToLowerInvariant()] = string.Join(", ", h.Value);
             foreach (var h in resp.Content.Headers) headers[h.Key.ToLowerInvariant()] = string.Join(", ", h.Value);
