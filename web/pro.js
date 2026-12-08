@@ -528,7 +528,7 @@ function fftMag(x) {
   }
   return Array.from({ length: n / 2 }, (_, k) => Math.hypot(re[k], im[k]) / (n / 4));
 }
-let specSmooth = null;
+let specSmooth = null, specPeak = null;
 let scopeT = 0;
 function drawScope(now) {
   nextFrame(drawScope, drawScope.idle);
@@ -542,48 +542,80 @@ function drawScope(now) {
   const key = (live ? pa.scopeSeq : -1) + '|' + sizeOf(gc).w + '|' + sizeOf(gc).h;
   if (key === drawScope.key) { drawScope.idle = !live; return; }
   drawScope.key = key;
-  const g = fitCanvas(gc);
+  const g = fitCanvas(gc), light = pro.cfg.light;
   if (g) {
-    const { x, w, h } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 6;
-    x.drawImage(layer('gonio', w, h, '', y => {
+    // goniometer: rings, glowing phosphor dots, and a phase-correlation LED bar underneath (filling from the centre)
+    const { x, w, h } = g, barH = h >= 70 ? 14 : 0, cx = w / 2, cy = (h - barH) / 2, R = Math.min(w, h - barH) / 2 - 8;
+    x.drawImage(layer('gonio', w, h, barH + css.grid, y => {
       y.strokeStyle = css.grid; y.lineWidth = 1;
+      [1, 0.66, 0.33].forEach(k => { y.beginPath(); y.arc(cx, cy, R * k, 0, Math.PI * 2); y.stroke(); });
       y.beginPath(); y.moveTo(cx, cy - R); y.lineTo(cx, cy + R); y.moveTo(cx - R, cy); y.lineTo(cx + R, cy);
-      y.moveTo(cx - R * 0.7, cy - R * 0.7); y.lineTo(cx + R * 0.7, cy + R * 0.7); y.moveTo(cx + R * 0.7, cy - R * 0.7); y.lineTo(cx - R * 0.7, cy + R * 0.7); y.stroke();
+      y.moveTo(cx - R * 0.707, cy - R * 0.707); y.lineTo(cx + R * 0.707, cy + R * 0.707); y.moveTo(cx + R * 0.707, cy - R * 0.707); y.lineTo(cx - R * 0.707, cy + R * 0.707); y.stroke();
       y.fillStyle = css.muted; y.font = '10px ' + css.font; y.textAlign = 'center';
-      y.fillText('M', cx, cy - R + 10); y.fillText('S', cx + R - 6, cy - 4); y.fillText('L', cx - R * 0.7 - 6, cy - R * 0.7 + 4); y.fillText('R', cx + R * 0.7 + 6, cy - R * 0.7 + 4);
+      y.fillText('M', cx, Math.max(9, cy - R - 2)); y.fillText('S', cx + R + 5, cy + 3); y.fillText('L', cx - R * 0.72 - 6, cy - R * 0.72); y.fillText('R', cx + R * 0.72 + 6, cy - R * 0.72);
+      if (barH) { y.font = '9px ' + css.font; y.textAlign = 'left'; y.fillText('−1', 3, h - 3); y.textAlign = 'right'; y.fillText('+1', w - 3, h - 3); }
     }), 0, 0, w, h);
     if (sc && live) {
-      x.fillStyle = css.good; x.globalAlpha = 0.55;
-      for (let i = 0; i < sc.l.length; i++) {
-        const l = sc.l[i], r = sc.r[i];
-        const px = cx + (r - l) * 0.7071 * R, py = cy - (l + r) * 0.7071 * R;
-        x.fillRect(px, py, 1.5, 1.5);
+      x.globalCompositeOperation = 'lighter'; x.fillStyle = css.good;
+      for (let pass = 0; pass < (light ? 1 : 2); pass++) {   // a soft halo, then the bright dot
+        const halo = !light && pass === 0, s = halo ? 3.5 : 1.6, o = s / 2;
+        x.globalAlpha = halo ? 0.07 : 0.5;
+        for (let i = 0; i < sc.l.length; i++) {
+          const l = sc.l[i], r = sc.r[i];
+          x.fillRect(cx + (r - l) * 0.7071 * R - o, cy - (l + r) * 0.7071 * R - o, s, s);
+        }
+      }
+      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    }
+    if (barH) {
+      const n = 21, x0 = 20, cw = (w - 40) / n, mid = (n - 1) / 2, corr = live ? audioStats.corr : null;
+      const k = corr == null ? -1 : Math.round((Math.max(-1, Math.min(1, corr)) + 1) / 2 * (n - 1));
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1), col = f < 0.4 ? css.critical : f < 0.55 ? css.warning : css.good;
+        const on = k >= 0 && (i === mid || (k >= mid ? i > mid && i <= k : i < mid && i >= k));
+        x.globalAlpha = on ? 1 : 0.14; x.fillStyle = col;
+        if (on && !light) { x.shadowColor = col; x.shadowBlur = 6; }
+        x.fillRect(x0 + i * cw + 1, h - 9, Math.max(1, cw - 2), 5); x.shadowBlur = 0;
       }
       x.globalAlpha = 1;
     }
-
   }
   const sp = fitCanvas($('#spectrum'));
   if (sp && sc && live) {
+    // spectrum: narrow LED columns, faint unlit segments, white peak caps that fall slowly
     const { x, w, h } = sp, rate = audioStats.rate || 48000;
     const mono = sc.l.map((v, i) => (v + sc.r[i]) * 0.5 * hann[i]);
     const mag = fftMag(mono);
-    if (!specSmooth || specSmooth.length !== mag.length) specSmooth = mag.map(() => 0);
-    const bars = Math.max(16, Math.min(64, Math.floor(w / 6))), fMin = 20, fMax = Math.min(20000, rate / 2);
-    const top = 4, bottom = 14, H = h - top - bottom;
+    const bars = Math.max(16, Math.min(96, Math.floor(w / 5))), fMin = 20, fMax = Math.min(20000, rate / 2);
+    if (!specSmooth || specSmooth.length !== bars) { specSmooth = new Array(bars).fill(0); specPeak = new Array(bars).fill(0); }
+    const top = 4, bottom = 14, H = h - top - bottom, segs = Math.max(8, Math.floor(H / 3)), sh = H / segs, bw = w / bars, M = 4;
     x.drawImage(layer('spectrum', w, h, fMax, y => {
       y.fillStyle = css.muted; y.font = '9px ' + css.font; y.textAlign = 'center';
       [100, 1000, 10000].forEach(f => { const px = Math.log(f / fMin) / Math.log(fMax / fMin) * w; y.fillText(f >= 1000 ? f / 1000 + 'k' : f, px, h - 3); });
     }), 0, 0, w, h);
+    const col = f => { const db = f * 90 - 90; return db > -6 ? css.critical : db > -20 ? css.warning : css.good; };
+    const strip = lit => layer('specStrip' + lit, bw + 2 * M, H + 2 * M, segs + '|' + light + css.good + css.warning + css.critical, y => {
+      for (let i = 0; i < segs; i++) {
+        const f = (i + 0.5) / segs, c = col(f);
+        y.globalAlpha = lit ? 1 : 0.06; y.fillStyle = c;
+        if (lit && !light) { y.shadowColor = c; y.shadowBlur = 3; }
+        y.fillRect(M + 0.75, M + H - (i + 1) * sh + 0.5, Math.max(1, bw - 1.5), Math.max(1, sh - 1));
+      }
+    });
+    const ghost = strip(0), lit = strip(1), dpr = window.devicePixelRatio || 1;
+    x.fillStyle = '#fff';
     for (let b = 0; b < bars; b++) {
       const f1 = fMin * Math.pow(fMax / fMin, b / bars), f2 = fMin * Math.pow(fMax / fMin, (b + 1) / bars);
       const k1 = Math.max(1, Math.floor(f1 / rate * FFT_N)), k2 = Math.max(k1, Math.ceil(f2 / rate * FFT_N));
       let m = 0; for (let k = k1; k <= k2 && k < mag.length; k++) m = Math.max(m, mag[k]);
       specSmooth[b] = Math.max(m, (specSmooth[b] || 0) * 0.55);   // per new block (5/s), same fall speed as before
-      const db = dB(specSmooth[b]), lv = Math.max(0, Math.min(1, (db + 90) / 90));
-      const bw = w / bars;
-      x.fillStyle = db > -6 ? css.critical : db > -20 ? css.warning : css.good;
-      x.fillRect(b * bw + 1, top + H - lv * H, Math.max(1, bw - 2), lv * H);
+      const lv = Math.max(0, Math.min(1, (dB(specSmooth[b]) + 90) / 90));
+      specPeak[b] = Math.max(lv, (specPeak[b] || 0) - 0.03);
+      const X = b * bw, n = Math.round(lv * segs);
+      x.drawImage(ghost, X - M, top - M, bw + 2 * M, H + 2 * M);
+      if (n > 0) { const y0 = M + H - n * sh - M; x.drawImage(lit, 0, y0 * dpr, lit.width, lit.height - y0 * dpr, X - M, top - M + y0, bw + 2 * M, H + 2 * M - y0); }
+      const pn = Math.round(specPeak[b] * segs);
+      if (pn > n && pn > 0) x.fillRect(X + 0.75, top + H - pn * sh + 0.5, Math.max(1, bw - 1.5), Math.min(2, sh - 1));
     }
   }
 }

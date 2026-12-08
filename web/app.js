@@ -2150,25 +2150,51 @@ function animateMeters(t) {
   }
   $('#clipLed').classList.toggle('on', now - a.lastClipT < 3000);
 
-  // big meter (Audio tab)
+  // big meter (Audio tab): fine-grain LED segments, faint unlit segments, white peak line, live dB under each bar
   if (sizeOf($('#bigMeter')).w > 0) {
     const b = fitCanvas($('#bigMeter'));
     if (b) {
-      const top = 8, bottom = 20, left = 30, H = b.h - top - bottom, gap = 4;
+      const light = typeof pro !== 'undefined' && pro.cfg && pro.cfg.light;
+      const left = 30, gap = 4, top = 8;
       const bw = Math.min(30, (b.w - left - 4 - gap * (chans - 1)) / chans);
+      const readouts = bw >= 12 && b.h >= 150, wide = bw >= 18, bottom = readouts ? 32 : 20, H = b.h - top - bottom;
+      const segs = Math.max(12, Math.floor(H / 3)), sh = H / segs, M = 6;   // M: room for the glow around a strip
       const names = chans === 2 ? ['L', 'R'] : chans === 6 ? ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] : Array.from({ length: chans }, (_, i) => String(i + 1));
-      b.x.drawImage(layer('bigMeter', b.w, b.h, chans, x => {
+      b.x.drawImage(layer('bigMeter', b.w, b.h, chans + '|' + bottom, x => {
         x.font = '10px ' + css.font; x.fillStyle = css.muted; x.textAlign = 'right'; x.textBaseline = 'middle';
-        [0, -6, -12, -18, -24, -36, -48, -60].forEach(d => {
-          const y = top + H - pos(d) * H;
-          x.fillText(d === 0 ? '0' : '−' + (-d), left - 6, y);
-          x.fillStyle = css.grid; x.fillRect(left, Math.round(y), bw * chans + gap * (chans - 1), 1); x.fillStyle = css.muted;
-        });
+        [0, -6, -12, -18, -24, -36, -48, -60].forEach(d => x.fillText(d === 0 ? '0' : '−' + (-d), left - 6, top + H - pos(d) * H));
         x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-        for (let c = 0; c < chans; c++) x.fillText(names[c] || '', left + c * (bw + gap) + bw / 2, b.h - 5);
+        for (let c = 0; c < chans; c++) x.fillText(names[c] || '', left + c * (bw + gap) + bw / 2, top + H + 14);
       }), 0, 0, b.w, b.h);
-      for (let c = 0; c < chans; c++)
-        drawBar(b.x, false, left + c * (bw + gap), top, bw, H, pos(dB(a.disp[c] || 0)), pos(dB(a.hold[c] || 0)), css);
+      // one strip of every segment, unlit (faint) and lit (glowing), drawn once and cropped to the level every frame
+      const strip = lit => layer('ledStrip' + lit, bw + 2 * M, H + 2 * M, segs + '|' + light + css.good + css.warning + css.critical, x => {
+        for (let i = 0; i < segs; i++) {
+          const f = (i + .5) / segs, db = f * -DB_MIN + DB_MIN, col = meterColor(db, css);
+          x.globalAlpha = lit ? 1 : 0.1; x.fillStyle = col;
+          if (lit && !light) { x.shadowColor = col; x.shadowBlur = 5; }
+          x.fillRect(M, M + H - (i + 1) * sh + 0.5, bw, Math.max(1, sh - 1));
+        }
+      });
+      const ghost = strip(0), lit = strip(1), dpr = window.devicePixelRatio || 1;
+      for (let c = 0; c < chans; c++) {
+        const X = left + c * (bw + gap), lv = pos(dB(a.disp[c] || 0)), hd = pos(dB(a.hold[c] || 0));
+        b.x.drawImage(ghost, X - M, top - M, bw + 2 * M, H + 2 * M);
+        const n = Math.round(lv * segs);
+        if (n > 0) {
+          const y0 = M + H - n * sh - M;   // from just above the top lit segment (its glow) to the bottom
+          b.x.drawImage(lit, 0, y0 * dpr, lit.width, lit.height - y0 * dpr, X - M, top - M + y0, bw + 2 * M, H + 2 * M - y0);
+        }
+        if (hd > 0.001) {
+          b.x.fillStyle = '#fff';
+          if (!light) { b.x.shadowColor = '#fff'; b.x.shadowBlur = 6; }
+          b.x.fillRect(X, Math.round(top + H - hd * H) - 1, bw, 2); b.x.shadowBlur = 0;
+        }
+        if (readouts) {
+          const d = dB(a.disp[c] || 0);
+          b.x.font = (wide ? '600 9.5px ' : '600 9px ') + cssv('--mono'); b.x.textAlign = 'center'; b.x.fillStyle = d > -6 ? css.critical : css.text;
+          b.x.fillText(isFinite(d) && d > DB_MIN ? (wide ? d.toFixed(1) : String(Math.round(d))) : '—', X + bw / 2, b.h - 5);
+        }
+      }
     }
   }
 }
