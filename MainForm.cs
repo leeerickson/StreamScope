@@ -388,6 +388,7 @@ public sealed class MainForm : Form
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard.SetText((string)m["text"] ?? ""); break;
+                case "timeSync": { var r = await Ntp.QueryAsync(); Ui(() => Post(new { type = "timeSync", ok = r.Ok, offsetMs = r.OffsetMs, delayMs = r.DelayMs, server = r.Server, error = r.Error })); break; }
                 case "copyScreen": await CopyScreen((double?)m["top"] ?? 0, (double?)m["bottom"] ?? 0, (double?)m["dpr"] ?? 1); break;
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;

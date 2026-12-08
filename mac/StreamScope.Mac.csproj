@@ -33,7 +33,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- shared with the Windows app -->
-    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../FfmpegEngine.cs;../HlsProxy.cs;../CcExtractor.cs;../MetadataParser.cs;../TsRecorder.cs;../TsAnalyzer.cs;../StatusServer.cs;../NetProbe.cs;../NetCheck.cs;../MemoryCheck.cs;../ChildJob.cs" />
+    <Compile Include="../AppSettings.cs;../Diagnostics.cs;../FfmpegEngine.cs;../HlsProxy.cs;../CcExtractor.cs;../MetadataParser.cs;../TsRecorder.cs;../TsAnalyzer.cs;../StatusServer.cs;../NetProbe.cs;../NetCheck.cs;../MemoryCheck.cs;../ChildJob.cs;../Ntp.cs" />
     <EmbeddedResource Include="../web/**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -195,6 +195,7 @@ public sealed class MacHost
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard((string)m["text"] ?? ""); break;
+                case "timeSync": Task.Run(async () => { var r = await Ntp.QueryAsync(); Later(() => Post(new { type = "timeSync", ok = r.Ok, offsetMs = r.OffsetMs, delayMs = r.DelayMs, server = r.Server, error = r.Error })); }); break;
                 case "copyScreen": CopyScreen((double?)m["top"] ?? 0, (double?)m["bottom"] ?? 0, (double?)m["innerHeight"] ?? 0); break;
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;
