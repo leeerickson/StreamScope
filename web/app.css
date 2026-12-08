@@ -1036,3 +1036,24 @@ body:not(.dash):not(.dv-compact) .health { padding: 18px 18px 12px; }
 .upd-notes { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: var(--text-secondary); max-height: 220px; overflow: auto; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.04)); }
 #updCur { font-family: var(--mono, monospace); }
 .upd-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Startup screen (Mac and phone apps) */
+#boot { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: var(--bg, #121212); color: var(--text, #f0efec); transition: opacity .4s ease; }
+#boot.out { opacity: 0; pointer-events: none; }
+.boot-box { width: min(380px, calc(100vw - 48px)); }
+.boot-head { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.boot-head img { width: 40px; height: 40px; }
+.boot-head b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.boot-head span { font-size: 12px; color: var(--text-secondary, #969591); }
+.boot-steps { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; font-size: 13.5px; color: var(--text-tertiary, #5a5a5e); }
+.boot-steps li { display: flex; align-items: center; gap: 10px; }
+.boot-steps li::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; flex: none; }
+.boot-steps li.now { color: var(--text, #f0efec); }
+.boot-steps li.now::before { border-color: rgba(255,255,255,.18); border-top-color: var(--accent, #3987e5); animation: bootspin .8s linear infinite; }
+.boot-steps li.done { color: var(--text-secondary, #969591); }
+.boot-steps li.done::before { border: 0; background: #3ebd78 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+.boot-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+.boot-bar i { display: block; height: 100%; width: 0; background: var(--accent, #3987e5); border-radius: 2px; transition: width .35s ease; }
+.boot-detail { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 12px; color: var(--text-secondary, #969591); }
+@keyframes bootspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .boot-steps li.now::before { animation: none; } #boot { transition: none; } }

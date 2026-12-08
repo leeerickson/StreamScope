@@ -29,6 +29,36 @@
 <script>try { var t = localStorage.getItem('ss-theme'); t = ({ lcars: 'starship', nasa: 'mission' })[t] || t; if (/^(starship|cockpit|mission|cartoon|retro|rain|fairytale|orbital|christmas|cinema|crayon|broken|cleardark|clearlight|glass|rack|crimson|launch|orbitaldark)$/.test(t)) document.documentElement.classList.add('theme-' + t); } catch (e) { }</script>
 </head>
 <body>
+<div id="boot" role="status" aria-live="polite">
+  <div class="boot-box">
+    <div class="boot-head"><img src="favicon.png" alt=""><div><b>StreamScope</b><span>Opening…</span></div></div>
+    <ol class="boot-steps">
+      <li>Interface</li><li>Video players</li><li>Monitoring tools</li><li>Connecting to StreamScope</li><li>Restoring your session</li>
+    </ol>
+    <div class="boot-bar"><i></i></div>
+    <div class="boot-detail"><span id="bootDetail">Loading the interface…</span><span id="bootPct">0%</span></div>
+  </div>
+</div>
+<script>
+/* Startup screen for the Mac and phone apps (Windows shows its own before the page exists). */
+(function () {
+  var el = document.getElementById('boot');
+  if (window.chrome && window.chrome.webview) { el.remove(); window.ssBoot = function () { }; return; }
+  var items = el.querySelectorAll('.boot-steps li'), detail = ['Loading the interface…', 'Loading the video players…', 'Loading the monitoring tools…', 'Connecting to StreamScope…', 'Restoring your session…'];
+  var at = -1, gone = false;
+  window.ssBoot = function (i) {
+    if (gone || i <= at) return; at = i;
+    for (var k = 0; k < items.length; k++) items[k].className = k < i ? 'done' : k === i ? 'now' : '';
+    var pct = Math.round(Math.min(i, items.length) / items.length * 100);
+    el.querySelector('.boot-bar i').style.width = pct + '%';
+    document.getElementById('bootPct').textContent = pct + '%';
+    document.getElementById('bootDetail').textContent = i >= items.length ? 'Ready' : detail[i];
+    if (i >= items.length) { gone = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 450); }
+  };
+  ssBoot(0);
+  setTimeout(function () { ssBoot(items.length); }, 20000);    // never outstay a stuck start
+})();
+</script>
 <header class="topbar">
   <div class="brand"><img class="brand-mark" src="favicon.png" alt="" aria-hidden="true">StreamScope<span id="appVer" class="appver" hidden></span></div>
   <div class="urlbox">
@@ -274,9 +304,11 @@
 <script src="icons.js"></script>
 <script src="mobile-bridge.js"></script>
 <script src="mac-bridge.js"></script>
+<script>ssBoot(1)</script>
 <script src="hls.min.js"></script>
 <script src="mpegts.js"></script>
 <script src="app.js"></script>
+<script>ssBoot(2)</script>
 <script src="pro.js"></script>
 <script src="vscope.js"></script>
 <script src="quality.js"></script>
@@ -297,5 +329,16 @@
 <script src="themepicker.js"></script>
 <script src="palette.js"></script>
 <script src="mac.js"></script>
+<script>
+(function () {
+  ssBoot(3);
+  var h = window.chrome && window.chrome.webview; if (!h) { ssBoot(5); return; }
+  h.addEventListener('message', function (e) {
+    var d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
+    if (!d) return;
+    if (d.type === 'init') { ssBoot(4); setTimeout(function () { ssBoot(5); }, 250); }
+  });
+})();
+</script>
 </body>
 </html>

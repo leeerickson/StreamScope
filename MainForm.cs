@@ -82,6 +82,7 @@ public sealed class MainForm : Form
             _settings.Save();
         }
         Diagnostics.SetState("idle", "", false);
+        SplashForm.Step("player");
         // LibVLC + native video surface (on top of the WebView, hidden until VLC plays)
         _libVlc = new LibVLC("--no-video-title-show");
         _libVlc.Log += OnVlcLog;
@@ -92,6 +93,7 @@ public sealed class MainForm : Form
         _video.BringToFront();
 
         // WebView2
+        SplashForm.Step("browser");
         try
         {
             string userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "WebView2");
@@ -111,6 +113,7 @@ public sealed class MainForm : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
+            SplashForm.CloseNow();
             MessageBox.Show(this,
                 "StreamScope needs the Microsoft Edge WebView2 Runtime (included with Windows 10/11 updates).\n\n" +
                 "Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and start StreamScope again.",
@@ -129,6 +132,7 @@ public sealed class MainForm : Form
 #else
         core.Settings.AreDevToolsEnabled = false;
 #endif
+        SplashForm.Step("files");
         string webDir = ExtractWebAssets();
         _webDir = webDir;
         core.SetVirtualHostNameToFolderMapping(HostName, webDir, CoreWebView2HostResourceAccessKind.Allow);
@@ -138,6 +142,7 @@ public sealed class MainForm : Form
             Diagnostics.Write($"WebView2 process failed: {e.ProcessFailedKind} reason={e.Reason} exit={e.ExitCode}");
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
             {
+                SplashForm.CloseNow();
                 MessageBox.Show(this, "The embedded browser (WebView2) stopped unexpectedly. Please restart StreamScope.\n\nLog: " + Diagnostics.SessionLogPath,
                     "StreamScope", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -146,6 +151,7 @@ public sealed class MainForm : Form
             _webReady = false;
             Ui(() => { try { _web.CoreWebView2.Reload(); } catch { } });
         };
+        SplashForm.Step("ui", "Loading the interface…");
         core.Navigate($"https://{HostName}/index.html");
         StartSystemMonitor();
         Diagnostics.StartMemoryLog();
@@ -294,6 +300,7 @@ public sealed class MainForm : Form
                 case "ready":
                     bool firstLoad = !_initSent;
                     _webReady = true; _initSent = true;
+                    if (firstLoad) SplashForm.Step("session");
                     Post(new { type = "init", settings = _settings, url = firstLoad ? _startUrl : null, appVersion = Application.ProductVersion.Split('+')[0], ui = _uiSource });
                     PostFolder();
                     Post(new { type = "startup", watch = Program.WatchMode && firstLoad, autostart = AutoStartOn(), version = Updater.CurrentVersion, computer = Environment.MachineName });
@@ -302,6 +309,7 @@ public sealed class MainForm : Form
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
                     if (firstLoad) RunMemCheck(startup: true);
                     if (firstLoad) PageLog("WebRTC video decoding: " + (_webRtcSwAtStart ? "software" : "hardware (graphics card)"));
+                    if (firstLoad) SplashForm.Finish();
                     break;
                 case "logLine": Diagnostics.Write("[ui] " + (string)m["msg"]); break;
                 case "state":

@@ -38,6 +38,7 @@ internal static class Program
             // unattended PCs: one dialog at a time and at most every 10 minutes; the rest only go to the log
             if (_dialogOpen || DateTime.UtcNow - _lastDialog < TimeSpan.FromMinutes(10)) return;
             _dialogOpen = true; _lastDialog = DateTime.UtcNow;
+            SplashForm.CloseNow();
             try { MessageBox.Show(e.Exception.Message + "\n\nDetails saved to:\n" + f, "StreamScope error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             finally { _dialogOpen = false; }
         };
@@ -50,6 +51,12 @@ internal static class Program
         };
         TaskScheduler.UnobservedTaskException += (_, e) => { Diagnostics.Write("Unobserved task exception: " + e.Exception); e.SetObserved(); };
 
+        // --watch: started by Windows at sign-in (Options → Watch list); open the watch list, possibly in the tray
+        WatchMode = args.Any(a => a.Equals("--watch", StringComparison.OrdinalIgnoreCase));
+        // Startup screen: not when Windows starts us at sign-in (that start may be meant to stay in the tray)
+        if (!WatchMode) SplashForm.Open();
+        SplashForm.Step("engine");
+
         string vlcDir;
         try
         {
@@ -58,12 +65,12 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            SplashForm.CloseNow();
             MessageBox.Show("Could not prepare the VLC video engine.\n\n" + ex.Message,
                 "StreamScope", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        // --watch: started by Windows at sign-in (Options → Watch list); open the watch list, possibly in the tray
-        WatchMode = args.Any(a => a.Equals("--watch", StringComparison.OrdinalIgnoreCase));
+        SplashForm.Step("settings");
         Application.Run(new MainForm(args.FirstOrDefault(a => !a.StartsWith("--"))));
     }
 
@@ -82,17 +89,7 @@ internal static class Program
         string marker = Path.Combine(dir, ".complete");
         if (File.Exists(marker)) return dir;
 
-        using var splash = new Form
-        {
-            FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterScreen,
-            Size = new Size(380, 90), BackColor = Color.FromArgb(26, 26, 25), ShowInTaskbar = true, Text = "StreamScope", TopMost = true,
-            Icon = AppIcon
-        };
-        splash.Controls.Add(new Label
-        {
-            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(240, 239, 236),
-            Font = new Font("Segoe UI", 10f), Text = "StreamScope\nPreparing video engine (first run only)…"
-        });
+        SplashForm.Detail("Unpacking the video engine (first run only)…");
         Exception error = null;
         var work = Task.Run(() =>
         {
@@ -114,9 +111,8 @@ internal static class Program
             }
             catch (Exception ex) { error = ex; }
         });
-        work.ContinueWith(_ => splash.BeginInvoke(splash.Close));
-        splash.ShowDialog();
-        work.Wait();
+        // keep the startup screen painting while the engine unpacks
+        while (!work.Wait(30)) Application.DoEvents();
         if (error != null) throw error;
         return dir;
     }
