@@ -29,6 +29,7 @@ public sealed class HlsProxy : IDisposable
         public long Bytes;
         public int Requests, Errors;
         public string Variant;                         // quality picked from the master playlist, if it had several
+        public bool AllVariants;                       // keep every quality (hls.js in the phone app picks its own)
         internal readonly HashSet<string> SeenTags = new();
     }
 
@@ -110,6 +111,14 @@ public sealed class HlsProxy : IDisposable
                 while (!string.IsNullOrEmpty(line = await ReadLine(ns)))
                     if (line.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase) && line.Contains("close", StringComparison.OrdinalIgnoreCase)) keepAlive = false;
                 var parts = reqLine.Split(' ');
+                if (parts.Length >= 2 && parts[0] == "OPTIONS")   // CORS preflight
+                {
+                    await ns.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET\r\n" +
+                        "Access-Control-Allow-Private-Network: true\r\n" +   // Chromium's private network access check (page → 127.0.0.1)
+                        $"Access-Control-Allow-Headers: *\r\nContent-Length: 0\r\nConnection: {(keepAlive ? "keep-alive" : "close")}\r\n\r\n"));
+                    if (!keepAlive) return;
+                    continue;
+                }
                 if (parts.Length < 2 || parts[0] != "GET") { await Respond(ns, 405, "text/plain", Encoding.ASCII.GetBytes("GET only"), false); return; }
                 var m = Regex.Match(parts[1], @"^/h/([0-9a-f]+)/([A-Za-z0-9_\-]+)/");
                 Session s = null;
@@ -162,7 +171,7 @@ public sealed class HlsProxy : IDisposable
                 await Respond(ns, 200, ct, data, keepAlive);
                 return true;
             }
-            string head = $"HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nContent-Length: {size}\r\nConnection: {(keepAlive ? "keep-alive" : "close")}\r\nCache-Control: no-cache\r\n\r\n";
+            string head = $"HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nContent-Length: {size}\r\nConnection: {(keepAlive ? "keep-alive" : "close")}\r\nCache-Control: no-cache\r\n{Cors}\r\n";
             await ns.WriteAsync(Encoding.ASCII.GetBytes(head));
             byte[] buf = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
             try
@@ -228,7 +237,7 @@ public sealed class HlsProxy : IDisposable
 
     private string Rewrite(Session s, Uri playlistUri, string text)
     {
-        if (text.Contains("#EXT-X-STREAM-INF", StringComparison.Ordinal))
+        if (!s.AllVariants && text.Contains("#EXT-X-STREAM-INF", StringComparison.Ordinal))
         {
             text = BestVariantOnly(text, out var chosen);
             if (chosen != null) s.Variant = chosen;
@@ -274,10 +283,14 @@ public sealed class HlsProxy : IDisposable
         }
     }
 
+    // The phone app's page (another origin) plays HLS through this relay with hls.js, which needs CORS headers.
+    // The relay only listens on 127.0.0.1, so allowing any origin exposes nothing new.
+    private const string Cors = "Access-Control-Allow-Origin: *\r\n";
+
     private static async Task Respond(NetworkStream ns, int code, string type, byte[] body, bool keepAlive)
     {
         string head = $"HTTP/1.1 {code} {(code == 200 ? "OK" : "Error")}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n" +
-                      $"Connection: {(keepAlive ? "keep-alive" : "close")}\r\nCache-Control: no-cache\r\n\r\n";
+                      $"Connection: {(keepAlive ? "keep-alive" : "close")}\r\nCache-Control: no-cache\r\n{Cors}\r\n";
         await ns.WriteAsync(Encoding.ASCII.GetBytes(head));
         if (body.Length > 0) await ns.WriteAsync(body);
         await ns.FlushAsync();

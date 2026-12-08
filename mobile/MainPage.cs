@@ -131,6 +131,7 @@ public sealed class MainPage : ContentPage
                     break;
                 case "vlcStop": VlcStop(); break;
                 case "vlcFrameReq": VlcFrame(); break;
+                case "hlsRelay": HlsRelayOpen((string)m["url"]); break;
                 case "vlcPause": _player?.Pause(); break;
                 case "volume": if (_player != null) _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
                 case "vlcCaptions": _wantCaptions = (bool?)m["on"] ?? false; ApplyVlcCaptions(); break;
@@ -412,6 +413,27 @@ public sealed class MainPage : ContentPage
         });
         ApplyVlcCaptions();
         _prev = cur;
+    }
+
+    // ---- HLS relay: many HLS servers send no CORS headers, so the page's browser engine (hls.js) can't load them
+    // directly. The relay (127.0.0.1 only) fetches them for the page and adds the headers, so the stream plays in the
+    // browser engine with all of its measurements (segments, GOP, A/V timing, picture checks) instead of VLC.
+    private HlsProxy _relay;
+    private HlsProxy.Session _relaySession;
+
+    private void HlsRelayOpen(string url)
+    {
+        try
+        {
+            _relay ??= new HlsProxy();
+            _relay.Close(_relaySession);
+            var (session, local) = _relay.Open(url);
+            session.AllVariants = true;
+            _relaySession = session;
+            Diagnostics.Write($"[hls] relay for {url}");
+            Post(new { type = "hlsRelayUrl", url, local });
+        }
+        catch (Exception ex) { Post(new { type = "hlsRelayUrl", url, error = ex.Message }); }
     }
 
     // ---- picture checks: the page can't read pixels from VLC's native view, so it asks for a snapshot each second

@@ -913,8 +913,11 @@ function tsUndecodableAudio(buf) {
   return null;
 }
 
-function startHls(url) {
+function startHls(url, viaRelay = false) {
   if (!window.Hls || !Hls.isSupported()) { log('hls.js not supported here; using VLC', 'warn'); play(true, 'vlc'); return; }
+  // phone app: a stream that needed the relay (no CORS headers) goes straight through it on reconnects and replays
+  if (!viaRelay && window.SS_MOBILE && st.hlsRelayFor === url) { hlsS.relayWanted = url; send({ type: 'hlsRelay', url }); return; }
+  hlsS.viaRelay = viaRelay;
   const gen = ++hlsS.gen;
   const origin = (() => { try { return new URL(url).host; } catch { return ''; } })();
   const token = tokenParam(url);
@@ -1037,6 +1040,14 @@ function startHls(url) {
     if (d.type === Hls.ErrorTypes.MEDIA_ERROR && hlsS.fatalRetries++ < 2) { log('Recovering media error…', 'warn'); hls.recoverMediaError(); return; }
     if (d.type === Hls.ErrorTypes.NETWORK_ERROR && hlsS.fatalRetries++ < 2 && hlsS.framesSeen) { hls.startLoad(); return; }
     hlsS.dead = true;
+    // Phone app: most HLS servers send no CORS headers, which stops the browser engine before anything plays. The
+    // app relays the stream with the headers added (hlsRelay), so it plays here with every measurement; VLC after that.
+    if (window.SS_MOBILE && !hlsS.framesSeen && !hlsS.viaRelay && st.url === url) {
+      log('Browser HLS could not load this stream directly (often missing CORS headers); trying through the app\'s relay…', 'warn');
+      hlsS.relayWanted = url;
+      send({ type: 'hlsRelay', url });
+      return;
+    }
     // The stream has never played in Auto mode (not a mid-session drop): try VLC once.
     if (!hlsS.framesSeen && metrics.startup == null && metrics.reconnects === 0 && (st.settings.engine || 'auto') === 'auto') {
       log('Browser HLS could not play this stream; trying VLC…', 'warn');
@@ -1719,6 +1730,16 @@ function onHost(m) {
       if (m.url) { $('#url').value = m.url; play(); }
       break;
     case 'vlcSample': if (st.mode === 'vlc' && !st.userStopped) vlcSample(m); break;
+    case 'hlsRelayUrl':
+      if (st.mode !== 'hls' || st.userStopped || hlsS.relayWanted !== m.url || st.url !== m.url) break;
+      hlsS.relayWanted = null;
+      if (!m.local) { log('Relay unavailable: ' + (m.error || '?') + '; trying VLC…', 'warn'); st.hlsRelayFor = null; play(true, 'vlc'); break; }
+      st.hlsRelayFor = m.url;
+      hlsS.gen++; clearInterval(hlsS.timer);
+      try { hlsS.hls && hlsS.hls.destroy(); } catch { }
+      hlsS.hls = null;
+      startHls(m.local, true);
+      break;
     case 'vlcFrame': if (st.mode === 'vlc' && !st.userStopped) { pic.vlcFrame = m; pic.vlcThumb = m.small; } break;
     case 'vlcEvent':
       if (st.mode !== 'vlc' || st.userStopped) break;
