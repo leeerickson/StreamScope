@@ -306,7 +306,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Start test streams (HLS on :8080, RTSP on :8554)
+      - name: Start test streams (HLS on :8080 and :8081 without CORS, RTSP on :8554)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p hls
@@ -321,6 +321,8 @@ jobs:
           http.server.ThreadingHTTPServer(('', 8080), lambda *a: H(*a, directory='hls')).serve_forever()
           PY
           nohup python3 cors.py > http.log 2>&1 &
+          # the same stream without CORS headers (like many real servers): the phone app must play it through its relay
+          nohup python3 -m http.server 8081 --directory hls > http-nocors.log 2>&1 &
           curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx mediamtx.yml
           nohup ./mediamtx > mediamtx.log 2>&1 &
           sleep 3

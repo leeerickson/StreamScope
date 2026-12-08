@@ -18,6 +18,9 @@ sleep 30; alive && shot 1-start
 # 10.0.2.2 is the runner machine as seen from the emulator
 alive && A shell am start -a android.intent.action.VIEW -d "http://10.0.2.2:8080/live.m3u8" $PKG
 sleep 30; alive && shot 2-hls
+# the same HLS without CORS headers: direct load fails, the app's relay must make it play in the browser engine
+alive && A shell am start -a android.intent.action.VIEW -d "http://10.0.2.2:8081/live.m3u8" $PKG
+sleep 30; alive && shot 2b-hls-nocors
 alive && A shell am start -a android.intent.action.VIEW -d "rtsp://10.0.2.2:8554/live" $PKG
 sleep 40; alive && shot 3-rtsp
 alive && A shell input swipe 500 1800 500 600 400; sleep 3; alive && shot 4-scrolled
