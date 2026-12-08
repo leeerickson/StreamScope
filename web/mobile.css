@@ -52,6 +52,7 @@ html.mobile .pin { position: sticky; top: var(--ss-top, calc(env(safe-area-inset
 /* the video never takes more than ~40% of the screen height, so there is always room for the data below it */
 html.mobile .stage { flex: none; width: min(100%, calc(40vh * 16 / 9)); align-self: center; aspect-ratio: 16 / 9; min-height: 0; }
 /* short landscape screens: no room to pin, so the video scrolls with the page */
+@media (orientation: landscape) and (max-height: 500px) { html.mobile .pin { position: relative; top: auto; } }
 html.mobile .stage-empty-sub { font-size: 13px; }
 html.mobile .stage-empty-sub kbd { font-size: 0; }
 html.mobile .stage-empty-sub kbd::after { content: 'Go'; font-size: 12px; }
@@ -114,3 +115,5 @@ html.mobile .native-ov > .stage-msg { position: static; transform: none; align-s
 html.mobile .native-ov > .stage-msg[hidden] { display: none; }
 html.mobile .topbar > .brand > .brand-mark { grid-row: 1; }
 /* inside the pinned area the alert stack scrolls on its own if it gets long, so the video and the page stay usable */
+html.mobile .pin > .native-ov { margin-top: 0; max-height: 30vh; overflow-y: auto; overscroll-behavior: contain; }
+html.mobile .pin > .native-ov:has(> .show, > .stage-msg:not([hidden])) { margin-top: 8px; }
