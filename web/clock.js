@@ -45,11 +45,13 @@
     if (clk.busy) return;
     clk.busy = true; render();
     send({ type: 'timeSync' });
+    clearTimeout(clk.guard);
+    clk.guard = setTimeout(() => { if (!clk.busy) return; clk.busy = false; if (!clk.synced) { clk.err = 'no answer from the app'; clk.retry = setTimeout(sync, 120000); } render(); }, 30000);
   }
   host.addEventListener('message', e => {
     const m = e.data;
     if (!m || m.type !== 'timeSync') return;
-    clk.busy = false;
+    clk.busy = false; clearTimeout(clk.guard);
     if (m.ok) {
       Object.assign(clk, { offset: m.offsetMs, delay: m.delayMs, server: m.server, synced: true, at: Date.now(), err: '' });
       if (Math.abs(m.offsetMs) >= 2000 && !clk.warned) { clk.warned = true; log(`This computer's clock is ${span(m.offsetMs)} ${m.offsetMs > 0 ? 'behind' : 'ahead of'} atomic time; the StreamScope clock shows the corrected time`, 'warn'); }

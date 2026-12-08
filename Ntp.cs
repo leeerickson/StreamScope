@@ -16,8 +16,11 @@ internal static class Ntp
     private static readonly DateTime Epoch = new(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Tries each server in turn; from the first that answers, takes the sample with the shortest round trip.</summary>
-    public static async Task<Result> QueryAsync(CancellationToken ct = default)
+    public static async Task<Result> QueryAsync(CancellationToken outer = default)
     {
+        using var all = CancellationTokenSource.CreateLinkedTokenSource(outer);
+        all.CancelAfter(TimeSpan.FromSeconds(20));   // never leave the clock waiting
+        var ct = all.Token;
         string lastError = "no time server answered";
         foreach (var host in Servers)
         {
@@ -29,17 +32,26 @@ internal static class Ntp
                     var s = await SampleAsync(host, ct);
                     if (best == null || s.delay < best.Value.delay) best = s;
                 }
-                catch (Exception ex) { lastError = host + ": " + ex.Message; if (best == null && i >= 1) break; }
-                if (i < 3) await Task.Delay(150, ct).ConfigureAwait(false);
+                catch (Exception ex) when (!outer.IsCancellationRequested)
+                {
+                    lastError = host + ": " + (ex is OperationCanceledException ? "no answer" : ex.Message);
+                    if (best == null && i >= 1) break;
+                }
+                if (ct.IsCancellationRequested) break;
+                if (i < 3) { try { await Task.Delay(150, ct).ConfigureAwait(false); } catch (OperationCanceledException) { break; } }
             }
             if (best != null) return new Result(true, best.Value.off, best.Value.delay, host, null);
+            if (ct.IsCancellationRequested) break;
         }
         return new Result(false, 0, 0, null, lastError);
     }
 
     private static async Task<(double off, double delay)> SampleAsync(string host, CancellationToken ct)
     {
-        var addrs = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(3000);   // name lookup + request + reply
+        var lookup = Dns.GetHostAddressesAsync(host, timeout.Token);
+        var addrs = await lookup.WaitAsync(timeout.Token).ConfigureAwait(false);   // WaitAsync: a stuck lookup can't hold us
         var ip = addrs.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? addrs.First();
         using var udp = new UdpClient(ip.AddressFamily);
         udp.Connect(ip, 123);
@@ -50,8 +62,6 @@ internal static class Ntp
         long t1Ticks = Stopwatch.GetTimestamp();
         WriteTimestamp(req, 40, t1);
         await udp.SendAsync(req, ct).ConfigureAwait(false);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(2000);
         UdpReceiveResult res;
         try { res = await udp.ReceiveAsync(timeout.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("no answer (UDP port 123 blocked?)"); }
