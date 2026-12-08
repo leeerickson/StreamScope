@@ -736,7 +736,11 @@ function renderFlash() {
     box.onclick = () => { flash.items = []; renderFlash(); };
     stage.appendChild(box);
   }
-  if (!dock) { dock = document.createElement('div'); dock.id = 'alertDock'; dock.className = 'alert-dock'; stage.appendChild(dock); }
+  if (!dock) {
+    dock = document.createElement('div'); dock.id = 'alertDock'; dock.className = 'alert-dock'; stage.appendChild(dock);
+    // phones playing with VLC: the cards belong below the native video, not under it
+    if (window.SS_MOBILE && typeof placeNativeOverlays === 'function') placeNativeOverlays(document.body.classList.contains('native-video'));
+  }
   const show = flashAllowed();
   // top banners, also updated in place so the others don't replay their entrance when one leaves
   const items = show ? flash.items : [], keys = items.map(i => i.t + '|' + i.text);

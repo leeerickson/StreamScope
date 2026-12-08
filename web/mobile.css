@@ -85,3 +85,13 @@ html.mobile .pal { width: calc(100vw - 16px); max-height: calc(100vh - 80px); }
 html.mobile .tpk { width: calc(100vw - 16px); max-height: calc(100vh - 40px); }
 html.mobile .tpk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html.mobile .pal-foot { display: none; }
+
+/* ---- VLC on phones: its picture is a native layer above the page, so the alert cards, ongoing alerts and the
+   "Connecting…" message sit just below the video (over the controls) instead of on it. See placeNativeOverlays(). ---- */
+html.mobile .native-ov { position: relative; z-index: 60; height: 0; margin-top: -10px; overflow: visible;   /* takes no space */
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding-top: 6px; }
+html.mobile .native-ov > .alert-flash, html.mobile .native-ov > .alert-dock { position: static; transform: none; width: auto; max-width: none; }
+html.mobile .native-ov > .alert-flash:not(.show), html.mobile .native-ov > .alert-dock:not(.show) { display: none; }
+html.mobile .native-ov > .alert-flash.show ~ .alert-dock { display: none; }   /* one stack at a time: new alerts first */
+html.mobile .native-ov > .stage-msg { position: static; transform: none; align-self: center; max-width: 92%; }
+html.mobile .native-ov > .stage-msg[hidden] { display: none; }

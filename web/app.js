@@ -1613,10 +1613,25 @@ function layoutVideo() {
     const tb = $('.topbar'), barBottom = tb ? tb.getBoundingClientRect().bottom : 0;
     onScreen = r.top >= barBottom - 1 && r.top + r.height <= window.innerHeight + 1;
   }
+  const visible = onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error';
+  if (window.SS_MOBILE) placeNativeOverlays(st.mode === 'vlc' && !st.userStopped);
   send({
     type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible: onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error'
+    visible
   });
+}
+
+// Phones: VLC's picture is a native layer drawn ABOVE the page, so anything the page draws over the video (alert cards,
+// ongoing alerts, "Connecting…") would be hidden under it. While VLC plays they move into a holder just below the video.
+function placeNativeOverlays(on) {
+  const stage = $('#stage');
+  let holder = $('#nativeOverlays');
+  if (!holder) { holder = document.createElement('div'); holder.id = 'nativeOverlays'; holder.className = 'native-ov'; stage.after(holder); }
+  const els = ['#alertFlash', '#alertDock', '#stageMsg'].map(q => $(q)).filter(Boolean);   // this order (the CSS relies on it)
+  const target = on ? holder : stage;
+  if (els.some(el => el.parentElement !== target) || (on && els.some((el, i) => holder.children[i] !== el)))
+    for (const el of els) target.appendChild(el);
+  document.body.classList.toggle('native-video', on);
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));
 window.addEventListener('resize', layoutVideo);
