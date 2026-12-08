@@ -21,6 +21,7 @@
       ['Actions', 'pause', 'Pause / resume', 'Freeze or continue the picture', 'Space', click('btnPause'), playing],
       ['Actions', 'volume-x', 'Mute / unmute', 'Toggle the sound', '', click('btnMute'), true],
       ['Actions', 'camera', 'Take a snapshot', 'Save the current frame as a PNG', 'Ctrl S', click('btnSnap'), true],
+      ['Actions', 'copy', 'Copy screen', 'Copy the window below the URL bar to the clipboard as a picture', '', click('btnShot'), !document.documentElement.classList.contains('mobile')],
       ['Actions', 'video', 'Start / stop recording', 'Save the incoming stream to disk', '', click('btnRecVid'), !!$id('btnRecVid')],
       ['Actions', 'file-spreadsheet', 'Record stats to CSV', 'One row of figures per second', '', click('btnRec'), true],
       ['Actions', 'file-text', 'Session report', 'Save an HTML report of this session and open it', '', click('btnCopy'), true],

@@ -142,6 +142,10 @@ if (host) host.addEventListener('message', e => {
       else toast(m.prefix === 'snapshot' ? 'Snapshot saved' : m.prefix === 'captions' ? 'Caption transcript saved' : 'File saved', m.file);
       break;
     case 'log': if (m.kind === 'err' && /^(saveText|snapshot|saveClip|csvStart|pickFolder|openPath):/.test(m.msg || '')) toast('Could not save: ' + m.msg.replace(/^\w+: /, ''), null, true); break;
+    case 'screenCopied':
+      if (m.ok) { toast('Screen copied to the clipboard'); const s = $('#stage'); if (s) { s.classList.remove('shotflash'); void s.offsetWidth; s.classList.add('shotflash'); } }
+      else toast('Could not copy the screen' + (m.error ? ': ' + m.error : ''), null, true);
+      break;
     case 'csvStatus': if (m.file) toast(m.on ? 'Recording stats to CSV' : 'CSV saved', m.file); break;
   }
 });

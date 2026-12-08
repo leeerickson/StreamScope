@@ -195,6 +195,7 @@ public sealed class MacHost
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard((string)m["text"] ?? ""); break;
+                case "copyScreen": CopyScreen((double?)m["top"] ?? 0, (double?)m["innerHeight"] ?? 0); break;
                 case "csvStart": CsvStart(); break;
                 case "csvStop": CsvStop(); break;
                 case "csvRow": CsvRow(m); break;
@@ -561,6 +562,31 @@ public sealed class MacHost
             if (!r.IsSuccessStatusCode) Later(() => PageLog($"Webhook returned HTTP {(int)r.StatusCode}", "warn"));
         }
         catch (Exception ex) { Later(() => PageLog("Webhook failed: " + ex.Message, "warn")); }
+    }
+
+    /// <summary>
+    /// Copy screen: macOS's screencapture copies the window area below the page's URL bar straight to the clipboard.
+    /// The first time, macOS asks to allow Screen Recording for StreamScope.
+    /// </summary>
+    private void CopyScreen(double topCss, double innerHeight)
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                var loc = _win.Location; var size = _win.Size;          // window frame, in points
+                double titleBar = innerHeight > 0 ? Math.Max(0, size.Height - innerHeight) : 28;
+                int x = loc.X, y = (int)Math.Round(loc.Y + titleBar + topCss), w = size.Width, h = (int)Math.Round(size.Height - titleBar - topCss);
+                if (w < 2 || h < 2) { Later(() => Post(new { type = "screenCopied", ok = false, error = "nothing to copy" })); return; }
+                Thread.Sleep(120);
+                var psi = new System.Diagnostics.ProcessStartInfo("/usr/sbin/screencapture") { UseShellExecute = false };
+                foreach (var a in new[] { "-c", "-x", "-R", $"{x},{y},{w},{h}" }) psi.ArgumentList.Add(a);
+                using var p = System.Diagnostics.Process.Start(psi);
+                bool ok = p != null && p.WaitForExit(10000) && p.ExitCode == 0;
+                Later(() => Post(ok ? new { type = "screenCopied", ok = true, error = (string)null } : new { type = "screenCopied", ok = false, error = "screencapture failed (allow Screen Recording for StreamScope in System Settings › Privacy & Security)" }));
+            }
+            catch (Exception ex) { Later(() => Post(new { type = "screenCopied", ok = false, error = ex.Message })); }
+        });
     }
 
     private static void Clipboard(string text)
