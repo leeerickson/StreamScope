@@ -193,8 +193,8 @@ public sealed class MainPage : ContentPage
         if (_player != null && _playerHasTap == tap) return;
         var old = _player;
         _player = new MediaPlayer(_libVlc);
-        _player.Playing += (_, _) => { Diagnostics.Write("[vlc] playing"); PostEvent("playing"); };
-        _player.Vout += (_, _) => { Diagnostics.Write("[vlc] video out"); PostEvent("vout"); };
+        _player.Playing += (_, _) => { Diagnostics.Write("[vlc] playing"); PostEvent("playing"); RefitVideo(); };
+        _player.Vout += (_, _) => { Diagnostics.Write("[vlc] video out"); PostEvent("vout"); RefitVideo(); };
         _player.EncounteredError += (_, _) => { Diagnostics.Write("[vlc] error"); PostEvent("error"); };
         _player.EndReached += (_, _) => PostEvent("end");
         _player.Buffering += (_, e) => { try { _bufferPct = e.Cache; } catch { } };
@@ -600,6 +600,33 @@ public sealed class MainPage : ContentPage
         {
             AbsoluteLayout.SetLayoutBounds(_video, new Rect(x, y, w, h));
             ApplyVideoVisibility();
+        });
+    }
+
+    /// <summary>
+    /// VLC learns the picture area's size only when the view's layout changes. The page places the view before VLC's
+    /// video output exists, so VLC can miss it and draw the picture at the stream's own size (too big, cropped).
+    /// Once the video output starts, change the view's size by one unit and back so VLC gets the real size again.
+    /// </summary>
+    private void RefitVideo()
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                if (_player != null) _player.Scale = 0;   // fit the picture inside the view
+                for (int i = 0; i < 2; i++)                // again a little later: the surface may attach after the event
+                {
+                    await Task.Delay(i == 0 ? 150 : 900);
+                    var b = AbsoluteLayout.GetLayoutBounds(_video);
+                    if (b.Width <= 2 || b.Height <= 2) continue;
+                    AbsoluteLayout.SetLayoutBounds(_video, new Rect(b.X, b.Y, b.Width - 1, b.Height));
+                    await Task.Delay(50);
+                    var now = AbsoluteLayout.GetLayoutBounds(_video);   // the page may have moved it meanwhile
+                    if (now.Width == b.Width - 1 && now.X == b.X && now.Y == b.Y) AbsoluteLayout.SetLayoutBounds(_video, b);
+                }
+            }
+            catch { }
         });
     }
 
