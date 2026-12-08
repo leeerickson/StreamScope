@@ -164,7 +164,8 @@ public sealed class MainPage : ContentPage
     private void EnsureVlc(bool tap)
     {
         if (_libVlc != null) return;
-        _libVlc = new LibVLC("--no-video-title-show");
+        // no on-screen messages: the picture checks take a snapshot each second, and VLC would show its path and a preview
+        _libVlc = new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-osd");
         _libVlc.Log += OnVlcLog;
         _vlcTimer = Dispatcher.CreateTimer();
         _vlcTimer.Interval = TimeSpan.FromSeconds(1);
