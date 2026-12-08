@@ -141,7 +141,7 @@ jobs:
   #   APPLE_APP_PASSWORD   an app-specific password for it (account.apple.com → Sign-In and Security)
   #   APPLE_TEAM_ID        the 10-character Team ID (developer.apple.com → Membership details)
   build-mac:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ false }}
     runs-on: macos-15
     env:
       HAS_MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
