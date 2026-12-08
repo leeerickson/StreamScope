@@ -50,6 +50,7 @@
     addEventListener('resize', sync);
   };
   addEventListener('DOMContentLoaded', () => {
+    pinVideo();
     fitBrand();
     const b = document.querySelector('.topbar');
     if (b && window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitBrand)).observe(b);

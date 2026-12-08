@@ -78,7 +78,7 @@ html.mobile .side { display: block; border: 0; background: transparent; min-heig
 html.mobile .health-row { padding: 0 4px; }
 /* no backdrop blur: the background is solid anyway, and a blur stacked under the pinned video crashed the Android
    emulator's software renderer */
-html.mobile .tabs { position: sticky; top: var(--ss-tabs-top, calc(env(safe-area-inset-top) + 106px)); z-index: 120; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 0 6px; }
+html.mobile .tabs { position: sticky; top: calc(env(safe-area-inset-top) + 106px); z-index: 120; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 0 6px; }
 html.mobile .tabs::-webkit-scrollbar { display: none; }
 html.mobile .tab { flex: none; padding: 12px 14px; font-size: 14px; }
 html.mobile .tabpanes { position: static; min-height: 0; }
