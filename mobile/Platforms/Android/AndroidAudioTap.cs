@@ -7,7 +7,7 @@ using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 namespace StreamScope;
 
 /// <summary>
-/// The phone version of the desktop's VLC audio tap: receives VLC's decoded audio (48 kHz float through libvlc's
+/// The phone version of the desktop's VLC audio tap: receives VLC's decoded audio (48 kHz 16-bit through libvlc's
 /// audio callbacks), measures it with <see cref="AudioMeter"/> for the page's loudness meters, scope and graphs, and
 /// plays it through an Android AudioTrack. VLC's own Android audio output gives no access to the samples, so the
 /// app plays the sound itself. Playback follows VLC's clock with <see cref="AudioSync"/>, as on the desktop.
@@ -37,6 +37,7 @@ public sealed class AndroidAudioTap : IDisposable
     private volatile int _inCh = 2;
     private float _volume = 1f;
     private bool _mute;
+    private short[] _s16 = Array.Empty<short>();
     private float[] _in = Array.Empty<float>(), _f = Array.Empty<float>(), _o = Array.Empty<float>();
     private double _lastLead, _lastBuffered;
     private long _lastLog;
@@ -97,12 +98,12 @@ public sealed class AndroidAudioTap : IDisposable
     {
         try
         {
-            // `format` is VLC's 4-character buffer: write exactly 4 bytes, never a whole IntPtr. LibVLC for Android
-            // doesn't map the "FL32" alias the desktop uses, so name the codec directly: f32l (float32 little-endian).
+            // `format` is VLC's 4-character buffer: write exactly 4 bytes, never a whole IntPtr. LibVLC for Android's
+            // audio callbacks only accept 16-bit samples (float is "format not supported"): s16l, converted to float here.
             ref byte f = ref System.Runtime.CompilerServices.Unsafe.As<IntPtr, byte>(ref format);
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'f';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 1) = (byte)'3';
-            System.Runtime.CompilerServices.Unsafe.Add(ref f, 2) = (byte)'2';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 0) = (byte)'s';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 1) = (byte)'1';
+            System.Runtime.CompilerServices.Unsafe.Add(ref f, 2) = (byte)'6';
             System.Runtime.CompilerServices.Unsafe.Add(ref f, 3) = (byte)'l';
             int ch = channels >= 6 ? 6 : 2;
             rate = Rate; channels = (uint)ch;
@@ -131,9 +132,10 @@ public sealed class AndroidAudioTap : IDisposable
             {
                 int inCh = _inCh, frames = (int)count;
                 int nIn = frames * inCh, n = frames * Channels;
-                if (_in.Length < nIn) _in = new float[nIn];
+                if (_in.Length < nIn) { _in = new float[nIn]; _s16 = new short[nIn]; }
                 if (_f.Length < n) _f = new float[n];
-                Marshal.Copy(samples, _in, 0, nIn);
+                Marshal.Copy(samples, _s16, 0, nIn);
+                for (int i = 0; i < nIn; i++) _in[i] = _s16[i] * (1f / 32768f);
                 _meter.Measure(_in, frames, inCh);
                 if (inCh == 2) Array.Copy(_in, _f, n);
                 else
