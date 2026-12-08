@@ -188,6 +188,8 @@ function qFlashTick(el) {
   if (!want) return;
   const gen = Q.gen;
   f.timer = setInterval(async () => {
+    // picture checks or this check turned off, Lightweight mode, or stopped: stop sampling (qFrame starts it again)
+    if (!pro.cfg.flash || pro.cfg.picture === false || pro.cfg.light || !st.mode || st.userStopped) { clearInterval(f.timer); f.on = false; return; }
     const v = curVideo();
     if (gen !== Q.gen || !f.on || f.busy || !v || v.paused || !v.videoWidth || uiPaused()) return;
     f.busy = true;

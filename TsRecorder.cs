@@ -45,7 +45,10 @@ public sealed class TsRecorder : IDisposable
         if (_overflow || _queue.IsAddingCompleted) return;
         if (_writer == null) lock (_lock) if (_writer == null) { _writer = new Thread(() => { foreach (var c in _queue.GetConsumingEnumerable()) Write(c, c.Length); }) { IsBackground = true, Name = "recorder" }; _writer.Start(); }
         var copy = new byte[len]; Buffer.BlockCopy(buf, 0, copy, 0, len);
-        if (!_queue.TryAdd(copy)) { _overflow = true; try { Failed?.Invoke("the disk can't keep up with the stream"); } catch { } }
+        bool added;
+        try { added = _queue.TryAdd(copy); }
+        catch (InvalidOperationException) { return; }   // stopped meanwhile (Dispose): must not throw into the stream's read loop
+        if (!added) { _overflow = true; try { Failed?.Invoke("the disk can't keep up with the stream"); } catch { } }
     }
     private void Write(byte[] buf, int len)
     {

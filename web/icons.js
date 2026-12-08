@@ -55,7 +55,9 @@ function icon(name, cls) {
 /** Put an icon in front of an element's content (or replace an icon already there). */
 function setIcon(el, name) {
   if (!el) return;
-  const old = el.querySelector(':scope > svg.ico'); if (old) old.remove();
+  const old = el.querySelector(':scope > svg.ico');
+  if (old && el.dataset.icon === name) return;   // already showing it (render() calls this every second)
+  if (old) old.remove();
   el.insertAdjacentHTML('afterbegin', icon(name));
   el.dataset.icon = name;
 }

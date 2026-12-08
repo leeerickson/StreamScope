@@ -455,7 +455,8 @@ function setRow(k, text, lvl = '', title) {
   const v = dd.lastElementChild;
   if (v.textContent !== text) v.textContent = text;
   // only touch the DOM when something changed (about 60 rows are refreshed every second)
-  const cls = (lvl || '') + (text === '—' || text.startsWith('n/a') ? ' na' : ''), tip = title || text;
+  // "nax" (n/a rows, which the Data view can hide) is set here too, so the class isn't rewritten twice every second
+  const cls = (lvl || '') + (text === '—' || text.startsWith('n/a') ? ' na' : '') + (/^n\/a/i.test(text) ? ' nax' : ''), tip = title || text;
   if (dd.className !== cls) dd.className = cls;
   if (dd.title !== tip) dd.title = tip;
 }
@@ -1420,40 +1421,40 @@ function render() {
   // health
   const arc = $('#gaugeArc');
   if (m.score == null || !active) {
-    $('#score').textContent = '—'; arc.style.strokeDashoffset = 169.6; arc.style.stroke = '';
-    $('#scoreLabel').textContent = active ? 'Measuring…' : 'Idle';
+    setText($('#score'), '—'); arc.style.strokeDashoffset = 169.6; arc.style.stroke = '';
+    setText($('#scoreLabel'), active ? 'Measuring…' : 'Idle');
   } else {
-    $('#score').textContent = m.score;
+    setText($('#score'), m.score);
     arc.style.strokeDashoffset = 169.6 * (1 - m.score / 100);
     arc.style.stroke = m.score >= 75 ? 'var(--good)' : m.score >= 55 ? 'var(--warning)' : 'var(--critical)';
-    $('#scoreLabel').textContent = m.label;
+    setText($('#scoreLabel'), m.label);
   }
-  $('#scoreState').textContent = active && m.inStall ? 'Stalled / buffering' : (active ? stateText : 'Not connected');
+  setText($('#scoreState'), active && m.inStall ? 'Stalled / buffering' : (active ? stateText : 'Not connected'));
 
   // KPIs
   const v = s && s.video;
-  $('#kBitrate').textContent = s ? fmt.bps(s.netBps) : '—';
-  $('#kBitrateSub').textContent = s ? `avg ${fmt.bps(m.avg60)} · peak ${fmt.bps(m.peakBps)}` : ' ';
-  $('#kFps').textContent = s && v ? s.fpsShown.toFixed(1) : s && s.audio ? 'audio' : '—';
-  $('#kFpsSub').textContent = v ? `${v.w}×${v.h}${v.fps ? ' · ' + (+v.fps).toFixed(v.fps % 1 ? 2 : 0) + ' nominal' : ''}` : ' ';
-  $('#kRtt').textContent = s ? fmt.ms(s.rttMs) : '—';
-  $('#kRttSub').textContent = s && s.engine === 'hls' ? (s.hls.loadMs != null ? `segment load ${fmt.ms(s.hls.loadMs)}` : ' ') : s ? (s.jitterMs != null ? `jitter ${fmt.ms(s.jitterMs, 1)}` : s.engine === 'vlc' && s.probeSamples === 0 ? (hostOf(st.url) === '—' ? 'no remote host' : 'probing…') : ' ') : ' ';
+  setText($('#kBitrate'), s ? fmt.bps(s.netBps) : '—');
+  setText($('#kBitrateSub'), s ? `avg ${fmt.bps(m.avg60)} · peak ${fmt.bps(m.peakBps)}` : ' ');
+  setText($('#kFps'), s && v ? s.fpsShown.toFixed(1) : s && s.audio ? 'audio' : '—');
+  setText($('#kFpsSub'), v ? `${v.w}×${v.h}${v.fps ? ' · ' + (+v.fps).toFixed(v.fps % 1 ? 2 : 0) + ' nominal' : ''}` : ' ');
+  setText($('#kRtt'), s ? fmt.ms(s.rttMs) : '—');
+  setText($('#kRttSub'), s && s.engine === 'hls' ? (s.hls.loadMs != null ? `segment load ${fmt.ms(s.hls.loadMs)}` : ' ') : s ? (s.jitterMs != null ? `jitter ${fmt.ms(s.jitterMs, 1)}` : s.engine === 'vlc' && s.probeSamples === 0 ? (hostOf(st.url) === '—' ? 'no remote host' : 'probing…') : ' ') : ' ');
   const loss = m.loss60;
-  $('#kLoss').previousElementSibling.textContent = s && s.engine === 'hls' ? 'Live latency' : 'Packet loss';
-  $('#kRtt').previousElementSibling.textContent = s && s.engine === 'hls' ? 'Segment TTFB' : 'Latency (RTT)';
+  setText($('#kLoss').previousElementSibling, s && s.engine === 'hls' ? 'Live latency' : 'Packet loss');
+  setText($('#kRtt').previousElementSibling, s && s.engine === 'hls' ? 'Segment TTFB' : 'Latency (RTT)');
   if (s && s.engine === 'ffmpeg') {
-    $('#kLoss').previousElementSibling.textContent = 'TS errors (60 s)';
-    $('#kLoss').textContent = String(s.ff.cc60);
-    $('#kLossSub').textContent = `input ${s.ff.speed != null ? s.ff.speed.toFixed(2) + '×' : '—'} · ${s.lossWindowPct != null ? 'probe loss ' + s.lossWindowPct.toFixed(1) + '%' : 'buffer ' + s.ff.ahead.toFixed(1) + ' s'}`;
+    setText($('#kLoss').previousElementSibling, 'TS errors (60 s)');
+    setText($('#kLoss'), String(s.ff.cc60));
+    setText($('#kLossSub'), `input ${s.ff.speed != null ? s.ff.speed.toFixed(2) + '×' : '—'} · ${s.lossWindowPct != null ? 'probe loss ' + s.lossWindowPct.toFixed(1) + '%' : 'buffer ' + s.ff.ahead.toFixed(1) + ' s'}`);
   } else if (s && s.engine === 'hls') {
-    $('#kLoss').textContent = s.hls.latency != null ? s.hls.latency.toFixed(1) + ' s' : '—';
-    $('#kLossSub').textContent = `buffer ${s.hls.ahead.toFixed(1)} s · ${s.hls.errors} seg. errors`;
+    setText($('#kLoss'), s.hls.latency != null ? s.hls.latency.toFixed(1) + ' s' : '—');
+    setText($('#kLossSub'), `buffer ${s.hls.ahead.toFixed(1)} s · ${s.hls.errors} seg. errors`);
   } else {
-  $('#kLoss').textContent = s && loss != null ? fmt.pct(loss, loss < 10 ? 2 : 1) : '—';
-  $('#kLossSub').textContent = s ? (s.engine === 'whep' ? `RTP · ${fmt.num(m.pktsLost)} lost total` : s.lossWindowPct != null ? `probe to server · ${s.rttSource || ''}` : ' ') : ' ';
+  setText($('#kLoss'), s && loss != null ? fmt.pct(loss, loss < 10 ? 2 : 1) : '—');
+  setText($('#kLossSub'), s ? (s.engine === 'whep' ? `RTP · ${fmt.num(m.pktsLost)} lost total` : s.lossWindowPct != null ? `probe to server · ${s.rttSource || ''}` : ' ') : ' ');
   }
-  $('#kDrop').textContent = s && v ? fmt.pct(m.dropPct, 2) : '—';
-  $('#kDropSub').textContent = s && v ? `${fmt.num(m.dropped)} frames` : ' ';
+  setText($('#kDrop'), s && v ? fmt.pct(m.dropPct, 2) : '—');
+  setText($('#kDropSub'), s && v ? `${fmt.num(m.dropped)} frames` : ' ');
   // issue levels for the tiles (outlined in amber/red when "Highlight panels with an issue" is on)
   const lv = (x, w, b) => x == null || !isFinite(x) ? '' : x >= b ? 'bad' : x >= w ? 'warn' : '';
   const nomFps = v && +v.fps;
@@ -1466,8 +1467,8 @@ function render() {
 
   // HLS-specific
   const h = s && s.hls;
-  document.querySelector('[data-sec="HLS"]').hidden = !(st.mode === 'hls' && !st.userStopped);
-  document.querySelector('[data-sec="FFmpeg"]').hidden = !(st.mode === 'ffmpeg' && !st.userStopped);
+  setHidden(document.querySelector('[data-sec="HLS"]'), !(st.mode === 'hls' && !st.userStopped));
+  setHidden(document.querySelector('[data-sec="FFmpeg"]'), !(st.mode === 'ffmpeg' && !st.userStopped));
   const f = s && s.ff;
   if (f) {
     setRow('Input speed', f.speed != null ? `${f.speed.toFixed(2)}× real-time` : '—', f.speed == null ? '' : f.speed >= 0.98 ? 'good' : f.speed >= 0.9 ? 'warn' : 'bad',
@@ -1561,8 +1562,8 @@ function render() {
   // overlay (WebRTC only; VLC uses its native marquee)
   const osdOn = st.settings.showOsd && active && s;
   if (st.mode !== 'vlc') {
-    $('#osd').hidden = !osdOn;
-    if (osdOn) $('#osd').textContent = osdText(s);
+    setHidden($('#osd'), !osdOn);
+    if (osdOn) setText($('#osd'), osdText(s));
   } else {
     // VLC draws in a native window over the page: alerts flash in its own on-screen text instead
     const fl = typeof flashVlcText === 'function' ? flashVlcText() : '';
@@ -1571,8 +1572,8 @@ function render() {
     flash.vlcShown = !!fl;
   }
 
-  $('#status').textContent = active ? `${stateText} · ${st.url}` : st.url && st.userStopped ? 'Stopped' : 'Idle — paste a stream URL and press Enter';
-  $('#statusRight').textContent = s ? `${fmt.bps(s.netBps)} · ${v ? s.fpsShown.toFixed(0) + ' fps · ' : ''}health ${m.score ?? '—'}` : '';
+  setText($('#status'), active ? `${stateText} · ${st.url}` : st.url && st.userStopped ? 'Stopped' : 'Idle — paste a stream URL and press Enter');
+  setText($('#statusRight'), s ? `${fmt.bps(s.netBps)} · ${v ? s.fpsShown.toFixed(0) + ' fps · ' : ''}health ${m.score ?? '—'}` : '');
   setIcon($('#btnPause'), st.paused ? 'play' : 'pause');
 }
 const engName = e => ({ hls: 'HLS', vlc: 'VLC', whep: 'WebRTC', ffmpeg: 'FFmpeg' })[e] || e;
@@ -1616,7 +1617,11 @@ function report() {
 }
 
 // ============================================================ video placement (VLC native surface)
-function layoutVideo() {
+// writing the same text again still replaces the text node and makes the page redo style and layout
+function setText(el, t) { t = String(t ?? ''); if (el && el.textContent !== t) el.textContent = t; }
+function setHidden(el, h) { h = !!h; if (el && el.hidden !== h) el.hidden = h; }
+
+function layoutVideo(fromScroll) {
   const stage = $('#stage'), b = stage.getBoundingClientRect();
   // inner box (inside any border the theme draws), so the native VLC surface doesn't cover the frame
   const r = { left: b.left + stage.clientLeft, top: b.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight };
@@ -1628,10 +1633,13 @@ function layoutVideo() {
   }
   const visible = onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error';
   if (window.SS_MOBILE) placeNativeOverlays(st.mode === 'vlc' && !st.userStopped);
-  send({
-    type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1,
-    visible
-  });
+  const msg = { type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1, visible };
+  // phones: scrolling calls this every frame; while the video is pinned nothing changes, so don't resend it.
+  // (Every other call always sends: the host hides the view on Stop and relies on the next rectangle to show it.)
+  const key = JSON.stringify(msg);
+  if (fromScroll === true && key === layoutVideo.last) return;
+  layoutVideo.last = key;
+  send(msg);
 }
 
 // Phones: VLC's picture is a native layer drawn ABOVE the page, so anything the page draws over the video (alert cards,
@@ -1648,7 +1656,7 @@ function placeNativeOverlays(on) {
 }
 new ResizeObserver(layoutVideo).observe($('#stage'));
 window.addEventListener('resize', layoutVideo);
-if (window.SS_MOBILE) { let q = 0; window.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; layoutVideo(); }); }, { passive: true }); }
+if (window.SS_MOBILE) { let q = 0; window.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; layoutVideo(true); }); }, { passive: true }); }
 
 function setFullscreen(on) {
   st.fs = on;
@@ -2093,9 +2101,13 @@ function fitCanvas(c) {
   return { x, w: r.width, h: r.height };
 }
 
+// Drawing loops: every display frame while there is something to draw; while idle, look 4 times a second instead
+// (an idle monitor shouldn't wake the page 60+ times a second). They pick up full speed on the next check.
+function nextFrame(fn, idle) { if (idle) setTimeout(() => requestAnimationFrame(fn), 250); else requestAnimationFrame(fn); }
+
 let lastMeterT = performance.now();
 function animateMeters(t) {
-  requestAnimationFrame(animateMeters);
+  nextFrame(animateMeters, animateMeters.idle);
   if (t - (animateMeters.last || 0) < 30) return;   // ~30 fps is smooth for meters and halves their cost
   animateMeters.last = t;
   const now = performance.now(), dt = (now - lastMeterT) / 1000; lastMeterT = now;
@@ -2216,16 +2228,16 @@ function loudLevel(v) {
   return d <= 1 ? 'good' : d <= 3 ? 'warn' : 'bad';
 }
 function setLoud(id, v, lvl) {
-  const el = $(id);
-  el.className = 'loud-val ' + (lvl || '');
-  el.innerHTML = (lvl ? '<span class="dot"></span>' : '') + v;
+  const el = $(id), cls = 'loud-val ' + (lvl || ''), html = (lvl ? '<span class="dot"></span>' : '') + v;
+  if (el.className !== cls) el.className = cls;
+  if (el.__html !== html) { el.innerHTML = html; el.__html = html; }
 }
 function renderAudio() {
   const a = audioStats, live = a.active() && st.mode && !st.userStopped;
   const tgt = st.settings.loudTarget ?? -23;
   setLoud('#lM', live ? fmtLufs(a.momentary) + ' <small class="muted">LUFS</small>' : '—');
   setLoud('#lS', live ? fmtLufs(a.shortTerm) + ' <small class="muted">LUFS</small>' : '—');
-  $('#lI').previousElementSibling.textContent = `Integrated · target ${tgt}`;
+  setText($('#lI').previousElementSibling, `Integrated · target ${tgt}`);
   setLoud('#lI', isFinite(a.integrated) ? fmtLufs(a.integrated) + ' <small class="muted">LUFS</small>' : '—', live ? loudLevel(a.integrated) : '');
   setLoud('#lR', a.lra != null ? a.lra.toFixed(1) + ' <small class="muted">LU</small>' : '—');
   const pk = a.maxPeak.length ? Math.max(...a.maxPeak) : 0;
@@ -2371,8 +2383,8 @@ function renderCaptions() {
   setRow('Coverage (5 min)', vlc || cov == null || !c.present ? '—' : `${cov.toFixed(0)}% of time on screen`);
   setRow('Longest gap', vlc || !c.present ? '—' : `${c.longestGap.toFixed(0)} s · ${c.gapEvents} alerts`, vlc || !c.present ? '' : (c.gapEvents ? 'warn' : 'good'));
   const box = $('#capLive');
-  if (vlc) { box.textContent = 'VLC renders captions into the video and does not expose the text.'; box.classList.add('empty'); }
-  else if (!c.current) { box.textContent = active ? (c.present ? '' : 'No captions detected yet') : 'Captions appear here'; box.classList.add('empty'); }
+  if (vlc) { setText(box, 'VLC renders captions into the video and does not expose the text.'); if (!box.classList.contains('empty')) box.classList.add('empty'); }
+  else if (!c.current) { setText(box, active ? (c.present ? '' : 'No captions detected yet') : 'Captions appear here'); if (!box.classList.contains('empty')) box.classList.add('empty'); }
 }
 
 // ============================================================ init

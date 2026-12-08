@@ -151,6 +151,9 @@ public sealed class FfmpegEngine : IDisposable
             // Catch up at 2× instead (FFmpeg 8 and newer).
             if (o.FfmpegMajor >= 8) a.AddRange(new[] { "-readrate_catchup", "2" });
         }
+        // Converting the video: decode on the GPU where there is one (D3D11/DXVA2 on Windows, VideoToolbox on a Mac).
+        // FFmpeg falls back to the CPU by itself when the GPU can't decode the stream.
+        if (o.TranscodeVideo) a.AddRange(new[] { "-hwaccel", "auto" });
         a.AddRange(new[] { "-i", o.InputFromStdin ? "pipe:0" : input,
             "-map", "0:v:0?", "-map", "0:a:0?" });
         if (o.TranscodeVideo)

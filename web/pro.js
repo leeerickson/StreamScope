@@ -337,6 +337,13 @@ function picReset() {
 // taken at reduced size so it costs the player little): a 160×90 picture and a 128×128 crop, which feed the same checks.
 // Blockiness and sharpness from a reduced snapshot are estimates.
 function vlcFramesAvailable() { return !!window.SS_MOBILE && st.mode === 'vlc' && !st.userStopped; }
+// both bitmaps or neither: if one fails, close the other (GPU memory) and fail like Promise.all
+async function bmPair(pa, pb) {
+  const [a, b] = await Promise.allSettled([pa, pb]);
+  if (a.status === 'fulfilled' && b.status === 'fulfilled') return [a.value, b.value];
+  for (const r of [a, b]) if (r.status === 'fulfilled') try { r.value.close(); } catch { }
+  throw (a.status === 'rejected' ? a.reason : b.reason);
+}
 async function picFrames() {
   if (vlcFramesAvailable()) {
     if (pro.cfg.picture === false || pro.cfg.light) return null;
@@ -344,7 +351,7 @@ async function picFrames() {
     const f = pic.vlcFrame; pic.vlcFrame = null;
     if (!f) return 'wait';
     const bm = async u => createImageBitmap(await (await fetch(u)).blob());
-    const [small, crop] = await Promise.all([bm(f.small), bm(f.crop)]);
+    const [small, crop] = await bmPair(bm(f.small), bm(f.crop));
     return { small, crop, el: { videoWidth: f.w, videoHeight: f.h, currentTime: f.t / 1000 } };
   }
   // Never read pixels from the WebRTC element: copying frames out of a hardware-decoded WebRTC video can make
@@ -353,10 +360,9 @@ async function picFrames() {
   if (!el || pro.cfg.picture === false || pro.cfg.light) return null;
   if (!el.videoWidth || el.readyState < 2 || el.paused) return 'wait';
   const sx = Math.max(0, Math.floor((el.videoWidth / 2 - 64) / 16) * 16), sy = Math.max(0, Math.floor((el.videoHeight / 2 - 64) / 16) * 16);
-  const [small, crop] = await Promise.all([
+  const [small, crop] = await bmPair(
     createImageBitmap(el, { resizeWidth: 160, resizeHeight: 90, resizeQuality: 'low' }),
-    createImageBitmap(el, sx, sy, Math.min(128, el.videoWidth), Math.min(128, el.videoHeight))
-  ]);
+    createImageBitmap(el, sx, sy, Math.min(128, el.videoWidth), Math.min(128, el.videoHeight)));
   return { small, crop, el };
 }
 async function picSample() {
@@ -378,7 +384,7 @@ async function picSample() {
   }
   const now = performance.now(), dt = Math.min(3, (now - pic.lastT) / 1000); pic.lastT = now;
   let d;
-  try { pic.x.drawImage(small, 0, 0); d = pic.x.getImageData(0, 0, 160, 90).data; } catch { return; } finally { small.close(); }
+  try { pic.x.drawImage(small, 0, 0); d = pic.x.getImageData(0, 0, 160, 90).data; } catch { crop.close(); return; } finally { small.close(); }
   const n = 160 * 90, Y = new Float32Array(n);
   let s = 0, s2 = 0;
   for (let i = 0, j = 0; i < n; i++, j += 4) { const y = 0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]; Y[i] = y; s += y; s2 += y * y; }
@@ -521,15 +527,16 @@ function fftMag(x) {
 let specSmooth = null;
 let scopeT = 0;
 function drawScope(now) {
-  requestAnimationFrame(drawScope);
+  nextFrame(drawScope, drawScope.idle);
+  drawScope.idle = false;
   if (now - scopeT < 50) return;   // 20 fps is plenty for a scope
   scopeT = now;
   const gc = $('#gonio');
-  if (!gc || pro.cfg.light || uiPaused() || sizeOf(gc).w === 0) return;
+  if (!gc || pro.cfg.light || uiPaused() || sizeOf(gc).w === 0) { drawScope.idle = true; return; }   // not on screen
   const sc = pa.scope, live = audioStats.active() && st.mode && !st.userStopped, css = cssColors();
   // new scope data arrives 5 times a second: draw only when it has (or when playback starts/stops, to clear)
   const key = (live ? pa.scopeSeq : -1) + '|' + sizeOf(gc).w + '|' + sizeOf(gc).h;
-  if (key === drawScope.key) return;
+  if (key === drawScope.key) { drawScope.idle = !live; return; }
   drawScope.key = key;
   const g = fitCanvas(gc);
   if (g) {
@@ -859,7 +866,7 @@ function renderPro(s) {
       pcBad ? 'bad' : netBad ? 'warn' : s && s.connected ? 'good' : '');
   }
   const active = !!st.mode && !st.userStopped;
-  const show = (n, on) => { const el = document.querySelector(`.card[data-sec="${n}"]`); if (el) el.hidden = !on; };
+  const show = (n, on) => { const el = document.querySelector(`.card[data-sec="${n}"]`); if (el && el.hidden !== !on) el.hidden = !on; };
   show('SRT link', active && !!(s && s.srt));
   show('Transport stream', active && !!(s && s.ts));
   if (!s) return;

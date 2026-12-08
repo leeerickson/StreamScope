@@ -11,6 +11,11 @@ function css() {
   const g = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   return { good: g('--good'), warning: g('--warning'), critical: g('--critical'), muted: g('--text-muted'), grid: g('--grid'), text: g('--text-secondary'), fg: g('--text'), font: g('--font') || 'sans-serif', s3: g('--surface-3') };
 }
+// theme colours are read once per theme (each read forces a style recalculation)
+let cssCache = null, cssKey;
+function cssC() { if (!cssCache || cssKey !== render.theme) { cssCache = css(); cssKey = render.theme; } return cssCache; }
+// only touch the page when the content changed (most of it is the same from one second to the next)
+function setHtml(el, html) { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } }
 const lvlColor = (l, c) => l === 3 ? c.critical : l === 2 ? c.warning : l === 1 ? c.good : c.grid;
 function fit(cv) {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -42,18 +47,18 @@ function setGauge(el, g, score) {
   el.querySelector('.num').textContent = g.v;
   el.querySelector('.v').textContent = g.label || '—';
   el.querySelector('.s').textContent = g.state || ' ';
-  const c = css(), a = el.querySelector('.ga'), n = score == null || isNaN(score) ? null : +score;
+  const c = cssC(), a = el.querySelector('.ga'), n = score == null || isNaN(score) ? null : +score;
   a.style.strokeDashoffset = n == null ? 169.6 : 169.6 * (1 - n / 100);
   a.style.stroke = n == null ? c.muted : n >= 75 ? c.good : n >= 55 ? c.warning : c.critical;
 }
 function render() {
   if (!D) return;
-  const c = css();
   if (D.theme !== render.theme) {
     [...document.documentElement.classList].filter(k => k.startsWith('theme-')).forEach(k => document.documentElement.classList.remove(k));
     if (D.theme) document.documentElement.classList.add(D.theme);
     render.theme = D.theme;
   }
+  const c = cssC();
   $('#wUrl').textContent = D.url || 'Nothing playing';
   // gauges and tiles
   setGauge($('#wHealth'), D.health, D.health.score);
@@ -85,7 +90,7 @@ function renderCharts(c) {
   D.charts.forEach((ch, i) => {
     const card = box.children[i];
     card.querySelector('.t').textContent = ch.title;
-    card.querySelector('.w-legend').innerHTML = ch.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+    setHtml(card.querySelector('.w-legend'), ch.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join(''));
     const lastV = ch.series[0].data.filter(v => v != null).pop();
     card.querySelector('.w-now').textContent = lastV == null ? '' : lastV.toFixed(ch.decimals || 0) + (ch.unit || '');
     const g = fit(card.querySelector('canvas')); if (!g) return;
@@ -103,7 +108,7 @@ function renderCharts(c) {
   });
 }
 function renderPath() {
-  $('#wPath').innerHTML = D.path.map((n, i) => `${i ? '<span class="k"></span>' : ''}<div class="n" data-lvl="${n.lvl}" title="${esc(n.text)}"><span class="d"></span><span class="nm">${esc(n.name)}</span><span class="tx">${esc(n.text)}</span></div>`).join('');
+  setHtml($('#wPath'), D.path.map((n, i) => `${i ? '<span class="k"></span>' : ''}<div class="n" data-lvl="${n.lvl}" title="${esc(n.text)}"><span class="d"></span><span class="nm">${esc(n.name)}</span><span class="tx">${esc(n.text)}</span></div>`).join(''));
 }
 function renderRadar(c) {
   const g = fit($('#wRadar')); if (!g) return;
@@ -131,8 +136,8 @@ function renderDial(c) {
   x.beginPath(); x.arc(cx, cy, 5, 0, 2 * Math.PI); x.fillStyle = c.fg; x.fill();
 }
 function renderAlerts() {
-  $('#wAlerts').innerHTML = D.alerts.length ? D.alerts.map(a => `<div class="a ${a.sev}">${a.cat ? esc(a.cat) + ' · ' : ''}${esc(a.t)}</div>`).join('') : `<div class="ok">${D.playing ? 'No active alerts' : 'Nothing playing'}</div>`;
-  $('#wLog').innerHTML = D.log.map(l => `<li class="${l.sev}"><time>${esc(l.t)}</time>${esc(l.text)}</li>`).join('');
+  setHtml($('#wAlerts'), D.alerts.length ? D.alerts.map(a => `<div class="a ${a.sev}">${a.cat ? esc(a.cat) + ' · ' : ''}${esc(a.t)}</div>`).join('') : `<div class="ok">${D.playing ? 'No active alerts' : 'Nothing playing'}</div>`);
+  setHtml($('#wLog'), D.log.map(l => `<li class="${l.sev}"><time>${esc(l.t)}</time>${esc(l.text)}</li>`).join(''));
 }
 function renderUptime(c) {
   $('#wUpH').textContent = `Today · availability ${D.avail} · ${D.outages} outage${D.outages === 1 ? '' : 's'}`;
@@ -167,10 +172,10 @@ function renderLoud(c) {
 }
 function renderLadder() {
   const card = $('#wLadderCard'), L = D.ladder;
-  if (!L) { $('#wLadder').innerHTML = '<div class="f">Single quality level (or not HLS)</div>'; return; }
+  if (!L) { setHtml($('#wLadder'), '<div class="f">Single quality level (or not HLS)</div>'); return; }
   const top = L.top || 1, bps = b => b >= 1e6 ? (b / 1e6).toFixed(2) + ' Mbps' : Math.round(b / 1e3) + ' kbps';
-  $('#wLadder').innerHTML = L.rows.map(r => `<div class="r${r.cur ? ' cur' : ''}${r.bad ? ' bad' : ''}" title="${esc(r.why || '')}"><span>${r.cur ? '▶ ' : ''}${esc(r.n)}</span><span class="b"><i style="width:${Math.max(6, Math.round(100 * r.bw / top))}%"></i></span><span class="bw">${bps(r.bw)}</span></div>`).join('')
-    + (L.sw != null ? `<div class="f">${L.sw} quality switch${L.sw === 1 ? '' : 'es'} this session</div>` : '');
+  setHtml($('#wLadder'), L.rows.map(r => `<div class="r${r.cur ? ' cur' : ''}${r.bad ? ' bad' : ''}" title="${esc(r.why || '')}"><span>${r.cur ? '▶ ' : ''}${esc(r.n)}</span><span class="b"><i style="width:${Math.max(6, Math.round(100 * r.bw / top))}%"></i></span><span class="bw">${bps(r.bw)}</span></div>`).join('')
+    + (L.sw != null ? `<div class="f">${L.sw} quality switch${L.sw === 1 ? '' : 'es'} this session</div>` : ''));
   card.hidden = false;
 }
 
@@ -178,11 +183,14 @@ function renderLadder() {
 if (host) host.addEventListener('message', e => {
   const m = e.data; if (!m || m.type !== 'wallData') return;
   D = m.d; lastAt = Date.now(); $('#wWait').hidden = true;
-  requestAnimationFrame(render);
+  renderSoon();
 });
+// one pending frame at most: while the window is minimised, frames don't run and one data message arrives every second
+let renderPending = 0;
+function renderSoon() { if (!renderPending) renderPending = requestAnimationFrame(() => { renderPending = 0; render(); }); }
 setInterval(() => {
   $('#wClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   if (D && Date.now() - lastAt > 5000) { $('#wWait').hidden = false; $('#wWait').textContent = 'Waiting for StreamScope…'; }
 }, 1000);
-window.addEventListener('resize', () => requestAnimationFrame(render));
+window.addEventListener('resize', renderSoon);
 send({ type: 'wallReady' });

@@ -61,7 +61,7 @@ function renderRec() {
   const b = $('#btnRecVid'), badge = $('#recVidBadge');
   b.classList.toggle('on', recv.on);
   b.querySelectorAll('.l,.s').forEach(x => x.textContent = recv.on ? 'Stop' : 'Rec');
-  badge.hidden = !recv.on;
+  if (badge.hidden !== !recv.on) badge.hidden = !recv.on;
   if (recv.on) badge.textContent = `● REC ${fmt.dur((Date.now() - recv.t0) / 1000)}${recv.bytes ? ' · ' + fmt.bytes(recv.bytes) : ''}`;
 }
 setInterval(() => {

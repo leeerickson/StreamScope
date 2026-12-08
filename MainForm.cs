@@ -162,7 +162,28 @@ public sealed class MainForm : Form
     /// </summary>
     private static string ExtractWebAssets()
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "web");
+        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope");
+        string dir = Path.Combine(root, "web");
+        // A second StreamScope window must not delete the page files the first one is using: it gets its own copy,
+        // removed when it closes. The first instance also clears copies left by instances that crashed.
+        _webMutex = new Mutex(false, @"Local\StreamScope.WebAssets");
+        bool first;
+        try { first = _webMutex.WaitOne(0); } catch (AbandonedMutexException) { first = true; }
+        if (first)
+        {
+            try
+            {
+                foreach (var d in Directory.Exists(root) ? Directory.GetDirectories(root, "web-*") : Array.Empty<string>())
+                    if (int.TryParse(Path.GetFileName(d)[4..], out int pid) && !ProcessAlive(pid)) try { Directory.Delete(d, true); } catch { }
+            }
+            catch { }
+        }
+        else
+        {
+            dir = Path.Combine(root, "web-" + Environment.ProcessId);
+            string mine = dir;
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(mine, true); } catch { } };
+        }
         if (Directory.Exists(dir)) { try { Directory.Delete(dir, true); } catch { } }
         Directory.CreateDirectory(dir);
         var asm = Assembly.GetExecutingAssembly();
@@ -180,6 +201,12 @@ public sealed class MainForm : Form
         _uiSource = $"built-in {builtIn.version}";
         ApplyUiUpdate(dir, builtIn.version);
         return dir;
+    }
+
+    private static Mutex _webMutex;   // held for the app's life: marks the instance that owns the shared web folder
+    private static bool ProcessAlive(int pid)
+    {
+        try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited; } catch { return false; }
     }
 
     private static (Version version, Version requiresApp) ReadUiVersion(string text)
@@ -245,8 +272,17 @@ public sealed class MainForm : Form
         try { BeginInvoke(a); } catch { }
     }
 
+    private const string RecChunkHead = "{\"type\":\"recChunk\",\"data\":\"";
     private async void OnWebMessage(string json)
     {
+        // Large, frequent messages skip the JSON parse: WebRTC recording chunks (~1 MB of base64 a second) are decoded
+        // straight from the text into a pooled buffer, and the wall's data (once a second) is only forwarded.
+        if (json.StartsWith(RecChunkHead, StringComparison.Ordinal) && json.EndsWith("\"}", StringComparison.Ordinal))
+        {
+            RecChunk(json.AsSpan(RecChunkHead.Length, json.Length - RecChunkHead.Length - 2));
+            return;
+        }
+        if (json.StartsWith("{\"type\":\"wallData\"", StringComparison.Ordinal)) { _wall?.Send(json); return; }
         JsonNode m;
         try { m = JsonNode.Parse(json); } catch { return; }
         if (m == null) return;
@@ -298,7 +334,7 @@ public sealed class MainForm : Form
                 case "updInstall": await UpdInstall((string)m["manifest"], (bool?)m["allowUnsigned"] ?? false); break;
                 case "showWindow": ShowFromTray(); break;
                 case "recStop": RecStop(null); break;
-                case "recChunk": RecChunk((string)m["data"]); break;
+                case "recChunk": RecChunk(((string)m["data"] ?? "").AsSpan()); break;
                 case "perf":
                     Performance.KeepAwake = (bool?)m["keepAwake"] ?? true;
                     Performance.SetEnabled((bool?)m["on"] ?? false, HelperPids());
@@ -320,7 +356,7 @@ public sealed class MainForm : Form
                 case "screens": PostScreens(); break;
                 case "identifyScreens": IdentifyScreens(); break;
                 case "wallData": _wall?.Send(json); break;
-                case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
+                case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { var r = await NetCheck.RunAsync(nu); Ui(() => Post(r)); } catch { } }); break; }
                 case "notify": Notify((string)m["title"], (string)m["text"], (string)m["level"]); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
                 case "openPath": OpenPath((string)m["path"]); break;
@@ -460,11 +496,27 @@ public sealed class MainForm : Form
         catch { return "any"; }
     }
 
+    private int _vlcPlayGen;
     private void VlcPlay(string url, int caching, string hw, JsonNode srt, bool audioTap)
     {
         FfStop("main");
         VlcStop();
-        _stopTask.Wait(5000);   // make sure the previous Stop() finished before playing again
+        int gen = ++_vlcPlayGen;
+        if (_stopTask.IsCompleted) { VlcPlayNow(url, caching, hw, srt, audioTap); return; }
+        // The previous stream's Stop() is still running (an unreachable source can take seconds): wait for it without
+        // freezing the window, then play unless something newer happened meanwhile.
+        var stopping = _stopTask;
+        _ = Task.WhenAny(stopping, Task.Delay(5000)).ContinueWith(_ => Ui(() =>
+        {
+            if (gen != _vlcPlayGen) return;
+            try { VlcPlayNow(url, caching, hw, srt, audioTap); }
+            catch (Exception ex) { PageLog("Couldn't start VLC: " + ex.Message, "err"); PostEvent("error"); }
+        }));
+    }
+
+    private void VlcPlayNow(string url, int caching, string hw, JsonNode srt, bool audioTap)
+    {
+        _stopTask.Wait(5000);   // normally already finished (see VlcPlay)
         if (_forceNoTap) audioTap = false;
         Diagnostics.SetState("VLC playing " + url, "vlc", audioTap);
         if (audioTap != _playerHasTap && !(audioTap && _tapFailed)) CreatePlayer(audioTap);
@@ -507,6 +559,7 @@ public sealed class MainForm : Form
 
     private void VlcStop()
     {
+        _vlcPlayGen++;   // a play still waiting for the previous Stop() is cancelled
         Diagnostics.SetState("idle", "", false);
         _vlcTimer.Stop();
         _probe?.Dispose(); _probe = null;
@@ -656,6 +709,7 @@ public sealed class MainForm : Form
     // VLC timing warnings, counted so the page can explain choppy playback.
     private int _wLate, _wPcrLate, _wDeadlock, _wDisc, _wHw;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _logRepeat = new();
+    private static readonly System.Text.RegularExpressions.Regex RepeatKey = new(@"[-\d.]+", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     // Called from native VLC threads: an exception escaping here would terminate the process.
     private void OnVlcLog(object sender, LogEventArgs e)
@@ -664,14 +718,15 @@ public sealed class MainForm : Form
         {
             if (e.Level < LogLevel.Warning) return;
             string text = e.Message ?? "";
-            string low = text.ToLowerInvariant();
-            if (low.Contains("too late to be displayed") || low.Contains("picture is too late")) Interlocked.Increment(ref _wLate);
-            else if (low.Contains("is called too late")) Interlocked.Increment(ref _wPcrLate);
-            else if (low.Contains("buffer deadlock")) Interlocked.Increment(ref _wDeadlock);
-            else if (low.Contains("discontinuity")) Interlocked.Increment(ref _wDisc);
-            else if (low.Contains("not enough decoding slices") || low.Contains("decoder surfaces")) Interlocked.Increment(ref _wHw);
+            bool Has(string s) => text.Contains(s, StringComparison.OrdinalIgnoreCase);
+            if (Has("too late to be displayed") || Has("picture is too late")) Interlocked.Increment(ref _wLate);
+            else if (Has("is called too late")) Interlocked.Increment(ref _wPcrLate);
+            else if (Has("buffer deadlock")) Interlocked.Increment(ref _wDeadlock);
+            else if (Has("discontinuity")) Interlocked.Increment(ref _wDisc);
+            else if (Has("not enough decoding slices") || Has("decoder surfaces")) Interlocked.Increment(ref _wHw);
             // VLC repeats some warnings many times a second: log the first, then every 100th with a count.
-            string key = e.Module + ":" + System.Text.RegularExpressions.Regex.Replace(text, @"[-\d.]+", "#");
+            string key = e.Module + ":" + RepeatKey.Replace(text, "#");
+            if (_logRepeat.Count > 500) _logRepeat.Clear();   // messages with names or ids in them never repeat exactly: don't collect them for days
             int n = _logRepeat.AddOrUpdate(key, 1, (_, c) => c + 1);
             if (n != 1 && n % 100 != 0) return;
             string msg = $"[vlc {e.Module}] {text}{(n > 1 ? $" (×{n})" : "")}";
@@ -873,12 +928,15 @@ public sealed class MainForm : Form
     private DateTime _recT0;
     private long _recWebmBytes;
 
+    private int _recGen;   // bumped by every RecStart and RecStop: a start still waiting when the user stops is abandoned
+
     private async Task RecStart(JsonNode m)
     {
         if (_recMode != null) RecStop(null);
+        int gen = ++_recGen;
         string engine = (string)m["engine"] ?? "", url = (string)m["url"] ?? "";
         int split = Math.Clamp((int?)m["splitMin"] ?? 0, 0, 24 * 60), keepDays = Math.Clamp((int?)m["keepDays"] ?? 0, 0, 3650);
-        if (keepDays > 0) { int n = await Task.Run(() => TsRecorder.Cleanup(OutRoot, keepDays)); if (n > 0) PageLog($"Deleted {n} recording(s) older than {keepDays} days"); }
+        if (keepDays > 0) { int n = await Task.Run(() => TsRecorder.Cleanup(OutRoot, keepDays)); if (n > 0) PageLog($"Deleted {n} recording(s) older than {keepDays} days"); if (gen != _recGen) return; }
         _recDir = OutDir("recordings");
         string stamp() => $"{FilePrefix("rec")}_{DateTime.Now:yyyyMMdd_HHmmss}";
         _recT0 = DateTime.Now;
@@ -899,6 +957,7 @@ public sealed class MainForm : Form
         else
         {
             string exe = await Task.Run(EnsureFfmpeg);
+            if (gen != _recGen) return;
             if (exe == null) { PageLog("Recording needs ffmpeg.exe, which isn't available", "err"); Post(new { type = "recStatus", on = false }); return; }
             string input = url;
             if (IsHttpHls(url)) { var (ps, local) = HlsRelay.Open(url); _recProxy = ps; input = local; }
@@ -955,20 +1014,27 @@ public sealed class MainForm : Form
     private DateTime _recSizeAt; private long _recSizeBytes;
     private int _recRetries;
 
-    private void RecChunk(string b64)
+    private void RecChunk(ReadOnlySpan<char> b64)
     {
-        if (_recMode != "webm" || _recWebm == null || string.IsNullOrEmpty(b64)) return;
-        try { var d = Convert.FromBase64String(b64); _recWebm.Write(d); _recWebmBytes += d.Length; } catch { }
+        if (_recMode != "webm" || _recWebm == null || b64.IsEmpty) return;
+        byte[] buf = System.Buffers.ArrayPool<byte>.Shared.Rent(b64.Length / 4 * 3 + 3);
+        try { if (Convert.TryFromBase64Chars(b64, buf, out int n)) { _recWebm.Write(buf, 0, n); _recWebmBytes += n; } }
+        catch { }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
     }
 
     private void RecStop(string reason)
     {
+        _recGen++;
         if (_recMode == null) return;
         string mode = _recMode, file = _recFile, dir = _recDir;
         _recMode = null;
         try
         {
-            if (mode == "tee") { _recOrphanSince = null; foreach (var s in _ffs.Values) if (s.Engine?.Recorder == _rec) s.Engine.Recorder = null; _rec?.Dispose(); file = _rec?.CurrentFile ?? file; _rec = null; }
+            if (mode == "tee") { _recOrphanSince = null; foreach (var s in _ffs.Values) if (s.Engine?.Recorder == _rec) s.Engine.Recorder = null;
+                var r = _rec; _rec = null; file = r?.CurrentFile ?? file;
+                // flushing what's queued can take seconds on a slow share: not on the UI thread, unless the app is closing
+                if (r != null) { if (_exiting || reason == "closing") r.Dispose(); else Task.Run(r.Dispose); } }
             else if (mode == "webm") { _recWebm?.Dispose(); _recWebm = null; }
             else if (mode == "proc")
             {
@@ -1023,9 +1089,10 @@ public sealed class MainForm : Form
     }
 
     /// <summary>libsrt (SrtSharp's srt_swig_csharp.dll), embedded and unpacked on first use.</summary>
+    private static readonly object _unpackLock = new();
     private static string EnsureSrtLibrary()
     {
-        try
+        lock (_unpackLock) try
         {
             string local = Path.Combine(AppContext.BaseDirectory, "srt_swig_csharp.dll");
             if (File.Exists(local)) return AppContext.BaseDirectory;
@@ -1069,7 +1136,7 @@ public sealed class MainForm : Form
     /// <summary>ffmpeg.exe next to StreamScope.exe wins; otherwise the bundled build, unpacked on first use.</summary>
     private static string EnsureFfmpeg()
     {
-        try
+        lock (_unpackLock) try
         {
             string local = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
             if (File.Exists(local)) return local;
@@ -1103,9 +1170,11 @@ public sealed class MainForm : Form
     }
 
     // ================================================================= WHEP signalling
+    private readonly Dictionary<string, int> _whepGen = new();
     private async Task WhepOffer(string id, string url, string sdp)
     {
         WhepStop(id);
+        int gen = _whepGen[id] = (_whepGen.TryGetValue(id, out int g) ? g : 0) + 1;
         try
         {
             var uri = new Uri(url);
@@ -1127,8 +1196,14 @@ public sealed class MainForm : Form
                 Post(new { type = "whepError", id, message = $"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase} {detail}".Trim() });
                 return;
             }
-            if (resp.Headers.Location != null)
-                _whepResources[id] = new Uri(uri, resp.Headers.Location).ToString();
+            string res = resp.Headers.Location != null ? new Uri(uri, resp.Headers.Location).ToString() : null;
+            if (_whepGen[id] != gen)
+            {
+                // a newer offer (or a stop) replaced this one while it waited: close this server session, keep the newer one's
+                if (res != null) _ = Task.Run(async () => { try { await Http.DeleteAsync(res); } catch { } });
+                return;
+            }
+            if (res != null) _whepResources[id] = res;
             Post(new { type = "whepAnswer", id, sdp = body });
         }
         catch (Exception ex)
@@ -1148,6 +1223,7 @@ public sealed class MainForm : Form
 
     private void WhepStop(string id = null)
     {
+        foreach (var k in id == null ? _whepGen.Keys.ToList() : new List<string> { id }) _whepGen[k] = (_whepGen.TryGetValue(k, out int g) ? g : 0) + 1;
         var ids = id == null ? _whepResources.Keys.ToList() : new List<string> { id };
         foreach (var k in ids)
         {
@@ -1532,7 +1608,7 @@ public sealed class MainForm : Form
             f.Controls.Add(new Label { Dock = DockStyle.Bottom, Height = 34, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Silver, Font = new Font("Segoe UI", 11), Text = $"{s.Bounds.Width}×{s.Bounds.Height}{(s.Primary ? " · main display" : "")}" });
             f.Show();
             var t = new System.Windows.Forms.Timer { Interval = 3000 };
-            t.Tick += (_, _) => { t.Stop(); t.Dispose(); f.Close(); };
+            t.Tick += (_, _) => { t.Stop(); t.Dispose(); var fonts = f.Controls.Cast<Control>().Select(c => c.Font).ToList(); f.Close(); foreach (var fo in fonts) fo.Dispose(); };
             t.Start();
         }
     }

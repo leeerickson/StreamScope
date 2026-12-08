@@ -355,7 +355,7 @@ function mvPoll(t, gen) {
 
 // meters animate at display rate while open
 function mvDraw(now) {
-  requestAnimationFrame(mvDraw);
+  nextFrame(mvDraw, !mv.open);
   if (!mv.open || document.hidden || ui.winHidden) return;
   if (now - (mvDraw.last || 0) < 33) return;   // 30 fps is plenty for meters (was the display rate, up to 144 Hz)
   mvDraw.last = now;

@@ -148,6 +148,7 @@ function vizTick() {
   for (const id of Object.keys(V.spark).length ? Object.keys(V.spark) : ['kBitrate', 'kFps', 'kRtt', 'kLoss', 'kDrop']) {
     const a = V.spark[id] || (V.spark[id] = []);
     a.push(lvl ? vizParse(id) : null); if (a.length > 120) a.shift();
+    a.seq = (a.seq || 0) + 1;   // the key below: once full, the length stays 120 while the line moves on
   }
   V.loud.push(lvl && audioStats.active() && isFinite(audioStats.shortTerm) && audioStats.shortTerm > -70 ? audioStats.shortTerm : null); if (V.loud.length > 600) V.loud.shift();
   vizDayStats(lvl);
@@ -187,7 +188,7 @@ function vizDraw() {
   for (const cv of document.querySelectorAll('.kpi-spark')) {
     const a = V.spark[cv.dataset.for]; if (!a || !vizVisible(cv)) continue;
     const vals = a.filter(v => v != null);
-    const key = a.length + '|' + a[a.length - 1] + '|' + c.text;
+    const key = a.seq + '|' + c.text;
     if (V.keys[cv.dataset.for] === key && cv.width) continue; V.keys[cv.dataset.for] = key;
     const g = fitCanvas(cv); if (!g || vals.length < 2) continue;
     const { x, w, h } = g, mn = Math.min(...vals), mx = Math.max(...vals), span = mx - mn || Math.abs(mx) || 1;

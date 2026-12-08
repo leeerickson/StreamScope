@@ -21,7 +21,7 @@ function dvlLayout() {
     dvl.key = '';
     return;
   }
-  box.classList.add('dvl');
+  if (!box.classList.contains('dvl')) box.classList.add('dvl');
   const items = dvlItems(box);
   for (const el of [...dvl.styled]) if (!items.includes(el)) dvlClear(el);   // moved away or hidden
   const W = box.clientWidth, minW = window.innerWidth <= 1500 ? 250 : 290;   // same column widths as before
@@ -52,7 +52,12 @@ const dvlSoon = () => { if (!dvl.raf) dvl.raf = requestAnimationFrame(dvlLayout)
   dvl.ro = new ResizeObserver(dvlSoon);
   dvl.ro.observe(box);
   const watch = () => { for (const el of box.children) dvl.ro.observe(el); };
-  dvl.mo = new MutationObserver(() => { watch(); dvlSoon(); });
+  // only panels added, removed or hidden matter (the ResizeObserver sees size changes); figures changing text inside
+  // the panels every second also produce records, and must not re-run the layout each time
+  dvl.mo = new MutationObserver(recs => {
+    if (!recs.some(r => r.type === 'childList' ? r.target === box : r.target.parentElement === box)) return;
+    watch(); dvlSoon();
+  });
   dvl.mo.observe(box, { childList: true, attributes: true, attributeFilter: ['hidden'], subtree: true });
   watch();
   window.addEventListener('resize', dvlSoon);
