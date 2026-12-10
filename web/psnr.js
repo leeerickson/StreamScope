@@ -76,7 +76,7 @@ function psnrTick(s) {
       est = q.psnr; low = q.psnrMin;
       text = `${est.toFixed(1)} dB · ${psnrWord(est)}`;
       tip = `Expected PSNR from the quantiser the encoder chose for each picture (${q.codec}), from the P pictures of the last 2 s; lowest single picture ${low.toFixed(1)} dB. ` +
-        'Without the original this is an estimate from typical content: in testing it was within about 3–5 dB of measured PSNR, reading high on simple graphics and low on grainy or very detailed pictures. Best for following one feed over time.';
+        'Without the original this is an estimate from typical content: in testing it was within about 3–5 dB of measured PSNR, too low for simple graphics and too high for grainy or very detailed pictures. Best for following one feed over time.';
     } else {
       const why = q && q.unavailable === 'converted' ? 'the app re-encodes this video for playback, so the stream\'s own QP isn\'t visible'
         : q && q.unavailable === 'unsupported' ? `${q.codec} doesn't expose a QP the app can read`

@@ -7,7 +7,7 @@ namespace StreamScope;
 ///
 /// It uses the slice QP (the picture's base quantiser) of the P pictures; see EstimatePsnr for why. The estimate is an
 /// expectation from typical content, not a measurement: very simple pictures
-/// score higher than this and very detailed or grainy ones lower. It is most useful for following one feed over time.
+/// measure higher than this and very detailed or grainy ones lower. It is most useful for following one feed over time.
 ///
 /// Feed it TS bytes (any chunking) with <see cref="FeedTs"/> and read <see cref="Summary"/> about once a second.
 /// Thread-safe. Does nothing while <see cref="Enabled"/> is false (set from Options in the page).
@@ -135,7 +135,7 @@ public sealed class QpProbe
     /// Expected PSNR (dB, luma, 8-bit scale) for pictures coded at this QP (H.264/HEVC scale). Fitted against FFmpeg's
     /// measured PSNR for 115 encodes (x264, x265 and FFmpeg's MPEG-2 encoder at fixed QP, CRF and bitrate targets, five
     /// kinds of content): H.264 RMSE 4.6 dB, HEVC 3.0 dB, MPEG-2 3.6 dB on that deliberately mixed set, mostly from the
-    /// content (computer graphics read high, grain and fine text low). The H.264 line also matches published
+    /// content (the estimate runs low for computer graphics and high for grain and fine text). The H.264 line also matches published
     /// reference-encoder results (QP 22 ≈ 41 dB … QP 37 ≈ 32 dB). The P-picture QP is used: encoders often code B-pictures
     /// with a low slice QP and raise it block by block, so their slice QP understates their real quantiser.
     /// QP means the same thing at every bit depth.
