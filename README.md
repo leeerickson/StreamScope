@@ -140,7 +140,7 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 
 ## 1.16.0: live PSNR estimate, atomic-time clock, faster desktop
 
-- **PSNR estimate** (off by default; *Options → PSNR estimate*): reads the encoder's quantiser (QP) from H.264, HEVC and
+- **PSNR estimate** (off by default; *Options → Performance → PSNR estimate*): reads the encoder's quantiser (QP) from H.264, HEVC and
   MPEG-2 slice headers in the received stream, with no decoding and almost no CPU, and turns it into an expected PSNR,
   calibrated against FFmpeg-measured PSNR on 115 test encodes. Shown in the Picture panel, the Encoder QP row and a new
   graph, with an alert below a level you set. Where no QP is visible (VLC engine, other codecs) it falls back to a rough
