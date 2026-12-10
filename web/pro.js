@@ -991,8 +991,10 @@ function renderPro(s) {
     : metrics.win.length >= 20 ? (metrics.cv < 0.15 ? `CBR-like (variation ${(metrics.cv * 100).toFixed(0)}%)` : `VBR (variation ${(metrics.cv * 100).toFixed(0)}%)`) : '—');
   setRow('A/V offset (mux)', t && t.avOffsetMs != null ? `${t.avOffsetMs > 0 ? '+' : ''}${t.avOffsetMs} ms` : '—', t && t.avOffsetMs != null ? level(Math.abs(t.avOffsetMs), 500, 1500) : '',
     'Audio PTS minus video PTS as multiplexed (positive = audio sent ahead of video). Large values mean big buffering at the encoder.');
-  setRow('Encoder QP', s.engine === 'whep' && pro.rtcQp != null ? `${pro.rtcQp.toFixed(1)} avg${pro.rtcQp > 35 ? ' (heavily compressed)' : ''}` : 'n/a for this engine',
-    s.engine === 'whep' && pro.rtcQp != null ? level(pro.rtcQp, 30, 38) : '', 'Average quantizer of decoded frames (lower = better quality)');
+  const sq = s.qp && s.qp.qp != null ? s.qp : null;   // read from the stream's slice headers (Options › PSNR estimate)
+  setRow('Encoder QP', sq ? psnrQpText(sq) : s.engine === 'whep' && pro.rtcQp != null ? `${pro.rtcQp.toFixed(1)} avg${pro.rtcQp > 35 ? ' (heavily compressed)' : ''}` : !pro.cfg.psnr ? 'off (Options › PSNR estimate)' : 'n/a for this engine',
+    sq ? (sq.scale === 'QP' ? level(sq.qp, 30, 38) : '') : s.engine === 'whep' && pro.rtcQp != null ? level(pro.rtcQp, 30, 38) : '',
+    sq ? 'Quantiser per picture type, read from the slice headers: higher = coarser compression. H.264/HEVC QP runs 0–51 (each +6 doubles the step size); MPEG-2 shows its quantiser_scale (1–112).' : 'Average quantizer of decoded frames (lower = better quality)');
   setRow('Format changes', pro.formats.length ? `${pro.formats.length} · last ${pro.formats[pro.formats.length - 1].to}` : 'none', pro.formats.length ? 'warn' : 'good');
 
   // Picture

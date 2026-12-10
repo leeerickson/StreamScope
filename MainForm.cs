@@ -388,6 +388,7 @@ public sealed class MainForm : Form
                 case "openFile": OpenFile(); break;
                 case "snapshot": Snapshot((string)m["dataUrl"]); break;
                 case "clipboard": Clipboard.SetText((string)m["text"] ?? ""); break;
+                case "psnrEst": QpProbe.Enabled = (bool?)m["on"] ?? false; break;
                 case "timeSync": { var r = await Ntp.QueryAsync(); Ui(() => Post(new { type = "timeSync", ok = r.Ok, offsetMs = r.OffsetMs, delayMs = r.DelayMs, server = r.Server, error = r.Error })); break; }
                 case "copyScreen": await CopyScreen((double?)m["top"] ?? 0, (double?)m["bottom"] ?? 0, (double?)m["dpr"] ?? 1); break;
                 case "csvStart": CsvStart(); break;
@@ -833,7 +834,8 @@ public sealed class MainForm : Form
             if (id == "main")
             {
                 ps.CueTag = (tag, _) => { lock (eng.Metadata) eng.Metadata.PlaylistTag(tag); };
-                ps.SegmentData = (b, n) => { lock (eng.Metadata) eng.Metadata.Feed(b, n); };
+                ps.SegmentData = (b, n) => { lock (eng.Metadata) eng.Metadata.Feed(b, n); eng.Qp.FeedTs(b, n); };
+                eng.QpExternal = true;   // the original segments, so the estimate works even when the video is re-encoded
             }
             session.Proxy = ps;
             input = local;
@@ -888,7 +890,7 @@ public sealed class MainForm : Form
             {
                 type = "ffStats", id = s.Id, bytes = eng.BytesOut, cc = eng.ContinityErrors, corrupt = eng.CorruptPackets, dts = eng.TimestampWarnings,
                 speed, client = eng.HasClient, version = _ffVersion, probe,
-                srt = s.Srt?.Poll(), ts = eng.Analyzer.Snapshot(), tsSource = eng.AnalyzesInput ? "input" : "output",
+                srt = s.Srt?.Poll(), ts = eng.Analyzer.Snapshot(), qp = eng.Qp.Summary(), tsSource = eng.AnalyzesInput ? "input" : "output",
                 info = eng.Info, inputDrops = eng.InputDrops,
                 meta = eng.Metadata.Drain(), metaCounts = new { scte35 = eng.Metadata.Scte35Count, id3 = eng.Metadata.Id3Count, scte35Pid = eng.Metadata.HasScte35Pid, id3Pid = eng.Metadata.HasId3Pid },
                 relay = s.Proxy == null ? null : new { requests = s.Proxy.Requests, errors = s.Proxy.Errors, token = s.Proxy.Query.Length > 0 },

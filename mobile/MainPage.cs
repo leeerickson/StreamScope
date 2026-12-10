@@ -140,6 +140,7 @@ public sealed class MainPage : ContentPage
                 case "osd": break;
                 case "ffPlay": Post(new { type = "ffUnavailable", id = (string)m["id"] ?? "main", reason = "not in the phone version" }); break;
                 case "ffStop": break;
+                case "psnrEst": QpProbe.Enabled = (bool?)m["on"] ?? false; break;
                 case "netCheck": { string nu = (string)m["url"]; _ = Task.Run(async () => { try { Post(await NetCheck.RunAsync(nu)); } catch { } }); break; }
                 case "notify": PageLog(((string)m["title"] ?? "") + ": " + ((string)m["text"] ?? ""), (string)m["level"] == "bad" ? "err" : "warn"); break;
                 case "webhook": _ = Webhook((string)m["url"], m["payload"]); break;
@@ -250,6 +251,7 @@ public sealed class MainPage : ContentPage
         Diagnostics.SetState("VLC playing " + url, "vlc", false);
         // the stream's own structure (GOP, A/V offset, continuity...) where the app sees the TS: HLS via the relay, SRT
         _ts = hls || url.StartsWith("srt://", StringComparison.OrdinalIgnoreCase) ? new TsAnalyzer() : null;
+        _qp = _ts != null ? new QpProbe() : null;
         string playUrl = url;
         if (hls) playUrl = RelayForVlc(url);   // HLS: VLC reads through the app's relay, which analyses every segment
         var media = new Media(_libVlc, playUrl, FromType.FromLocation);
@@ -300,7 +302,7 @@ public sealed class MainPage : ContentPage
         var rx = new SrtReceiver();
         var pipe = new SrtPipe();
         rx.Data += pipe.Write;
-        var ts = _ts; rx.Data += (b, n) => ts?.Feed(b, n);   // analyse the TS as received (before VLC)
+        var ts = _ts; var qpp = _qp; rx.Data += (b, n) => { ts?.Feed(b, n); qpp?.FeedTs(b, n); };   // analyse the TS as received (before VLC)
         rx.Disconnected += reason => MainThread.BeginInvokeOnMainThread(() =>
         {
             pipe.Complete();   // VLC reaches the end of input and reports "end"; the page reconnects
@@ -350,6 +352,7 @@ public sealed class MainPage : ContentPage
         _probe?.Dispose(); _probe = null;
         _relay?.Close(_vlcRelaySession); _vlcRelaySession = null;
         _ts = null;
+        _qp = null;
         var old = _media; _media = null;
         ApplyVideoVisibility();   // _media is null now: parks the view off screen
         var player = _player;
@@ -398,6 +401,8 @@ public sealed class MainPage : ContentPage
         }
         object ts = null;
         try { ts = _ts?.Snapshot(); } catch { }
+        object qpSum = null;
+        try { qpSum = _qp?.Summary(); } catch { }
         object srtStats = null;
         long readBytes = D(cur.ReadBytes, _prev.ReadBytes);
         if (_srt != null)
@@ -427,6 +432,7 @@ public sealed class MainPage : ContentPage
             bufferPct = _bufferPct,
             video, audio, text, probe,
             ts = ts,
+            qp = qpSum,
             warnings = new { late = _wLate, pcrLate = _wPcrLate, deadlock = 0, disc = _wDisc, hwSurfaces = 0 }
         });
         ApplyVlcCaptions();
@@ -474,6 +480,7 @@ public sealed class MainPage : ContentPage
     // browser engine with all of its measurements (segments, GOP, A/V timing, picture checks) instead of VLC.
     private HlsProxy _relay;
     private HlsProxy.Session _relaySession, _vlcRelaySession;
+    private QpProbe _qp;   // encoder QP / PSNR estimate on the same bytes
     private TsAnalyzer _ts;   // the stream as it arrives (HLS segments through the relay, or SRT), like the desktop's FFmpeg engine
 
     /// <summary>
@@ -487,9 +494,9 @@ public sealed class MainPage : ContentPage
             _relay ??= new HlsProxy();
             _relay.Close(_vlcRelaySession);
             var (session, local) = _relay.Open(url);
-            var ts = _ts;
+            var ts = _ts; var qpp = _qp;
             if (ts != null) ts.Segmented = true;
-            session.SegmentData = (b, n) => ts?.Feed(b, n);
+            session.SegmentData = (b, n) => { ts?.Feed(b, n); qpp?.FeedTs(b, n); };
             _vlcRelaySession = session;
             Diagnostics.Write($"[hls] VLC through the relay: {url}");
             return local;

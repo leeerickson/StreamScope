@@ -1298,7 +1298,7 @@ function pollFfmpeg(gen) {
     pktsRecv: srt ? srt.pktRecv : 0, pktsLost: srt ? srt.pktDrop : 0,
     lossPct: srt ? (srt.pktRecv + srt.pktDrop ? 100 * srt.pktDrop / (srt.pktRecv + srt.pktDrop) : 0) : null,   // unrecoverable (after retransmission)
     availBps: srt && srt.bandwidthMbps > 0 ? srt.bandwidthMbps * 1e6 : null,
-    srt, ts: h.ts || null, ffInfo: h.info || null,
+    srt, ts: h.ts || null, qp: h.qp || null, ffInfo: h.info || null,
     freezeDelta: waits,
     ff: {
       speed: h.speed != null ? h.speed : null, ahead, latency: ahead, version: h.version || '',
@@ -1394,7 +1394,7 @@ function vlcSample(m) {
       availBps: srt.bandwidthMbps > 0 ? srt.bandwidthMbps * 1e6 : null, srt, route: 'SRT (libsrt) → VLC'
     } : {}),
     video: m.video, audio: m.audio, decoderHw: st.settings.hardwareDecoding, textTracks: m.text || [],
-    ...(m.ts ? { ts: m.ts, tsSource: 'input' } : {}),   // phones: the app analyses the TS it relays (HLS) or receives (SRT)
+    ...(m.ts ? { ts: m.ts, tsSource: 'input' } : {}), qp: m.qp || null,   // phones: the app analyses the TS it relays (HLS) or receives (SRT)
     vlcWarn: vlcDiag.push(m.warnings)
   });
   if (metrics.startup == null && (m.displayed > 0 || (!m.video && m.playedAudio > 0))) {

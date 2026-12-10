@@ -66,6 +66,12 @@ public sealed class FfmpegEngine : IDisposable
     public MetadataParser Metadata { get; } = new();
     /// <summary>While set, FFmpeg's output is also written to this recording.</summary>
     public volatile TsRecorder Recorder;
+    /// <summary>Encoder QP / PSNR estimate on the original video: fed with the input TS (stdin), by the HLS relay
+    /// (<see cref="QpExternal"/>), or else from FFmpeg's output when the video is copied, not re-encoded.</summary>
+    public QpProbe Qp { get; } = new();
+    /// <summary>Set before <see cref="Start"/> when the host feeds <see cref="Qp"/> itself (HLS relay segments).</summary>
+    public bool QpExternal { get; set; }
+    private bool _qpFromOutput;
     public bool AnalyzesInput => _stdinInput;
     private bool _stdinInput;
     private readonly System.Collections.Concurrent.BlockingCollection<byte[]> _inputQueue = new(4096);
@@ -181,6 +187,8 @@ public sealed class FfmpegEngine : IDisposable
             CreateNoWindow = true, StandardErrorEncoding = Encoding.UTF8
         };
         _stdinInput = o.InputFromStdin;
+        _qpFromOutput = !_stdinInput && !QpExternal && !o.TranscodeVideo;
+        if (!_stdinInput && !QpExternal && o.TranscodeVideo) Qp.Unavailable = "converted";   // our own H.264, not the source's
         _light = o.Light;
         if (o.Light) Ring = new TsRing(0);
         string input = o.InputFromStdin ? url : BuildInputUrl(url, o);
@@ -207,6 +215,7 @@ public sealed class FfmpegEngine : IDisposable
         var copy = new byte[len];
         Buffer.BlockCopy(buf, 0, copy, 0, len);
         Analyzer.Feed(copy, len);
+        Qp.FeedTs(copy, len);
         Ring.AddOwned(copy);   // the copy is ours: no second copy for the clip buffer
         if (!_light) Metadata.Feed(copy, len);
         if (!_inputQueue.TryAdd(copy)) Interlocked.Increment(ref _inputDrops);
@@ -243,6 +252,7 @@ public sealed class FfmpegEngine : IDisposable
                 if (n <= 0) break;
                 Interlocked.Add(ref _bytesOut, n);
                 if (!_stdinInput) { Analyzer.Feed(buf, n); Ring.Add(buf, n); }
+                if (_qpFromOutput) Qp.FeedTs(buf, n);
                 if (!_light) Captions.Feed(buf, n);
                 Recorder?.Feed(buf, n);
                 Client[] clients;
