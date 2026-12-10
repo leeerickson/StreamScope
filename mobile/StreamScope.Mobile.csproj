@@ -17,8 +17,8 @@
 
     <ApplicationTitle>StreamScope</ApplicationTitle>
     <ApplicationId>com.streamingidiot.streamscope</ApplicationId>
-    <ApplicationDisplayVersion>1.15.0</ApplicationDisplayVersion>
-    <ApplicationVersion>11500</ApplicationVersion>
+    <ApplicationDisplayVersion>1.16.0</ApplicationDisplayVersion>
+    <ApplicationVersion>11600</ApplicationVersion>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>

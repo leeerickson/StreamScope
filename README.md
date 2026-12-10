@@ -138,6 +138,30 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.16.0: live PSNR estimate, atomic-time clock, faster desktop
+
+- **PSNR estimate** (off by default; *Options → PSNR estimate*): reads the encoder's quantiser (QP) from H.264, HEVC and
+  MPEG-2 slice headers in the received stream, with no decoding and almost no CPU, and turns it into an expected PSNR,
+  calibrated against FFmpeg-measured PSNR on 115 test encodes. Shown in the Picture panel, the Encoder QP row and a new
+  graph, with an alert below a level you set. Where no QP is visible (VLC engine, other codecs) it falls back to a rough
+  picture-based figure. It is an estimate of encoder loss, not a measurement against the source.
+- **Clock in the top bar** synced to atomic time over SNTP (time.nist.gov first, then Google, Cloudflare, pool.ntp.org).
+  Green dot when synced; hover for the server and how far the PC clock is off; click to sync again. Warns if the PC
+  clock is 2 s or more off. *Options → Appearance* to hide it or use 24-hour time. Windows and Mac.
+- **Startup screen** that ticks off each step while StreamScope opens (replaces the old "Preparing video engine" box).
+- **Options → Updates**: shows this version and the latest release with its notes. Windows can install it; Mac and
+  Android open the release page.
+- **Copy screen** button under the player (also in Ctrl+K): copies the video, graphs and stats to the clipboard as a picture.
+- **New theme: Decoder console**.
+- **Audio panel**: fine-grain LED level meters with peak line and live dB, a phosphor-style goniometer with a
+  phase-correlation bar, and an LED spectrum with falling peak caps.
+- **Control bar fits itself** (icons only, then fewer items, before it wraps), and window resizing does about half the
+  layout work.
+- **Desktop efficiency pass**: no stray FFmpeg recorders after a quick Rec/Stop, no freeze when VLC is slow to stop,
+  network-check results reach the page again, far less idle work in the page (about 180 → 15 wakeups a second), and
+  GPU decoding for the transcode option.
+- **Phone**: the video stays pinned under the top bar while the data scrolls, and VLC fits the picture to the video box.
+
 ## 1.15.0: StreamScope for Android
 
 A phone version for Android 7 or newer: `StreamScope-android.apk` on the release page (install it from the phone's browser and
