@@ -1,0 +1,204 @@
+12-10 20:15:10.641 W/ziparchive( 2638): Unable to open '/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.dm': No such file or directory
+12-10 20:15:10.641 W/ziparchive( 2638): Unable to open '/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.dm': No such file or directory
+12-10 20:15:10.647 I/artd    ( 2638): Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --set-task-profile=Dex2OatBootComplete --set-priority=background --keep-fds=7:8:9:10:11:12 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk --oat-fd=8 --oat-location=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/oat/x86_64/base.odex --output-vdex-fd=9 --swap-fd=10 --class-loader-context-fds=11:12 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --classpath-dir=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw== --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:36 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:1.16.0,app-version-code:11600,art-version:342090000
+12-10 20:15:10.647 I/artd    ( 2638): Opened FDs: 7:/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk 8:/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/oat/x86_64/base.odex.3181Uh.tmp 9:/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/oat/x86_64/base.vdex.voufqI.tmp 10:/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/oat/x86_64/base.odex.swap.OsrGHG.tmp 11:/system_ext/framework/androidx.window.sidecar.jar 12:/system_ext/framework/androidx.window.extensions.jar 
+12-10 20:15:10.673 W/dex2oat64( 2640): /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk --oat-fd=8 --oat-location=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/oat/x86_64/base.odex --output-vdex-fd=9 --swap-fd=10 --class-loader-context-fds=11:12 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --classpath-dir=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw== --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:36 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:1.16.0,app-version-code:11600,art-version:342090000
+12-10 20:15:10.674 I/dex2oat64( 2640): /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context-fds=11:12 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --classpath-dir=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw== --compiler-filter=verify --compilation-reason=install --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --comments=app-version-name:1.16.0,app-version-code:11600,art-version:342090000
+12-10 20:15:11.371 I/ArtService(  531): Dexopt result: [packageName = com.streamingidiot.streamscope] DexContainerFileDexoptResult{dexContainerFile=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=PERFORMED, dex2oatWallTimeMillis=726, dex2oatCpuTimeMillis=1180, sizeBytes=15706764, sizeBeforeBytes=0}
+12-10 20:15:11.374 V/BackupManagerService(  531): [UserID:0] restoreAtInstall pkg=com.streamingidiot.streamscope token=1 restoreSet=0
+12-10 20:15:11.395 D/CarrierSvcBindHelper( 1106): onPackageAdded: com.streamingidiot.streamscope
+12-10 20:15:11.396 I/SdkSandboxManager(  531): No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10141, mPackageName='com.streamingidiot.streamscope, mAppProcessToken='null'}
+12-10 20:15:11.440 I/SafetyLabelChangedBroadcastReceiver(  873): received broadcast packageName: com.streamingidiot.streamscope, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-10 20:15:11.442 D/ImsResolver( 1106): maybeAddedImsService, packageName: com.streamingidiot.streamscope
+12-10 20:15:11.464 D/CarrierSvcBindHelper( 1106): onPackageModified: com.streamingidiot.streamscope
+12-10 20:15:11.518 D/ImsResolver( 1106): maybeAddedImsService, packageName: com.streamingidiot.streamscope
+12-10 20:15:11.530 D/AndroidRuntime( 2650): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-10 20:15:11.536 I/AndroidRuntime( 2650): Using default boot image
+12-10 20:15:11.537 I/AndroidRuntime( 2650): Leaving lock profiling enabled
+12-10 20:15:11.612 D/nativeloader( 2650): InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-10 20:15:11.657 D/AndroidRuntime( 2650): Calling main entry com.android.commands.monkey.Monkey
+12-10 20:15:11.658 W/Monkey  ( 2650): args: [-p, com.streamingidiot.streamscope, -c, android.intent.category.LAUNCHER, 1]
+12-10 20:15:11.658 W/Monkey  ( 2650):  arg: "com.streamingidiot.streamscope"
+12-10 20:15:11.658 W/Monkey  ( 2650): data="com.streamingidiot.streamscope"
+12-10 20:15:11.683 V/WindowManagerShell(  872): Transition requested: android.os.BinderProxy@c34eb18 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity } baseActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} topActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} origActivity=null realActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} numActivities=1 lastActiveTime=88129 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@eb99971} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{2cf356 crc64737d96d84582f94b.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-10 20:15:11.683 I/ActivityTaskManager(  531): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-10 20:15:11.692 I/ActivityManager(  531): Start proc 2668:com.streamingidiot.streamscope/u0a141 for next-top-activity {com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}
+12-10 20:15:11.707 I/AndroidRuntime( 2650): VM exiting with result code 0.
+12-10 20:15:11.716 D/CoreBackPreview(  531): Window{1e9bc04 u0 Splash Screen com.streamingidiot.streamscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@22575a5, mPriority=0, mIsAnimationCallback=false}
+12-10 20:15:11.735 I/iot.streamscope( 2668): Using CollectorTypeCC GC.
+12-10 20:15:11.736 W/iot.streamscope( 2668): Unexpected CPU variant for x86: x86_64.
+12-10 20:15:11.736 W/iot.streamscope( 2668): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-10 20:15:11.750 E/iot.streamscope( 2668): Not starting debugger since process cannot load the jdwp agent.
+12-10 20:15:11.778 D/nativeloader( 2668): Configuring clns-6 for other apk /data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/lib/x86_64:/data/app/~~sPRs5eC6aO7PPvqD4SnRUw==/com.streamingidiot.streamscope-3YNv0F_M7KjQa5N5ntloFw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.streamingidiot.streamscope
+12-10 20:15:11.797 V/GraphicsEnvironment( 2668): ANGLE GameManagerService for com.streamingidiot.streamscope: false
+12-10 20:15:11.797 V/GraphicsEnvironment( 2668): com.streamingidiot.streamscope is not listed in per-application setting
+12-10 20:15:11.900 V/WindowManager(  531): Sent Transition #10 createdAt=12-10 20:15:11.678 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity } baseActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} topActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} origActivity=null realActivity=ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} numActivities=1 lastActiveTime=88129 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{b74ba91 Task{77c994b #9 type=standard A=10141:com.streamingidiot.streamscope}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{eb1cdf6 crc64737d96d84582f94b.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-10 20:15:11.900 V/WindowManager(  531):     info={id=10 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{b74ba91 Task{77c994b #9 type=standard A=10141:com.streamingidiot.streamscope}}} m=OPEN f=NONE leash=Surface(name=Task=9)/@0x3e6231b sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 1080, 2340) d=0},{WCT{RemoteToken{50f6aeb Task{c4000dd #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0x8bc757c sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 1080, 2340) d=0}]}
+12-10 20:15:12.515 W/monodroid-assembly( 2668): Shared library 'liblog' not loaded, p/invoke '__android_log_print' may fail
+12-10 20:15:12.516 I/DOTNET  ( 2668): StreamScope: StreamScope Mobile started, version 1.16.0, Unix 34.0.0.0
+12-10 20:15:12.618 I/cr_VariationsUtils( 2668): Failed reading seed file "/data/user/0/com.streamingidiot.streamscope/app_webview/variations_seed_new"
+12-10 20:15:12.618 I/cr_VariationsUtils( 2668): Failed reading seed file "/data/user/0/com.streamingidiot.streamscope/app_webview/variations_seed"
+12-10 20:15:12.626 I/ActivityManager(  531): Start proc 2700:com.android.webview:webview_service/u0a104 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-10 20:15:12.643 I/ActivityManager(  531): Start proc 2701:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.streamingidiot.streamscope/org.chromium.content.app.SandboxedProcessService0:0}
+12-10 20:15:12.652 I/cr_WebViewApkApp( 2701): Launched version=113.0.5672.136 minSdkVersion=1 isBundle=false processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-10 20:15:12.685 D/ConnectivityService(  531): requestNetwork for uid/pid:10141/2668 activeRequest: null callbackRequest: 51 [NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: com.streamingidiot.streamscope UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-10 20:15:12.686 D/WifiNetworkFactory(  531): got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: com.streamingidiot.streamscope UnderlyingNetworks: Null] ]
+12-10 20:15:12.687 D/UntrustedWifiNetworkFactory(  531): got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: com.streamingidiot.streamscope UnderlyingNetworks: Null] ]
+12-10 20:15:12.687 D/OemPaidWifiNetworkFactory(  531): got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: com.streamingidiot.streamscope UnderlyingNetworks: Null] ]
+12-10 20:15:12.688 D/MultiInternetWifiNetworkFactory(  531): got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: com.streamingidiot.streamscope UnderlyingNetworks: Null] ]
+12-10 20:15:12.720 I/ActivityManager(  531): Start proc 2759:com.android.webview:webview_apk/u0a104 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-10 20:15:12.902 D/CoreBackPreview(  531): Window{dd0d57c u0 com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@cf533b9, mPriority=0, mIsAnimationCallback=false}
+12-10 20:15:13.181 W/chromium( 2668): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+12-10 20:15:13.246 I/ActivityTaskManager(  531): Displayed com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity for user 0: +1s571ms
+12-10 20:15:13.418 I/ImeTracker(  531): com.streamingidiot.streamscope:e1726ae8: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-10 20:15:13.418 I/ImeTracker(  531): com.streamingidiot.streamscope:e1726ae8: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-10 20:15:13.623 W/InputManager-JNI(  531): Input channel object '1e9bc04 Splash Screen com.streamingidiot.streamscope (client)' was disposed without first being removed with the input manager!
+12-10 20:15:13.627 D/CoreBackPreview(  531): Window{1e9bc04 u0 Splash Screen com.streamingidiot.streamscope EXITING}: Setting back callback null
+12-10 20:15:20.572 I/DOTNET  ( 2668): StreamScope: [app] StreamScope 1.16.0 for Android · unknown Android SDK built for x86_64, Android 14
+12-10 20:15:20.889 D/ProfileInstaller( 2668): Installing profile for com.streamingidiot.streamscope
+12-10 20:15:24.945 D/CompositionEngine(  411): Layer: com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity#145 had an out of bounds transparent region
+12-10 20:15:25.346 D/CompositionEngine(  411): Layer: com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity#145 had an out of bounds transparent region
+12-10 20:15:42.860 D/CompositionEngine(  411): Layer: com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity#145 had an out of bounds transparent region
+12-10 20:15:43.480 D/WindowManagerShell(  872): onActivityRestartAttempt: ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}
+12-10 20:15:43.480 I/ActivityTaskManager(  531): START u0 {act=android.intent.action.VIEW dat=http://10.0.2.2:8080/... flg=0x10000000 pkg=com.streamingidiot.streamscope cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-10 20:15:43.602 I/DOTNET  ( 2668): StreamScope: [ui] Opening http://10.0.2.2:8080/live.m3u8
+12-10 20:15:43.619 I/DOTNET  ( 2668): StreamScope: [ui] Engine: VLC
+12-10 20:15:43.680 W/monodroid-assembly( 2668): Shared library 'libc' not loaded, p/invoke 'vsnprintf' may fail
+12-10 20:15:43.685 W/monodroid-assembly( 2668): Shared library 'libc' not loaded, p/invoke 'vsprintf' may fail
+12-10 20:15:43.847 I/DOTNET  ( 2668): StreamScope: Audio tap: AudioTrack 48000 Hz float stereo, buffer 181 ms
+12-10 20:15:43.881 I/DOTNET  ( 2668): StreamScope: STATE idle
+12-10 20:15:43.885 I/DOTNET  ( 2668): StreamScope: STATE VLC playing http://10.0.2.2:8080/live.m3u8
+12-10 20:15:44.063 I/DOTNET  ( 2668): StreamScope: [hls] VLC through the relay: http://10.0.2.2:8080/live.m3u8
+12-10 20:15:44.072 I/DOTNET  ( 2668): StreamScope: [vlc] play http://10.0.2.2:8080/live.m3u8 (caching 1000 ms, hw True)
+12-10 20:15:45.492 I/DOTNET  ( 2668): StreamScope: [vlc] playing
+12-10 20:15:46.217 I/DOTNET  ( 2668): StreamScope: Audio tap: VLC delivers 2 channels
+12-10 20:15:46.267 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 1 not implemented
+12-10 20:15:46.699 D/CompositionEngine(  411): Layer: com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity#145 had an out of bounds transparent region
+12-10 20:15:46.704 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 5013(634KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3177KB/6355KB, paused 10.795ms,16us total 39.474ms
+12-10 20:15:46.853 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 0 not implemented
+12-10 20:15:46.854 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 0 not implemented
+12-10 20:15:46.860 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 1 not implemented
+12-10 20:15:46.862 I/DOTNET  ( 2668): StreamScope: [vlc] video out
+12-10 20:15:46.929 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 68 ms, queued 0 ms, sync error 0 ms, speed +0.00%, underruns 0, hard corrections 0
+12-10 20:15:47.179 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 92 ms)
+12-10 20:15:47.181 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 62 ms)
+12-10 20:15:47.184 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 33 ms)
+12-10 20:15:47.276 I/DOTNET  ( 2668): StreamScope: [vlc] picture snapshots for the picture checks: 640x360
+12-10 20:15:47.564 I/iot.streamscope( 2668): NativeAlloc concurrent copying GC freed 1646(463KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 3210KB/6420KB, paused 17.999ms,16us total 324.087ms
+12-10 20:15:47.723 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 3 not implemented
+12-10 20:15:47.737 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 505 ms)
+12-10 20:15:47.742 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 474 ms)
+12-10 20:15:47.744 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 459 ms)
+12-10 20:15:47.769 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 433 ms)
+12-10 20:15:47.771 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 333 ms)
+12-10 20:15:47.772 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 300 ms)
+12-10 20:15:47.772 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 267 ms)
+12-10 20:15:47.772 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 233 ms)
+12-10 20:15:47.772 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 200 ms)
+12-10 20:15:47.772 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 167 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 133 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 100 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 67 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 33 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 400 ms)
+12-10 20:15:47.773 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 367 ms)
+12-10 20:15:47.914 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 130 ms)
+12-10 20:15:47.917 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 97 ms)
+12-10 20:15:47.917 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 64 ms)
+12-10 20:15:47.917 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 30 ms)
+12-10 20:15:48.119 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 168 ms)
+12-10 20:15:48.121 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 102 ms)
+12-10 20:15:48.122 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 69 ms)
+12-10 20:15:48.123 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 136 ms)
+12-10 20:15:48.123 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 36 ms)
+12-10 20:15:48.521 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 367 ms)
+12-10 20:15:48.525 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 334 ms)
+12-10 20:15:48.539 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 234 ms)
+12-10 20:15:48.545 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 168 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 134 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 101 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 68 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 34 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 201 ms)
+12-10 20:15:48.546 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 268 ms)
+12-10 20:15:48.549 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 301 ms)
+12-10 20:15:49.018 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] picture is too late to be displayed (missing 464 ms)
+12-10 20:15:51.245 E/BLASTBufferQueue( 2668): [SurfaceView[com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity]#1](f:0,a:2) rejecting buffer:active_size=1023x578, requested_size=1023x578 buffer{size=1026x578 transform=0}
+12-10 20:15:54.052 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3688(2822KB) AllocSpace objects, 1(20KB) LOS objects, 44% free, 3540KB/6420KB, paused 20.242ms,17us total 147.214ms
+12-10 20:15:57.054 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1169 ms, queued 1317 ms, sync error 46 ms, speed +0.23%, underruns 0, hard corrections 0
+12-10 20:16:00.867 I/iot.streamscope( 2668): Background concurrent copying GC freed 4071(2885KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 3550KB/7101KB, paused 4.678ms,14us total 438.609ms
+12-10 20:16:01.429 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 834(620KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3186KB/6372KB, paused 6.099ms,43us total 62.286ms
+12-10 20:16:03.041 I/DOTNET  ( 2668): StreamScope: [ui] Playing
+12-10 20:16:07.074 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1156 ms, queued 1334 ms, sync error 185 ms, speed +1.14%, underruns 0, hard corrections 0
+12-10 20:16:07.949 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3410(2732KB) AllocSpace objects, 0(0B) LOS objects, 44% free, 3557KB/6372KB, paused 13.119ms,13us total 25.657ms
+12-10 20:16:12.683 I/DOTNET  ( 2668): StreamScope: [ui] First frame after 3.49 s
+12-10 20:16:17.352 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1164 ms, queued 1247 ms, sync error 103 ms, speed +0.52%, underruns 0, hard corrections 0
+12-10 20:16:18.163 I/ActivityTaskManager(  531): START u0 {act=android.intent.action.VIEW dat=http://10.0.2.2:8081/... flg=0x10000000 pkg=com.streamingidiot.streamscope cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-10 20:16:18.175 D/WindowManagerShell(  872): onActivityRestartAttempt: ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}
+12-10 20:16:23.253 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 2080(2022KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3186KB/6373KB, paused 6.341ms,20us total 66.498ms
+12-10 20:16:27.385 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1162 ms, queued 1291 ms, sync error 138 ms, speed +0.78%, underruns 0, hard corrections 0
+12-10 20:16:29.750 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3347(2721KB) AllocSpace objects, 1(20KB) LOS objects, 44% free, 3553KB/6373KB, paused 22.305ms,23us total 106.294ms
+12-10 20:16:36.158 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3154(2691KB) AllocSpace objects, 1(20KB) LOS objects, 44% free, 3550KB/6373KB, paused 12.889ms,16us total 27.627ms
+12-10 20:16:37.401 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1154 ms, queued 1215 ms, sync error 78 ms, speed +0.39%, underruns 0, hard corrections 0
+12-10 20:16:42.291 I/iot.streamscope( 2668): Background young concurrent copying GC freed 2934(2481KB) AllocSpace objects, 1(20KB) LOS objects, 38% free, 3920KB/6373KB, paused 608us,17us total 457.490ms
+12-10 20:16:42.535 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 1001(777KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 3187KB/6375KB, paused 1.809ms,22us total 100.040ms
+12-10 20:16:47.403 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1345 ms, queued 1553 ms, sync error 214 ms, speed +1.35%, underruns 0, hard corrections 0
+12-10 20:16:51.807 I/ActivityTaskManager(  531): START u0 {act=android.intent.action.VIEW dat=rtsp://10.0.2.2:8554/... flg=0x10000000 pkg=com.streamingidiot.streamscope cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-10 20:16:51.814 D/WindowManagerShell(  872): onActivityRestartAttempt: ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}
+12-10 20:16:57.687 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1163 ms, queued 0 ms, sync error 997 ms, speed +1.33%, underruns 20, hard corrections 414
+12-10 20:17:01.535 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 6922(2711KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 3201KB/6403KB, paused 10.294ms,21us total 106.630ms
+12-10 20:17:07.688 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1170 ms, queued 1369 ms, sync error 175 ms, speed +1.07%, underruns 20, hard corrections 423
+12-10 20:17:15.035 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3276(2709KB) AllocSpace objects, 0(0B) LOS objects, 43% free, 3618KB/6403KB, paused 11.294ms,20us total 176.074ms
+12-10 20:17:17.777 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1119 ms, queued 1199 ms, sync error 113 ms, speed +0.59%, underruns 20, hard corrections 423
+12-10 20:17:19.494 I/DOTNET  ( 2668): StreamScope: [ui] warn: Steady test tone instead of programme (≈ 445 Hz)
+12-10 20:17:19.665 I/DOTNET  ( 2668): StreamScope: [app warn] StreamScope: Warning: Steady test tone instead of programme (≈ 445 Hz) — 10.0.2.2:8080
+12-10 20:17:21.355 I/iot.streamscope( 2668): Background concurrent copying GC freed 3040(2640KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3826KB/7652KB, paused 129us,23us total 446.281ms
+12-10 20:17:22.862 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 1353(1278KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3187KB/6375KB, paused 117us,22us total 172.814ms
+12-10 20:17:27.785 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1157 ms, queued 1430 ms, sync error 196 ms, speed +1.22%, underruns 20, hard corrections 423
+12-10 20:17:36.718 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3205(2756KB) AllocSpace objects, 0(0B) LOS objects, 43% free, 3574KB/6375KB, paused 96.896ms,20us total 163.527ms
+12-10 20:17:37.836 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1323 ms, queued 1487 ms, sync error 177 ms, speed +1.08%, underruns 20, hard corrections 423
+12-10 20:17:39.765 I/InputDispatcher(  531): dd0d57c com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity (server) spent 3931ms processing MotionEvent(deviceId=-1, eventTime=232280000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (500.0, 1800.0)]), policyFlags=0x6b000000
+12-10 20:17:42.743 I/iot.streamscope( 2668): Background concurrent copying GC freed 2930(2552KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 3726KB/7453KB, paused 3.658ms,22us total 184.364ms
+12-10 20:17:43.354 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 902(888KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3206KB/6411KB, paused 81.574ms,21us total 193.857ms
+12-10 20:17:43.475 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 104(69KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3200KB/6400KB, paused 641us,21us total 52.972ms
+12-10 20:17:48.088 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1172 ms, queued 1422 ms, sync error 261 ms, speed +1.71%, underruns 20, hard corrections 423
+12-10 20:17:50.543 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3661(3021KB) AllocSpace objects, 1(20KB) LOS objects, 48% free, 3266KB/6400KB, paused 20.817ms,20us total 60.317ms
+12-10 20:17:55.888 I/ActivityTaskManager(  531): START u0 {act=android.intent.action.VIEW dat=srt://10.0.2.2:9000/... flg=0x10000000 pkg=com.streamingidiot.streamscope cmp=com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-10 20:17:55.890 D/WindowManagerShell(  872): onActivityRestartAttempt: ComponentInfo{com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity}
+12-10 20:17:56.998 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3503(2683KB) AllocSpace objects, 2(40KB) LOS objects, 43% free, 3591KB/6400KB, paused 20.330ms,26us total 71.155ms
+12-10 20:17:58.095 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1265 ms, queued 1435 ms, sync error 189 ms, speed +1.17%, underruns 20, hard corrections 423
+12-10 20:18:02.384 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 3147(2639KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3239KB/6479KB, paused 124us,25us total 119.416ms
+12-10 20:18:08.224 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1029 ms, queued 1118 ms, sync error 108 ms, speed +0.56%, underruns 20, hard corrections 423
+12-10 20:18:18.445 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1140 ms, queued 1180 ms, sync error 60 ms, speed +0.30%, underruns 20, hard corrections 423
+12-10 20:18:25.299 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 2727(2507KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3200KB/6401KB, paused 476us,24us total 182.122ms
+12-10 20:18:28.445 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1314 ms, queued 1469 ms, sync error 157 ms, speed +0.93%, underruns 20, hard corrections 423
+12-10 20:18:32.584 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3490(3032KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3256KB/6401KB, paused 7.945ms,21us total 39.739ms
+12-10 20:18:38.448 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1408 ms, queued 1560 ms, sync error 146 ms, speed +0.84%, underruns 20, hard corrections 423
+12-10 20:18:44.392 I/InputDispatcher(  531): dd0d57c com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity (server) spent 4114ms processing MotionEvent(deviceId=-1, eventTime=296725000000, source=TOUCHSCREEN, displayId=0, action=MOVE, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (500.0, 1692.0)]), policyFlags=0x6b000000
+12-10 20:18:45.412 I/iot.streamscope( 2668): Background young concurrent copying GC freed 2842(2490KB) AllocSpace objects, 0(0B) LOS objects, 39% free, 3896KB/6401KB, paused 53.021ms,25us total 237.443ms
+12-10 20:18:47.121 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 1556(1491KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3205KB/6410KB, paused 7.246ms,20us total 98.937ms
+12-10 20:18:48.454 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1294 ms, queued 1461 ms, sync error 176 ms, speed +1.07%, underruns 20, hard corrections 423
+12-10 20:18:51.855 I/InputDispatcher(  531): dd0d57c com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity (server) spent 2335ms processing MotionEvent(deviceId=-1, eventTime=305966000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (500.0, 700.0)]), policyFlags=0x6b000000
+12-10 20:18:53.561 I/DOTNET  ( 2668): StreamScope: STATE idle
+12-10 20:18:55.611 I/DOTNET  ( 2668): StreamScope: [ui] Opening http://10.0.2.2:8081/live.m3u8
+12-10 20:18:55.650 I/DOTNET  ( 2668): StreamScope: [ui] Engine: VLC
+12-10 20:18:55.666 I/DOTNET  ( 2668): StreamScope: STATE idle
+12-10 20:18:55.671 I/DOTNET  ( 2668): StreamScope: STATE VLC playing http://10.0.2.2:8081/live.m3u8
+12-10 20:18:55.671 I/DOTNET  ( 2668): StreamScope: [hls] VLC through the relay: http://10.0.2.2:8081/live.m3u8
+12-10 20:18:55.672 I/DOTNET  ( 2668): StreamScope: [vlc] play http://10.0.2.2:8081/live.m3u8 (caching 1000 ms, hw True)
+12-10 20:18:56.258 I/DOTNET  ( 2668): StreamScope: [vlc] playing
+12-10 20:18:57.019 I/DOTNET  ( 2668): StreamScope: Audio tap: VLC delivers 2 channels
+12-10 20:18:57.080 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 1 not implemented
+12-10 20:18:58.038 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 0 not implemented
+12-10 20:18:58.039 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 0 not implemented
+12-10 20:18:58.045 I/DOTNET  ( 2668): StreamScope: [vlc] video out
+12-10 20:18:58.049 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 1 not implemented
+12-10 20:18:58.588 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1173 ms, queued 1206 ms, sync error 28 ms, speed +0.14%, underruns 41, hard corrections 423
+12-10 20:18:59.744 I/DOTNET  ( 2668): StreamScope: [vlc libvlc] request 3 not implemented
+12-10 20:19:06.722 E/BLASTBufferQueue( 2668): [SurfaceView[com.streamingidiot.streamscope/crc64737d96d84582f94b.MainActivity]#1](f:0,a:1) rejecting buffer:active_size=1023x578, requested_size=1023x578 buffer{size=1020x578 transform=0}
+12-10 20:19:06.916 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 7055(2320KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 3228KB/6456KB, paused 15.648ms,20us total 314.877ms
+12-10 20:19:08.141 I/DOTNET  ( 2668): StreamScope: [ui] First frame after 0.06 s
+12-10 20:19:08.625 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1170 ms, queued 1110 ms, sync error -6 ms, speed -0.03%, underruns 61, hard corrections 819
+12-10 20:19:18.627 I/DOTNET  ( 2668): StreamScope: Audio tap: lead 1197 ms, queued 1184 ms, sync error -19 ms, speed -0.09%, underruns 61, hard corrections 819
+12-10 20:19:21.429 I/iot.streamscope( 2668): Background young concurrent copying GC freed 3304(2695KB) AllocSpace objects, 1(20KB) LOS objects, 43% free, 3636KB/6456KB, paused 22.115ms,22us total 93.990ms
+12-10 20:19:22.031 I/iot.streamscope( 2668): Explicit concurrent copying GC freed 841(266KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 3694KB/7388KB, paused 2.862ms,23us total 226.489ms
