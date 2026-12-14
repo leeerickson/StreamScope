@@ -27,7 +27,12 @@ internal sealed class SplashForm : Form
         Text1 = Color.FromArgb(240, 239, 236), Text2 = Color.FromArgb(150, 149, 145), Dim = Color.FromArgb(80, 80, 84),
         Accent = Color.FromArgb(57, 135, 229), Ok = Color.FromArgb(62, 189, 120);
 
-    private readonly Font _title = new("Segoe UI Semibold", 17f), _small = new("Segoe UI", 8.5f), _item = new("Segoe UI", 9.5f);
+    // Sizes are in pixels at 100% display scaling; OnPaint scales the whole drawing by the monitor's DPI, so text and
+    // layout grow together (point-sized fonts grew with Windows scaling while the box did not, and the text overflowed).
+    private readonly Font _title = new("Segoe UI Semibold", 20f, GraphicsUnit.Pixel), _small = new("Segoe UI", 11f, GraphicsUnit.Pixel),
+        _item = new("Segoe UI", 12f, GraphicsUnit.Pixel);
+    private const int BaseW = 400;
+    private float DpiScale => DeviceDpi / 96f;
     private readonly System.Windows.Forms.Timer _anim = new() { Interval = 33 };
     private readonly DateTime _started = DateTime.UtcNow;
     private int _active = -1;           // index of the step in progress; steps before it are done
@@ -40,7 +45,7 @@ internal sealed class SplashForm : Form
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(440, 112 + Steps.Length * 26 + 46);
+        FitSize();
         BackColor = Bg;
         ShowInTaskbar = true;
         TopMost = true;
@@ -49,6 +54,10 @@ internal sealed class SplashForm : Form
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
         _anim.Tick += (_, _) => Tick();
     }
+
+    private int BaseH => 92 + Steps.Length * 24 + 44;
+    private void FitSize() => ClientSize = new Size((int)Math.Round(BaseW * DpiScale), (int)Math.Round(BaseH * DpiScale));
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); FitSize(); Invalidate(); }
 
     protected override CreateParams CreateParams
     {
@@ -123,18 +132,20 @@ internal sealed class SplashForm : Form
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        int w = ClientSize.Width, h = ClientSize.Height;
-        using (var p = new Pen(Border)) g.DrawRectangle(p, 0, 0, w - 1, h - 1);
+        using (var p = new Pen(Border)) g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+        float sc = DpiScale;
+        g.ScaleTransform(sc, sc);   // from here on: 100%-scale pixels
+        int w = BaseW, h = BaseH;
 
-        int x = 28, y = 24;
-        if (Icon != null) { _icon ??= new Icon(Icon, 32, 32); g.DrawIcon(_icon, new Rectangle(x, y + 2, 32, 32)); x += 44; }
-        using (var b = new SolidBrush(Text1)) g.DrawString("StreamScope", _title, b, x - 2, y - 4);
-        using (var b = new SolidBrush(Text2)) g.DrawString("Version " + Updater.CurrentVersion + "  ·  opening", _small, b, x, y + 30);
+        int x = 26, y = 22;
+        if (Icon != null) { int px = (int)Math.Round(28 * sc); if (_icon == null || _icon.Width != px) { _icon?.Dispose(); _icon = new Icon(Icon, px, px); } g.DrawIcon(_icon, new Rectangle(x, y + 1, 28, 28)); x += 38; }
+        using (var b = new SolidBrush(Text1)) g.DrawString("StreamScope", _title, b, x - 2, y - 3);
+        using (var b = new SolidBrush(Text2)) g.DrawString("Version " + Updater.CurrentVersion + "  ·  opening", _small, b, x, y + 23);
 
-        y = 96;
-        for (int i = 0; i < Steps.Length; i++, y += 26)
+        y = 84;
+        for (int i = 0; i < Steps.Length; i++, y += 24)
         {
-            var dot = new RectangleF(30, y + 3, 14, 14);
+            var dot = new RectangleF(28, y + 2, 13, 13);
             bool done = i < _active, active = i == _active;
             if (done)
             {
@@ -150,19 +161,19 @@ internal sealed class SplashForm : Form
             }
             else { using var ring = new Pen(Dim, 1.5f); g.DrawEllipse(ring, dot); }
             using var tb = new SolidBrush(done ? Text2 : active ? Text1 : Dim);
-            g.DrawString(Steps[i].Label, _item, tb, 54, y);
+            g.DrawString(Steps[i].Label, _item, tb, 50, y);
         }
 
         // progress bar + current activity
-        int by = h - 40, bw = w - 56;
-        using (var b = new SolidBrush(Color.FromArgb(44, 44, 48))) FillRound(g, b, new RectangleF(28, by, bw, 4), 2);
-        if (_shown > 0.002f) using (var b = new SolidBrush(Accent)) FillRound(g, b, new RectangleF(28, by, Math.Max(4, bw * _shown), 4), 2);
+        int by = h - 38, bw = w - 52;
+        using (var b = new SolidBrush(Color.FromArgb(44, 44, 48))) FillRound(g, b, new RectangleF(26, by, bw, 4), 2);
+        if (_shown > 0.002f) using (var b = new SolidBrush(Accent)) FillRound(g, b, new RectangleF(26, by, Math.Max(4, bw * _shown), 4), 2);
         using (var b = new SolidBrush(Text2))
         {
             string pct = (int)Math.Round(Math.Clamp(_shown, 0, 1) * 100) + "%";
             var ps = g.MeasureString(pct, _small);
-            g.DrawString(_detail, _small, b, new RectangleF(26, by + 9, bw - ps.Width - 8, 18), OneLine);
-            g.DrawString(pct, _small, b, 28 + bw - ps.Width + 2, by + 9);
+            g.DrawString(_detail, _small, b, new RectangleF(24, by + 8, bw - ps.Width - 8, 16), OneLine);
+            g.DrawString(pct, _small, b, 26 + bw - ps.Width + 2, by + 8);
         }
     }
 
