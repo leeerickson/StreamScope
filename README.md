@@ -138,6 +138,23 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.0: Monitoring layout for the Data view
+
+The Data view has a new default layout, built around what needs attention:
+
+- **Under the video:** the time span buttons, the waveform and vectorscope, three small graphs (picture quality,
+  lip sync / A/V drift, loudness vs target) and the audio meters.
+- **Right of the video:** the KPI tiles and one row of graphs, then four columns:
+  - **Signal, captions & service**: Signal path, Captions and Service.
+  - **Active alerts**: every panel with an amber or red row, open, worst first (most red rows, then amber, then
+    newest), each with a numbered badge.
+  - **No alerts**: the other panels, folded to their titles (click one to open it).
+  - **Events**: the event list, the full height of the window.
+- A panel moves into Active alerts when it raises an alert and folds back into No alerts 10 s after it clears.
+  The media column, the signal column and Events can't be folded.
+- **L** (large video) hides the No alerts column. On windows narrower than 1500 px, No alerts sits under Active alerts.
+- The earlier panel wall (with drag-to-reorder) is still there: *Options → Appearance → Data view → Layout → Classic*.
+
 ## 1.16.0: live PSNR estimate, atomic-time clock, faster desktop
 
 - **PSNR estimate** (off by default; *Options → Performance → PSNR estimate*): reads the encoder's quantiser (QP) from H.264, HEVC and
