@@ -87,6 +87,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <tr><td>Log / Options</td><td>In the Data view these open the event log and the settings as a side drawer.</td></tr>
 <tr><td>Multiview</td><td>Up to 9 streams side by side (<a href="#multiview">Multiview</a>).</td></tr>
 <tr><td>Video view / Data view</td><td>Switches between a big picture with a tabbed side panel, and a wall of all data with a smaller picture.</td></tr>
+<tr><td>Data view layout</td><td><b>Monitoring</b> (default): under the video the scopes, picture quality, lip sync, loudness and audio meters; to the right the KPI tiles, one row of graphs, then four columns: <b>Signal, captions &amp; service</b>, <b>Active alerts</b> (panels with an amber or red row, open, worst first, numbered), <b>No alerts</b> (the other panels, folded; click a title to open one) and <b>Events</b>. A panel moves back to No alerts 10 s after its alert clears. <b>L</b> hides the No alerts column; on windows narrower than 1500 px it sits under Active alerts. <b>Classic</b> (Options → Appearance → Data view → Layout) is the earlier panel wall with drag-to-reorder.</td></tr>
 <tr><td>Help</td><td>Opens this guide.</td></tr></table>
 <h3>Control bar (under the picture)</h3>
 <table><tr><th>Control</th><th>What it does</th></tr>
@@ -434,7 +435,7 @@ sound, captions, ad markers and your PC. This guide explains how to use it and w
 <h2 id="panels">Arranging panels</h2>
 <ul>
   <li><b>Collapse:</b> click a panel's or graph's title. StreamScope remembers it. Options → Appearance: <b>Expand all panels</b> / <b>Collapse all</b>.</li>
-  <li><b>Reorder:</b> in the Data view, drag a panel in the lower-right area by its title (graphs stay put). <b>Reset panel order</b> is in Options → Appearance.</li>
+  <li><b>Reorder:</b> in the Data view's Classic layout, drag a panel in the lower-right area by its title (graphs stay put). <b>Reset panel order</b> is in Options → Appearance.</li>
   <li><b>Video size (Data view):</b> the <b>S M L</b> switch under the video. Smaller video = more room for panels; with S the control bar keeps the essentials (Report stays in the Events panel, CSV in M/L).</li>
   <li><b>Alerts over the video (Video view only):</b> in the Data view alerts stay in the panels and the Events list, not over the picture (except when the video is shown alone with <kbd>F11</kbd>). In the Video view each new alert appears at the top of the video for 10 s. If it's still going after that, it moves to the bottom-left corner of the video, where ongoing alerts stack (newest on top, with their current figures and how long they've lasted) until each one clears. At the top they're amber for warnings and red for alerts, up to three at a time. Click to dismiss. Options → Appearance → <i>Show alerts over the video</i>: <b>Always</b> (default), <b>Only when Events is hidden</b> (collapsed, the Video view on another tab, or full screen) or <b>Never</b>. With the VLC engine the alert appears in VLC's own on-screen text instead.</li>
   <li><b>Minimised or in the tray:</b> meters, scopes, video scopes, graphs and animations stop drawing (saving CPU and graphics card), while monitoring, alerts, recording and graph history carry on. The graphs catch up when the window is shown again.</li>

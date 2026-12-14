@@ -274,18 +274,21 @@ function vizRadarAxes() {
 function vizRadar(c) {
   const cv = document.getElementById('vizRadar'); if (!vizVisible(cv)) return;
   const ax = vizRadarAxes();
-  const key = (ax ? ax.map(a => a[1].toFixed(2)).join(',') : 'off') + c.text + cv.clientWidth;
+  const key = (ax ? ax.map(a => a[1].toFixed(2)).join(',') : 'off') + c.text + cv.clientWidth + 'x' + cv.clientHeight;
   if (V.keys.radar === key && cv.width) return; V.keys.radar = key;
   const g = fitCanvas(cv); if (!g) return;
-  const { x, w, h } = g, cx = w / 2, cy = h / 2 + 4, R = Math.min(w / 2 - 50, h / 2 - 14), n = 5;
+  const { x, w, h } = g, small = w < 220;   // a small box: short labels, closer in
+  const cx = w / 2, cy = h / 2 + 4, R = Math.min(w / 2 - (small ? 22 : 50), h / 2 - 14), n = 5;
+  if (R < 6) return;   // too small to draw
   const pt = (i, r) => [cx + Math.sin(i / n * 2 * Math.PI) * R * r, cy - Math.cos(i / n * 2 * Math.PI) * R * r];
   x.strokeStyle = c.grid; x.lineWidth = 1;
   for (const r of [0.33, 0.66, 1]) { x.beginPath(); for (let i = 0; i <= n; i++) { const [px, py] = pt(i % n, r); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
   for (let i = 0; i < n; i++) { const [px, py] = pt(i, 1); x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke(); }
   x.fillStyle = c.muted; x.font = '10px ' + c.font; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const names = ['Sharpness', 'Noise', 'Blocking', 'Levels', 'Combing'];
+  const names = small ? ['Sharp', 'Noise', 'Block', 'Levels', 'Comb'] : ['Sharpness', 'Noise', 'Blocking', 'Levels', 'Combing'];
+  if (small) x.font = '9px ' + c.font;
   names.forEach((nm, i) => { const [px, py] = pt(i, 1.22); x.fillText(nm, px, py); });
-  if (!ax) { x.fillText('picture checks not running', cx, cy); return; }
+  if (!ax) { x.fillText(small ? 'checks off' : 'picture checks not running', cx, cy); return; }
   const worst = Math.min(...ax.map(a => a[1])), col = worst < 0.4 ? c.critical : worst < 0.65 ? c.warning : c.good;
   x.beginPath(); ax.forEach((a, i) => { const [px, py] = pt(i, Math.max(0.04, a[1])); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
   x.fillStyle = col; x.globalAlpha = 0.25; x.fill(); x.globalAlpha = 1; x.strokeStyle = col; x.lineWidth = 1.6; x.stroke();
@@ -295,7 +298,7 @@ function vizRadar(c) {
 function vizRibbon(c) {
   const cv = document.getElementById('vizRibbon'); if (!vizVisible(cv)) return;
   const spec = complianceSpec(), last = V.loud[V.loud.length - 1];
-  const key = V.loud.length + '|' + last + '|' + spec.target + c.text + cv.clientWidth;
+  const key = V.loud.length + '|' + last + '|' + spec.target + c.text + cv.clientWidth + 'x' + cv.clientHeight;
   if (V.keys.ribbon === key && cv.width) return; V.keys.ribbon = key;
   const g = fitCanvas(cv); if (!g) return;
   const { x, w, h } = g, lo = spec.target - 25, hi = spec.target + 6, Y = v => h - 12 - (h - 16) * (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
@@ -312,10 +315,11 @@ function vizRibbon(c) {
 function vizDial(c) {
   const cv = document.getElementById('vizDial'); if (!vizVisible(cv)) return;
   const v = typeof Q !== 'undefined' ? Q.a.avDrift : null;
-  const key = (v == null ? 'x' : Math.round(v)) + c.text + cv.clientWidth;
+  const key = (v == null ? 'x' : Math.round(v)) + c.text + cv.clientWidth + 'x' + cv.clientHeight;
   if (V.keys.dial === key && cv.width) return; V.keys.dial = key;
   const g = fitCanvas(cv); if (!g) return;
   const { x, w, h } = g, cx = w / 2, cy = h - 14, R = Math.min(w / 2 - 10, h - 22), MAX = 200;
+  if (R < 6) return;   // too small to draw (a panel being resized)
   const ang = ms => Math.PI + (Math.max(-MAX, Math.min(MAX, ms)) + MAX) / (2 * MAX) * Math.PI;
   const arc = (a, b, col) => { x.beginPath(); x.arc(cx, cy, R, ang(a), ang(b)); x.strokeStyle = col; x.lineWidth = 7; x.stroke(); };
   arc(-200, -120, c.critical); arc(-120, -40, c.warning); arc(-40, 40, c.good); arc(40, 120, c.warning); arc(120, 200, c.critical);
@@ -332,7 +336,7 @@ function vizUptime(c) {
   const cv = document.getElementById('vizUptime'); if (!vizVisible(cv)) return;
   const day = qToday(), now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
   const m = (day.m || '.'.repeat(1440)).slice(0, cur) + (V.min.mon ? (V.min.down >= 5 ? '3' : V.min.down ? '2' : '1') : '.');
-  const key = m + c.text + cv.clientWidth;
+  const key = m + c.text + cv.clientWidth + 'x' + cv.clientHeight;
   if (V.keys.uptime === key && cv.width) return; V.keys.uptime = key;
   const g = fitCanvas(cv); if (!g) return;
   const { x, w, h } = g, per = 1440 / w;
@@ -350,7 +354,7 @@ function vizUptime(c) {
 function vizHeat(c) {
   const cv = document.getElementById('vizHeat'); if (!vizVisible(cv)) return;
   const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000); days.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
-  const key = days.map(d => (VH.map[d] || []).join(',')).join('|') + new Date().getHours() + c.text + cv.clientWidth;
+  const key = days.map(d => (VH.map[d] || []).join(',')).join('|') + new Date().getHours() + c.text + cv.clientWidth + 'x' + cv.clientHeight;
   if (V.keys.heat === key && cv.width) return; V.keys.heat = key;
   const g = fitCanvas(cv); if (!g) return;
   const { x, w, h } = g, L = 30, cw = (w - L) / 24, ch = (h - 12) / 7;
