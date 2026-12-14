@@ -138,6 +138,16 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.1: Fewer columns in the Monitoring layout, fixes
+
+- **Monitoring layout, three columns instead of four:** Signal path, Captions and Service now sit at the top of the
+  alerts column (**Signal, captions & alerts**), with the panels that have alerts below them, worst first. **No alerts**
+  and **Events** get the extra width. On windows narrower than 1500 px, or with **L**, No alerts goes under the alerts
+  and there are two columns.
+- **Right side no longer cut off** on narrower windows (the top bar's buttons could make the page wider than the
+  window, in both the Monitoring and Classic layouts).
+- **Splash screen text** is the right size with Windows display scaling above 100%.
+
 ## 1.17.0: Monitoring layout for the Data view
 
 The Data view has a new default layout, built around what needs attention:

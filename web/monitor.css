@@ -1,10 +1,10 @@
 /* Data view "Monitoring" layout (monitor.js). body.dash.mon:
    top band: video | KPI tiles + one row of graphs
-   bottom:   scopes, picture, lip sync, loudness, meters | signal, captions & service | active alerts | no alerts | events */
+   below:    scopes, picture, lip sync, loudness, meters | signal, captions, service + active alerts | no alerts | events */
 .mon-media, .mon-col { display: none; }
 body.dash.mon .dash-mid { display: none; }
 
-/* right of the video, full height: the KPI tiles, the 30-minute strip, one row of graphs, then the four columns */
+/* right of the video, full height: the KPI tiles, the 30-minute strip, one row of graphs, then the three columns */
 body.dash.mon .dash-top { display: flex; flex-direction: column; grid-row: 1 / -1; padding-bottom: 12px; }
 body.dash.mon .dash-top > .dash-kpirow, body.dash.mon .dash-top > .viz-strip { flex: none; }
 body.dash.mon #slotCharts {
@@ -17,10 +17,10 @@ body.dash.mon #slotCharts .chart.collapsed { align-self: stretch; }
 /* under the video: the media column only */
 body.dash.mon .dash-bottom { grid-column: 1; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr); padding: 10px 6px 12px 12px; border-top: 0; background: none; }
 body.dash.mon .dash-cards-scroll { display: none; }
-/* the four columns under the graphs */
+/* the three columns under the graphs (two when No alerts is folded into the first one) */
 .mon-cols { display: none; }
-body.dash.mon .mon-cols { display: grid; flex: 1 1 0; min-height: 0; margin-top: 10px; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-body.dash.mon.mon-merged .mon-cols, body.dash.mon[data-dv-video="l"] .mon-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.dash.mon .mon-cols { display: grid; flex: 1 1 0; min-height: 0; margin-top: 10px; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.dash.mon.mon-merged .mon-cols, body.dash.mon[data-dv-video="l"] .mon-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body.dash.mon.mon-merged #monQuiet, body.dash.mon[data-dv-video="l"] #monQuiet { display: none; }
 body.dash.mon[data-dv-video="l"] #monAlerts .mon-sub, body.dash.mon[data-dv-video="l"] #monAlerts .mon-sub ~ .card { display: none; }
 
@@ -48,7 +48,7 @@ body.dash.mon .mon-cap { flex: none; font-size: 11px; color: var(--text-muted); 
   body.dash.mon .mon-mini > h3 { font-size: 11px; margin-bottom: 2px; }
 }
 
-/* columns 2–5: a heading with a count, then the panels (each column scrolls on its own) */
+/* the right-hand columns: a heading with a count, then the panels (each column scrolls on its own) */
 body.dash.mon .mon-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .mon-h {
   flex: none; display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 6px; margin-bottom: 8px;
@@ -62,7 +62,11 @@ body.dash.mon .mon-body { flex: 1 1 0; min-height: 0; overflow-y: auto; display:
 body.dash.mon .mon-body > .card { margin: 0; flex: none; }
 .mon-sub { flex: none; margin-top: 6px; font: 700 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
 
-/* the media column, column 2 and Events never fold */
+/* Signal path, Captions and Service sit at the top of the alerts column */
+body.dash.mon .mon-fixed { flex: none; display: flex; flex-direction: column; gap: 8px; }
+body.dash.mon .mon-fixed > .card { margin: 0; flex: none; }
+
+/* the media column, Signal path / Captions / Service and Events never fold */
 body.dash.mon :is(.mon-media, #monSignal, #monEvents) .card > h3 { cursor: default; }
 body.dash.mon :is(.mon-media, #monSignal, #monEvents) .card > h3::before { display: none; }
 
