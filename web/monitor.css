@@ -141,7 +141,7 @@ body.dash.mon #monEvents li.ev-new { animation: monEvIn .5s cubic-bezier(.2,.8,.
 body.dash.mon #monEvents .mon-evbar { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; }
 .mon-evact { padding: 2px 2px 0; }
 .mon-evbars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; height: 40px; align-items: end; }
-.mon-evbars > i { display: block; height: 3px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--text-muted) 28%, transparent); transition: height .4s ease; }
+.mon-evbars > i { display: block; height: 100%; transform: scaleY(.075); transform-origin: bottom; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--text-muted) 28%, transparent); transition: transform .4s ease; }
 .mon-evbars > i.bad { background: linear-gradient(to top, color-mix(in srgb, var(--critical) 45%, transparent), var(--critical)); box-shadow: 0 0 8px color-mix(in srgb, var(--critical) 50%, transparent); }
 .mon-evbars > i.warn { background: linear-gradient(to top, color-mix(in srgb, var(--warning) 45%, transparent), var(--warning)); }
 .mon-evbars > i.good { background: var(--good, #46d39a); } .mon-evbars > i.info { background: var(--accent); }

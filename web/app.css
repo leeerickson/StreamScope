@@ -76,6 +76,7 @@ code { font: 12px var(--mono); color: var(--text-secondary); }
   height: 100%; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--text-secondary);
   padding: 0 8px; outline: 0; cursor: pointer; border-radius: 0 var(--radius) var(--radius) 0;
 }
+#engineSel:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 #engineSel option { background: var(--surface-2); }
 
 .srtbar {
@@ -1084,7 +1085,7 @@ body.captx-off .caption-card > #capTranscript { display: none !important; }
 .boot-steps li.done { color: var(--text-secondary, #969591); }
 .boot-steps li.done::before { border: 0; background: #3ebd78 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
 .boot-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
-.boot-bar i { display: block; height: 100%; width: 0; background: var(--accent, #3987e5); border-radius: 2px; transition: width .35s ease; }
+.boot-bar i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: var(--accent, #3987e5); border-radius: 2px; transition: transform .35s ease; }
 .boot-detail { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 12px; color: var(--text-secondary, #969591); }
 @keyframes bootspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .boot-steps li.now::before { animation: none; } #boot { transition: none; } }

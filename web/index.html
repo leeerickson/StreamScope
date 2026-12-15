@@ -53,7 +53,7 @@
     if (gone || i <= at) return; at = i;
     for (var k = 0; k < items.length; k++) items[k].className = k < i ? 'done' : k === i ? 'now' : '';
     var pct = Math.round(Math.min(i, items.length) / items.length * 100);
-    el.querySelector('.boot-bar i').style.width = pct + '%';
+    el.querySelector('.boot-bar i').style.transform = 'scaleX(' + pct / 100 + ')';
     document.getElementById('bootPct').textContent = pct + '%';
     document.getElementById('bootDetail').textContent = i >= items.length ? 'Ready' : detail[i];
     if (i >= items.length) { gone = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 450); }

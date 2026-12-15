@@ -392,8 +392,9 @@ function monEvTick() {
   pro.events.forEach(e => { const m = Math.floor((now - e.t) / 60000); if (m < 0 || m >= 30) return; const x = mins[29 - m]; x.c++; if ((rank[e.sev] || 0) > (rank[x.s] || 0)) x.s = e.sev; });
   const max = Math.max(3, ...mins.map(x => x.c));
   [...bar.querySelectorAll('.mon-evbars > i')].forEach((el, i) => {
-    const x = mins[i], h = x.c ? Math.max(18, Math.round(100 * x.c / max)) + '%' : '';
-    if (el.style.height !== h) el.style.height = h;
+    // scaled rather than resized, so the change animates without a layout pass
+    const x = mins[i], h = x.c ? `scaleY(${Math.max(18, Math.round(100 * x.c / max)) / 100})` : '';
+    if (el.style.transform !== h) el.style.transform = h;
     const cls = x.c ? x.s || 'info' : ''; if (el.className !== cls) el.className = cls;
     el.title = x.c ? `${x.c} event${x.c > 1 ? 's' : ''}, ${29 - i} min ago` : '';
   });
