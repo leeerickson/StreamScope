@@ -1974,10 +1974,9 @@ class AudioStats {
     const now = performance.now();
     this.lastT = now; this.blocks++;
     this.ch = b.ch; this.rate = b.rate; this.sync = b.sync || null; this.src = b.src || (st.mode === 'vlc' ? 'VLC tap (48 kHz stereo)' : 'Web Audio');
-    // BS.1770 channel weights: L R C = 1, LFE = 0, surrounds = 1.41 (5.1 order L R C LFE Ls Rs)
-    const w = b.ch >= 6 ? [1, 1, 1, 0, 1.41, 1.41] : null;
+    // BS.1770 channel weights: L R C = 1, LFE = 0, surrounds = 1.41 (order L R C LFE Ls Rs, then the rear pair of 7.1)
     let ksum = 0;
-    b.kms.forEach((v, i) => { ksum += v * (w ? (w[i] ?? 1) : 1); });
+    b.kms.forEach((v, i) => { ksum += v * (b.ch >= 6 ? (i === 3 ? 0 : i >= 4 ? 1.41 : 1) : 1); });
     this.recent.push({ ksum, ms: b.ms }); if (this.recent.length > 30) this.recent.shift();
     const avg = n => { const a = this.recent.slice(-n); return a.reduce((x, r) => x + r.ksum, 0) / a.length; };
     if (this.recent.length >= 4) {

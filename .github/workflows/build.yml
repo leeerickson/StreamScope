@@ -231,6 +231,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Loudness meter test (EBU Tech 3341 / 3342, true peak)
+        run: node tools/loudness-test.js web
+
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
