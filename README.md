@@ -145,8 +145,8 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   hidden and the session box shrinks, and on very narrow windows the engine badge hides (the engine menu still shows
   the engine). It is measured, so it works with every theme.
 - **Fold the caption transcript:** in the Data view's Captions panel, click the **Transcript** bar (with the line
-  count) above the transcript to hide or show just the transcript; the live caption and the caption figures stay.
-  Remembered between sessions.
+  count) to show or hide just the transcript; the live caption and the caption figures always stay. The transcript
+  starts folded; your choice is remembered.
 
 ## 1.17.3: More alerts on screen, animated alerts, Events timeline
 

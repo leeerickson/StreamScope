@@ -1,13 +1,13 @@
 'use strict';
 // Data view, Captions panel: a "Transcript" bar right above the live transcript folds just the transcript away
-// (the live caption and the caption figures stay). Remembered between sessions. In the Video view the transcript has
+// (the live caption and the caption figures stay). Starts folded; remembered between sessions. In the Video view the transcript has
 // its own panel, which folds the usual way.
 (function capTranscriptFold() {
   const tx = document.getElementById('capTranscript'); if (!tx) return;
   const bar = document.createElement('button');
   bar.type = 'button'; bar.id = 'capTxBar'; bar.className = 'captx-bar';
   bar.innerHTML = '<span class="captx-chev" aria-hidden="true"></span><span>Transcript</span><span class="captx-n"></span>';
-  let off = false; try { off = localStorage.getItem('ss-captx') === 'off'; } catch { }
+  let off = true; try { off = localStorage.getItem('ss-captx') !== 'on'; } catch { }   // folded unless the viewer opened it
   const show = () => {
     document.body.classList.toggle('captx-off', off);
     bar.setAttribute('aria-expanded', String(!off));
