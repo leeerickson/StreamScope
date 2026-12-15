@@ -864,9 +864,11 @@ function clipSaved(file) {
 function renderEvents() {
   const ol = $('#evList'); if (!ol) return;
   if (!pro.events.length) { ol.innerHTML = '<li class="ev-empty">No events yet. Alerts, format changes and clips appear here.</li>'; return; }
-  ol.innerHTML = pro.events.slice(-100).reverse().map((e, i) => `<li class="ev ${e.sev}">
+  const prev = renderEvents.top; renderEvents.top = pro.events[pro.events.length - 1];   // events newer than the last render get .ev-new
+  const fresh = e => prev && e.t > prev.t;
+  ol.innerHTML = pro.events.slice(-100).reverse().map((e, i) => `<li class="ev ${e.sev}${fresh(e) ? ' ev-new' : ''}"><span class="ev-dot"></span>
       ${e.thumb ? `<img src="${e.thumb}" alt="">` : ''}
-      <div><time>${e.t.toLocaleTimeString('en-GB')}</time> ${esc(e.text)}
+      <div class="ev-body"><time>${e.t.toLocaleTimeString('en-GB')}</time> <span class="ev-text">${esc(e.text)}</span>
       ${e.clip ? `<button class="btn ghost small evopen" data-path="${esc(e.clip)}">clip</button>` : ''}
       ${e.file ? `<button class="btn ghost small evopen" data-path="${esc(e.file)}">open</button>` : ''}</div></li>`).join('');
   ol.querySelectorAll('.evopen').forEach(b => b.onclick = () => send({ type: 'openPath', path: b.dataset.path }));

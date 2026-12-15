@@ -21,6 +21,32 @@ body.dash.mon .dash-cards-scroll { display: none; }
 .mon-cols { display: none; }
 body.dash.mon .mon-cols { display: grid; flex: 1 1 0; min-height: 0; margin-top: 10px; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 body.dash.mon[data-dv-video="l"] #monAlerts :is(.mon-qsub, .mon-qsub ~ .card) { display: none; }
+body.dash.mon #monAlerts.mon-qclosed .mon-qsub ~ .card { display: none; }
+
+/* Alerts column: slim folded rows so more fit on screen */
+body.dash.mon #monAlerts .mon-body { gap: 4px; }
+body.dash.mon #monAlerts .mon-body > .card.collapsed { padding-top: 3px; padding-bottom: 3px; }
+body.dash.mon #monAlerts .mon-body > .card.collapsed > h3 { margin: 0; min-height: 0; line-height: 20px; }
+body.dash.mon #monAlerts .mon-body > .card.collapsed .mon-rank { height: 16px; min-width: 16px; font-size: 10px; }
+
+/* Alerts column animation: a new alert glows for a few seconds; red ones keep a slow pulse on their outline */
+@keyframes monNew { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warning) 70%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes monNewBad { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--critical) 75%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes monPulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 10px 0 color-mix(in srgb, var(--critical) 45%, transparent); } }
+body.dash.mon #monAlerts .card.mon-new { animation: monNew 1.2s ease-out 3; }
+body.dash.mon #monAlerts .card.mon-new:has(dd.bad) { animation: monNewBad 1.2s ease-out 3; }
+body.dash.mon #monAlerts .card:has(dd.bad):not(.mon-new) { animation: monPulse 2.4s ease-in-out infinite; }
+body.dash.mon #monAlerts .mon-qsub ~ .card { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { body.dash.mon #monAlerts .card { animation: none !important; } }
+
+/* the "No alerts · N OK" line opens and closes the panels below it */
+body.dash.mon .mon-qsub {
+  display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 6px 8px; cursor: pointer; text-align: left;
+  background: none; border: 1px dashed var(--border); border-radius: var(--radius);
+}
+body.dash.mon .mon-qsub::before { content: '▾'; font-size: 11px; transition: transform .15s; }
+body.dash.mon #monAlerts.mon-qclosed .mon-qsub::before { transform: rotate(-90deg); }
+body.dash.mon .mon-qsub:hover { color: var(--text); border-color: var(--accent); }
 
 /* media column */
 body.dash.mon .mon-media {
@@ -71,6 +97,44 @@ body.dash.mon #monSignal .caption-card .caplive { max-height: 70px; }
 /* Events fills its column */
 body.dash.mon #monEvents .events-card { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 body.dash.mon #monEvents .events-card .evlist { flex: 1 1 0; max-height: none; min-height: 0; }
+
+/* Events as a timeline: a rail with a coloured dot per event, the time above the text, the picture on the right */
+body.dash.mon #monEvents .events-card > h3 .btn.small { padding: 2px 8px; font-size: 11px; }
+body.dash.mon #monEvents .ev-active { gap: 5px; margin: 4px 0 8px; }
+body.dash.mon #monEvents .ev-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; font-size: 11.5px;
+  background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+}
+body.dash.mon #monEvents .ev-pill.bad { background: color-mix(in srgb, var(--critical) 16%, transparent); color: var(--critical); border-color: color-mix(in srgb, var(--critical) 60%, transparent); animation: none; }
+body.dash.mon #monEvents .ev-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: monDot 1.4s ease-in-out infinite; }
+@keyframes monDot { 50% { opacity: .25; } }
+body.dash.mon #monEvents .evlist { position: relative; padding: 2px 0 4px; font-size: 12.5px; }
+body.dash.mon #monEvents .evlist::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--border); }
+body.dash.mon #monEvents .evlist li {
+  position: relative; padding: 7px 8px 7px 22px; border: 0; border-radius: 8px; gap: 10px; align-items: center; color: var(--text);
+  transition: background .15s;
+}
+body.dash.mon #monEvents .evlist li:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+body.dash.mon #monEvents .evlist li.ev-empty { padding-left: 22px; color: var(--text-muted); }
+body.dash.mon #monEvents .ev-dot {
+  display: block; position: absolute; left: 2px; top: 11px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--text-muted); box-shadow: 0 0 0 3px var(--surface-2);
+}
+body.dash.mon #monEvents li.bad .ev-dot { background: var(--critical); box-shadow: 0 0 0 3px var(--surface-2), 0 0 8px var(--critical); }
+body.dash.mon #monEvents li.warn .ev-dot { background: var(--warning); }
+body.dash.mon #monEvents li.good .ev-dot { background: var(--good, #46d39a); }
+body.dash.mon #monEvents li.info .ev-dot, body.dash.mon #monEvents li:not(.bad, .warn, .good) .ev-dot { background: var(--accent); }
+body.dash.mon #monEvents .ev-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.35; }
+body.dash.mon #monEvents .ev-body time { margin: 0; font-size: 10.5px; letter-spacing: .03em; color: var(--text-muted); }
+body.dash.mon #monEvents li.bad .ev-text { color: color-mix(in srgb, var(--critical) 60%, var(--text)); }
+body.dash.mon #monEvents li.warn .ev-text { color: color-mix(in srgb, var(--warning) 70%, var(--text)); }
+body.dash.mon #monEvents li.good .ev-text { color: color-mix(in srgb, var(--good, #46d39a) 70%, var(--text)); }
+body.dash.mon #monEvents .evlist li img { order: 2; width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+body.dash.mon #monEvents .evopen { align-self: flex-start; margin: 3px 0 0; }
+@keyframes monEvIn { from { opacity: 0; transform: translateY(-8px); background: color-mix(in srgb, var(--accent) 18%, transparent); } to { opacity: 1; transform: none; } }
+body.dash.mon #monEvents li.ev-new { animation: monEvIn .5s cubic-bezier(.2,.8,.2,1), monEvGlow 2.5s ease-out; }
+@keyframes monEvGlow { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { body.dash.mon #monEvents :is(li.ev-new, .ev-pill::before) { animation: none; } }
 
 /* rank badge in Active alerts: worst first */
 .mon-rank {

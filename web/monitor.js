@@ -8,6 +8,11 @@
 
 const MON_FIXED = ['Signal path', 'Service'];           // with Captions: column 2, in this order
 const MON_HOLD = 10000;
+// how critical a panel's alert is, most first: losing the picture or the connection beats a loudness or PC warning
+const MON_CRIT = ['Playback health', 'Connection', 'Stream', 'HLS', 'SRT link', 'Transport stream', 'Delivery', 'Bandwidth',
+  'Network path', 'Audio levels', 'Picture', 'Encoding', 'Audio compliance', 'FFmpeg', 'This PC', 'Ad markers & metadata'];
+const monCrit = c => { const i = MON_CRIT.indexOf(c.dataset.sec); return i < 0 ? MON_CRIT.length : i; };
+const monReduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mon = {
   on: false, built: false,
   since: new Map(),   // card -> when its alert started (while it is in Active alerts)
@@ -32,7 +37,10 @@ function monBuild() {
   mon.el.alerts = col('monAlerts', 'Alerts');
   mon.el.events = col('monEvents', 'Events');
   mon.el.asub = document.createElement('div'); mon.el.asub.className = 'mon-sub'; mon.el.asub.textContent = 'Active alerts';
-  mon.el.qsub = document.createElement('div'); mon.el.qsub.className = 'mon-sub mon-qsub'; mon.el.qsub.textContent = 'No alerts';
+  mon.el.qsub = document.createElement('button'); mon.el.qsub.type = 'button'; mon.el.qsub.className = 'mon-sub mon-qsub';
+  mon.el.qsub.title = 'Show or hide the panels without alerts';
+  mon.el.qsub.onclick = () => { mon.qopen = !mon.qopen; try { localStorage.setItem('ss-mon-quiet', mon.qopen ? '1' : '0'); } catch { } monQuiet(); };
+  monQuiet();
   // three small graphs taken from their panels (viz.js keeps drawing them by id)
   for (const [id, title, cap] of [['vizRadar', 'Picture quality', 'further out = better'], ['vizDial', 'Lip sync (A/V drift)', 'green within ±40 ms'],
     ['vizRibbon', 'Loudness vs target', 'last 10 min']]) {
@@ -57,6 +65,9 @@ function monBuild() {
 }
 
 const monBody = col => col.querySelector('.mon-body');
+// the panels without alerts sit under one line ("No alerts · 11 OK"), closed unless the viewer opened it
+mon.qopen = (() => { try { return localStorage.getItem('ss-mon-quiet') === '1'; } catch { return false; } })();
+function monQuiet() { if (mon.el.alerts) mon.el.alerts.classList.toggle('mon-qclosed', !mon.qopen); if (mon.el.qsub) mon.el.qsub.setAttribute('aria-expanded', String(mon.qopen)); }
 const monCanvas = id => document.getElementById(id);
 const monCards = () => {   // every panel that goes into the alert columns
   const pool = [...document.querySelectorAll('#slotCards > .card, #monAlerts .mon-body > .card')];
@@ -117,7 +128,8 @@ function monRefold() {
   });
 }
 
-/** Once a second: alert panels to the top of the Alerts column (red first, then amber, then newest), the rest below, folded. */
+/** Once a second: alert panels to the top of the Alerts column, most critical first (red before amber, then how critical
+ *  the panel is, then how many rows are red / amber, then newest); the rest below, folded. Moves are animated. */
 function monTick(force) {
   if (!mon.on || (typeof arrange !== 'undefined' && arrange.dragging)) return;
   const now = Date.now(), cards = monCards();
@@ -134,7 +146,9 @@ function monTick(force) {
   const sev = new Map(cards.map(c => [c, monSev(c)]));
   const alerting = cards.filter(c => mon.since.has(c)).sort((a, b) => {
     const x = sev.get(a), y = sev.get(b);
-    return (y.bad - x.bad) || (y.warn - x.warn) || (mon.since.get(b) - mon.since.get(a));
+    const lv = s => s.bad ? 2 : s.warn ? 1 : 0;
+    return (lv(y) - lv(x)) || (monCrit(a) - monCrit(b))
+      || (y.bad - x.bad) || (y.warn - x.warn) || (mon.since.get(b) - mon.since.get(a));
   });
   const order = typeof arrange !== 'undefined' && arrange.order.length ? new Map(arrange.order.map((k, i) => [k, i])) : null;
   const base = c => order && order.has(foldKey(c)) ? order.get(foldKey(c)) : 1000 + (mon.base.get(c) ?? (mon.base.set(c, mon.base.size), mon.base.size));
@@ -143,9 +157,22 @@ function monTick(force) {
   const want = [...(alerting.length ? [mon.el.asub, ...alerting] : []), mon.el.qsub, ...quiet];
   const same = (box, list) => box.children.length === list.length && list.every((c, i) => box.children[i] === c);
   if (force || !same(aBody, want)) {
+    const anim = !force && !monReduce(), first = new Map();
+    if (anim) for (const el of aBody.children) if (el.offsetParent) first.set(el, el.getBoundingClientRect().top);
     want.forEach(c => aBody.appendChild(c));
     monRefold();
+    if (anim) for (const el of want) {   // slide every row from where it was to where it is now; new alerts slide in
+      if (!el.offsetParent) continue;
+      const was = first.get(el), top = el.getBoundingClientRect().top;
+      if (mon.since.has(el) && !mon.seen.has(el)) el.animate([{ opacity: 0, transform: 'translateX(24px) scale(.97)' }, { opacity: 1, transform: 'none' }],
+        { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      else if (was != null && Math.abs(was - top) > 1) el.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }],
+        { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
   }
+  // a panel that has just raised an alert glows for a few seconds
+  for (const c of alerting) if (!mon.seen.has(c)) { mon.seen.add(c); c.classList.remove('mon-new'); void c.offsetWidth; c.classList.add('mon-new'); setTimeout(() => c.classList.remove('mon-new'), 4000); }
+  for (const c of [...mon.seen]) if (!mon.since.has(c)) mon.seen.delete(c);
   // rank badges and column counts
   alerting.forEach((c, i) => {
     const h = c.querySelector(':scope > h3'); if (!h) return;
@@ -153,7 +180,7 @@ function monTick(force) {
     if (!r) { r = document.createElement('span'); h.insertBefore(r, h.firstChild); }
     const cls = 'mon-rank ' + (sev.get(c).bad ? 'bad' : sev.get(c).warn ? 'warn' : 'clear'), txt = String(i + 1);
     if (r.className !== cls) r.className = cls;
-    if (r.textContent !== txt) r.textContent = txt;
+    if (r.textContent !== txt) { r.textContent = txt; if (!monReduce()) r.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
   });
   quiet.forEach(c => c.querySelector(':scope > h3 > .mon-rank')?.remove());
   const n = (col, text, cls) => { const el = col.querySelector('.mon-n'); if (el.textContent !== text) el.textContent = text; if (el.className !== 'mon-n ' + cls) el.className = 'mon-n ' + cls; };
@@ -164,7 +191,7 @@ function monTick(force) {
   const sigN = sigSev.bad + sigSev.warn;
   n(mon.el.sig, sigN ? `${sigN} issue${sigN > 1 ? 's' : ''}` : 'OK', sigSev.bad ? 'bad' : sigN ? 'warn' : 'good');
 }
-mon.base = new Map();
+mon.base = new Map(); mon.seen = new Set();
 setInterval(() => monTick(false), 1000);
 
 function monApply() {

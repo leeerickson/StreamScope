@@ -138,6 +138,18 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.3: More alerts on screen, animated alerts, Events timeline
+
+- **Alerts in critical order:** red before amber, then by how critical the panel is (Playback health, Connection,
+  Stream, HLS, SRT link, Transport stream, Delivery, Bandwidth, Network path, Audio levels, Picture, Encoding,
+  Audio compliance, FFmpeg, This PC, Ad markers), then by the number of red / amber rows.
+- **More alerts fit:** folded rows in the Alerts column are slimmer, and the panels without alerts sit behind one
+  line ("No alerts · N OK") that you click to open or close.
+- **Animated Alerts column:** new alerts slide in and glow briefly, rows slide to their new place when the order
+  changes, and red alerts pulse gently. Off when Windows animations are turned off.
+- **Events timeline** (Monitoring layout): a coloured dot per event on a timeline, the time above the text,
+  smaller pictures, and new events slide in at the top.
+
 ## 1.17.2: Active alerts in their own column
 
 - **Monitoring layout:** Signal, captions & service · **Alerts** · Events. The Alerts
