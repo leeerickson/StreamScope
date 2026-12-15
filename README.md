@@ -142,6 +142,9 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 
 - The crawl of active alerts and figures now also runs along the bottom of the in-window wall mode (one monitor, or
   the Mac), not only on the second-monitor wall display.
+- **Smoother crawl:** numbers are updated in place instead of rebuilding the crawl every second, and each value keeps
+  the widest width it has had, so changing figures no longer make the text jump. When an item is added or removed
+  (an alert raised or cleared), whatever is at the left edge stays where it is.
 - The alert card shown when hovering an Active alert uses the row of graphs even when that row is partly scrolled
   out of view.
 
