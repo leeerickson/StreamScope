@@ -138,8 +138,12 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
-## 1.17.4: Top bar fits narrower windows, fold the caption transcript
+## 1.17.4: Alert details on hover, top bar fits narrower windows, fold the caption transcript
 
+- **Alert details on hover:** hover a folded panel in Active alerts to see its readings beside the column, live:
+  the amber / red rows first with what each one means, then the other readings. **Keep open** opens the panel in
+  place and keeps it open (and in Active alerts) even after the alert clears, so you can watch it; a pin in its
+  title shows it is being watched, and clicking the pin (or **Stop watching**) lets it fold again.
 - **The URL box is no longer squeezed** on narrower windows. When it gets too narrow, the top bar's buttons show only
   their icons (Play and Stop too; hover for the name). If that is not enough, the StreamScope name beside the logo is
   hidden and the session box shrinks, and on very narrow windows the engine badge hides (the engine menu still shows

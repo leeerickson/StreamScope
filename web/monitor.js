@@ -116,6 +116,8 @@ function monOff() {
   const cards = document.getElementById('slotCards');
   document.querySelectorAll('#monAlerts .mon-body > .card').forEach(c => { c.querySelector('.mon-rank')?.remove(); cards.appendChild(c); });
   (mon.classic || []).forEach(c => { if (c.parentElement === cards) cards.appendChild(c); });
+  mon.pin.forEach(c => c.querySelector(':scope > h3 > .mon-pin')?.remove()); mon.pin.clear();
+  if (typeof monPeekHide === 'function') monPeekHide(0);
   mon.since.clear(); mon.clearT.clear(); mon.user.clear();
 }
 
@@ -124,7 +126,7 @@ function monRefold() {
   if (!mon.on) return;
   document.querySelectorAll('#monMedia > .card, #monSignal .mon-body > .card, #monEvents .mon-body > .card').forEach(c => { if (c.classList.contains('collapsed')) applyFold(c, false); });
   document.querySelectorAll('#monAlerts .mon-body > .card').forEach(c => {
-    const u = mon.user.get(c), want = u ? u === 'closed' : true;
+    const u = mon.user.get(c), want = mon.pin.has(c) ? false : u ? u === 'closed' : true;
     if (c.classList.contains('collapsed') !== want) applyFold(c, want);
   });
 }
@@ -141,7 +143,7 @@ function monTick(force) {
       mon.clearT.delete(c);
     } else if (mon.since.has(c)) {
       if (!mon.clearT.has(c)) mon.clearT.set(c, now);
-      if (now - mon.clearT.get(c) > MON_HOLD) { mon.since.delete(c); mon.clearT.delete(c); mon.user.delete(c); }
+      if (now - mon.clearT.get(c) > MON_HOLD && !mon.pin.has(c)) { mon.since.delete(c); mon.clearT.delete(c); mon.user.delete(c); }   // a kept-open panel stays
     }
   }
   const sev = new Map(cards.map(c => [c, monSev(c)]));
@@ -192,7 +194,89 @@ function monTick(force) {
   const sigN = sigSev.bad + sigSev.warn;
   n(mon.el.sig, sigN ? `${sigN} issue${sigN > 1 ? 's' : ''}` : 'OK', sigSev.bad ? 'bad' : sigN ? 'warn' : 'good');
 }
-mon.base = new Map(); mon.seen = new Set();
+mon.base = new Map(); mon.seen = new Set(); mon.pin = new Set();
+
+// ---------------------------------------------------------------- hover details for an active alert
+// Hovering a folded alert shows its readings in a card beside the column, problems first with the reason, updated
+// live. "Keep open" opens the panel in place and keeps it in Active alerts, open, even after the alert clears, so it
+// can be watched; the pin in its title (or "Stop watching") lets it go again.
+const peek = { el: null, card: null, showT: 0, hideT: 0, live: 0 };
+function monPeekEl() {
+  if (peek.el) return peek.el;
+  const el = document.createElement('div'); el.id = 'monPeek'; el.className = 'mon-peek'; el.hidden = true; el.setAttribute('role', 'tooltip');
+  el.addEventListener('mouseenter', () => clearTimeout(peek.hideT));
+  el.addEventListener('mouseleave', () => monPeekHide(200));
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b || !peek.card) return;
+    if (b.dataset.act === 'pin') monPin(peek.card, true); else monPin(peek.card, false);
+    monPeekHide(0);
+  });
+  document.body.appendChild(el);
+  return (peek.el = el);
+}
+function monPin(card, on) {
+  if (on) { mon.pin.add(card); mon.user.set(card, 'open'); applyFold(card, false); }
+  else { mon.pin.delete(card); mon.user.delete(card); }
+  monPinMark(card); monRefold(); monTick(true);
+}
+function monPinMark(card) {
+  const h = card.querySelector(':scope > h3'); if (!h) return;
+  let b = h.querySelector(':scope > .mon-pin');
+  if (mon.pin.has(card) && !b) {
+    b = document.createElement('button'); b.type = 'button'; b.className = 'mon-pin'; b.title = 'Watching: stays open until you click here';
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4H6l4-4z"/></svg>';
+    b.onclick = e => { e.stopPropagation(); monPin(card, false); };
+    const r = h.querySelector('.mon-rank'); (r ? r.nextSibling : h.firstChild) ? h.insertBefore(b, r ? r.nextSibling : h.firstChild) : h.appendChild(b);
+  } else if (!mon.pin.has(card) && b) b.remove();
+}
+function monPeekFill() {
+  const c = peek.card, el = peek.el; if (!c || !el) return;
+  const title = c.dataset.sec || (c.querySelector(':scope > h3')?.childNodes[0]?.textContent || '').trim();
+  const rows = [...c.querySelectorAll('dl.rows > dt')].map(dt => {
+    const dd = dt.nextElementSibling; if (!dd || dd.tagName !== 'DD' || dd.closest('[hidden]')) return null;
+    const v = (dd.lastElementChild || dd).textContent.trim(), why = dd.title && dd.title !== v ? dd.title : (dt.title || '');
+    return { k: dt.textContent.trim(), v, lvl: dd.classList.contains('bad') ? 'bad' : dd.classList.contains('warn') ? 'warn' : '', why, na: dd.classList.contains('na') };
+  }).filter(Boolean);
+  const bad = rows.filter(r => r.lvl), ok = rows.filter(r => !r.lvl && !r.na);
+  const since = mon.since.get(c), dur = since ? agoText(Date.now() - since).replace(' ago', '') : '';
+  const sevCls = bad.some(r => r.lvl === 'bad') ? 'bad' : bad.length ? 'warn' : 'clear';
+  const pinned = mon.pin.has(c);
+  const html = `<div class="mp-h ${sevCls}"><span class="mp-t">${esc(title)}</span><span class="mp-d">${bad.length ? `${bad.length} issue${bad.length > 1 ? 's' : ''}` : 'cleared'}${dur && dur !== 'now' ? ' · ' + esc(dur) : ''}</span></div>
+    ${bad.length ? `<ul class="mp-bad">${bad.map(r => `<li class="${r.lvl}"><div class="mp-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>${r.why && r.why !== r.v ? `<div class="mp-why">${esc(r.why)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="mp-none">No rows are amber or red right now.</div>'}
+    ${ok.length ? `<div class="mp-sub">Other readings</div><dl class="mp-ok">${ok.slice(0, 12).map(r => `<dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd>`).join('')}</dl>` : ''}
+    <div class="mp-act">${pinned ? '<button type="button" data-act="unpin" class="btn ghost small">Stop watching</button>' : '<button type="button" data-act="pin" class="btn primary small">Keep open</button><span class="mp-hint">opens it here and keeps it open, even after it clears</span>'}</div>`;
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+function monPeekPlace() {
+  const c = peek.card, el = peek.el; if (!c || !el) return;
+  const r = c.getBoundingClientRect(), col = mon.el.alerts.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 10;
+  let x = col.left - w - gap; if (x < 8) x = Math.min(col.right + gap, innerWidth - w - 8);
+  const y = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8));
+  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+}
+function monPeekShow(card) {
+  clearTimeout(peek.hideT); clearTimeout(peek.showT);
+  peek.showT = setTimeout(() => {
+    const el = monPeekEl(); peek.card = card; el.hidden = false; monPeekFill(); monPeekPlace();
+    el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    clearInterval(peek.live); peek.live = setInterval(() => { if (!peek.card || !peek.card.isConnected || !mon.on) return monPeekHide(0); monPeekFill(); monPeekPlace(); }, 1000);
+  }, peek.el && !peek.el.hidden ? 60 : 250);
+}
+function monPeekHide(ms) {
+  clearTimeout(peek.showT); clearTimeout(peek.hideT);
+  peek.hideT = setTimeout(() => { if (peek.el) peek.el.hidden = true; peek.card = null; clearInterval(peek.live); }, ms);
+}
+document.addEventListener('mouseover', e => {
+  if (!mon.on) return;
+  const card = e.target.closest && e.target.closest('#monAlerts .mon-body > .card');
+  if (card && mon.since.has(card) && card.classList.contains('collapsed')) { if (peek.card !== card || peek.el.hidden) monPeekShow(card); else clearTimeout(peek.hideT); }
+});
+document.addEventListener('mouseout', e => {
+  if (!peek.card && !peek.showT) return;
+  const card = e.target.closest && e.target.closest('#monAlerts .mon-body > .card');
+  if (card && !(e.relatedTarget && (card.contains(e.relatedTarget) || (peek.el && peek.el.contains(e.relatedTarget))))) monPeekHide(200);
+});
+document.addEventListener('mousedown', e => { if (peek.card && peek.el && !peek.el.contains(e.target)) monPeekHide(0); }, true);
 
 // ---------------------------------------------------------------- Events column extras (Monitoring layout only)
 // a 30-minute activity strip (one bar per minute, coloured by the worst event in it), filter chips with counts, and
