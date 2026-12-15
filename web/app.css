@@ -402,7 +402,7 @@ body.dash #slotAudio, body.dash #slotCaptions { container-type: size; }
   .meters-card .loud-label { font-size: 9px; }
 }
 @container (max-height: 330px) {
-  .caption-card .transcript { display: none; }
+  .caption-card .transcript, .caption-card .captx-bar { display: none; }
 }
 @container (max-height: 250px) {
   .caption-card .caplive { min-height: 34px !important; max-height: 50px !important; font-size: 13px; padding: 5px 8px; margin: 2px 0 4px; }
@@ -1044,6 +1044,20 @@ body:not(.dash):not(.dv-compact) .health { padding: 18px 18px 12px; }
 .topbar.tb-tight .sessbox { flex-basis: 90px; min-width: 70px; }
 .topbar.tb-min #engineBadge { display: none; }
 .topbar.tb-min .sessbox { flex-basis: 70px; min-width: 56px; }
+
+/* Data view, Captions panel: the bar above the transcript folds just the transcript (captx.js) */
+.captx-bar {
+  flex: none; display: flex; align-items: center; gap: 6px; width: 100%; margin: 8px 0 0; padding: 4px 6px; cursor: pointer; text-align: left;
+  background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; color: var(--text-muted);
+  font: 700 10.5px/1.3 var(--font); letter-spacing: .1em; text-transform: uppercase;
+}
+.captx-bar:hover { color: var(--text); }
+.captx-bar[hidden] { display: none; }
+.captx-chev { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; transition: transform .15s; }
+body.captx-off .captx-chev { transform: rotate(-90deg); }
+.captx-n { margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; }
+body.captx-off .caption-card > #capTranscript { display: none !important; }
+.caption-card > .captx-bar + #capTranscript { margin-top: 4px !important; }
 
 /* Options → Updates: release notes of the latest version */
 #updCard details { margin: 4px 0 6px; }
