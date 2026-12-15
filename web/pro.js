@@ -622,6 +622,9 @@ function drawScope(now) {
 requestAnimationFrame(drawScope);
 
 // ============================================================ alerts
+// Red ('bad') only for what the viewer sees or hears go wrong: a stalled, frozen or black picture, silent audio or a
+// silent channel. Network, transport, delivery, loudness and PC alerts are amber: they matter when they reach the
+// picture or sound, and those rules go red then.
 const RULES = [
   { id: 'stall', cat: 'video', sev: 'bad', onset: 3, text: () => 'Playback stalled (no new frames)', test: s => metrics.inStall },
   { id: 'frozen', cat: 'video', sev: 'bad', onset: 0, text: () => `Frozen picture (${Math.round(pic.frozenSec)} s without change)`, test: () => pic.frozenSec >= 4 },
@@ -635,11 +638,11 @@ const RULES = [
   { id: 'tp', cat: 'loudness', sev: 'warn', onset: 0, quiet: true, text: () => { const c = compliance(); return `True peak ${c.tpMax.toFixed(1)} dBTP exceeds ${c.spec.tp} dBTP`; },
     test: () => pa.tpNow.length > 0 && dB(Math.max(...pa.tpNow)) > complianceSpec().tp },
   { id: 'loss', cat: 'network', sev: 'warn', onset: 5, text: () => `Packet loss ${(metrics.loss60 || 0).toFixed(1)}%`, test: s => !s.srt && metrics.loss60 > 2 },
-  { id: 'srtdrop', cat: 'network', sev: 'bad', onset: 0, text: () => `SRT unrecoverable packet drops (${sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0))} in 10 s)`, test: s => s.srt && sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0)) > 0 },
+  { id: 'srtdrop', cat: 'network', sev: 'warn', onset: 0, text: () => `SRT unrecoverable packet drops (${sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0))} in 10 s)`, test: s => s.srt && sum(pro.srtWin.slice(-10).map(x => x.pktDrop || 0)) > 0 },
   // Transport stream (ETR 290), one alert per kind of error, over the last 10 s
   { id: 'tscc', cat: 'ts', sev: 'warn', onset: 0, text: () => `TS continuity errors: ${tsSum(10).ccErrors} in 10 s (packets lost)`, test: s => !!s.ts && tsSum(10).ccErrors > 0 },
   { id: 'tspat', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS PAT/PMT errors: ${t.patErrors + t.pmtErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.patErrors + t.pmtErrors > 0; } },
-  { id: 'tssync', cat: 'ts', sev: 'bad', onset: 0, text: () => { const t = tsSum(10); return `TS sync lost: ${t.syncLoss + t.syncByteErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.syncLoss + t.syncByteErrors > 0; } },
+  { id: 'tssync', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS sync lost: ${t.syncLoss + t.syncByteErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.syncLoss + t.syncByteErrors > 0; } },
   { id: 'tspcr', cat: 'ts', sev: 'warn', onset: 2, text: () => { const t = tsSum(10); return `TS PCR errors: ${t.pcrRepErrors} late, ${t.pcrDiscont} jumps in 10 s`; }, test: s => { if (!s.ts || s.tsSource === 'output') return false; const t = tsSum(10); return t.pcrRepErrors + t.pcrDiscont > 0; } },   // PCR timing of FFmpeg's own output says nothing about the source
   { id: 'tspts', cat: 'ts', sev: 'warn', onset: 0, text: () => `TS timestamp jumps: ${tsSum(10).ptsJumps} in 10 s`, test: s => !!s.ts && tsSum(10).ptsJumps > 0 },
   { id: 'tstei', cat: 'ts', sev: 'warn', onset: 0, text: () => { const t = tsSum(10); return `TS transport/CRC errors or missing PID: ${t.teiErrors + t.crcErrors + t.pidErrors} in 10 s`; }, test: s => { if (!s.ts) return false; const t = tsSum(10); return t.teiErrors + t.crcErrors + t.pidErrors > 0; } },
@@ -652,7 +655,7 @@ const RULES = [
     test: () => { const pc = pro.pc; if (!pc || !pc.memTotalGb) return false; const pct = 100 - pc.memLoad; return pct < 8 || pc.memTotalGb * pct / 100 < 1; } },   // Windows runs fine at 10–15 % free; warn when it's really short
   { id: 'cpu', cat: 'pc', sev: 'warn', onset: 10, text: () => `PC overloaded (CPU ${Math.round(pro.pc.cpuSystem)}%)`, test: () => pro.pc && pro.pc.cpuSystem > 92 },
   { id: 'wifi', cat: 'pc', sev: 'warn', onset: 10, text: () => `Weak Wi-Fi signal (${pro.pc.wifiSignal}%)`, test: () => pro.pc && pro.pc.wifiSignal != null && pro.pc.wifiSignal < 35 },
-  { id: 'health', cat: 'video', sev: 'bad', onset: 10, text: () => `Stream health low (${metrics.score})`, test: () => metrics.score != null && metrics.score < 45 }
+  { id: 'health', cat: 'video', sev: 'warn', onset: 10, text: () => `Stream health low (${metrics.score})`, test: () => metrics.score != null && metrics.score < 45 }
 ];
 function tsSum(n) { const o = {}; for (const k of TS_KEYS) o[k] = sum(pro.tsWin.slice(-n).map(d => d[k] || 0)); return o; }
 

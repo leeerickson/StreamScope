@@ -9,34 +9,34 @@
     kBitrate: () => ({ t: 'Bitrate', d: 'Data arriving from the network each second. A sudden drop usually means the encoder or the link is struggling.', r: ['Steady, near the encoder setting', '', 'Stalled: nothing arriving'] }),
     kFps: () => ({ t: 'Frame rate', d: 'Frames shown per second, compared with the rate the stream says it carries.', r: ['Within 15% of the stream rate', '15–40% below', 'More than 40% below'] }),
     kRtt: () => isHls()
-      ? { t: 'Segment TTFB', d: 'Time to the first byte of each HLS segment from the server or CDN.', r: ['Under 1.5 s', '1.5–4 s', 'Over 4 s'] }
-      : { t: 'Latency (round-trip time)', d: 'How long a packet takes to reach the server and come back. High or jumpy latency means the route is congested.', r: ['Under 300 ms', '300–800 ms', 'Over 800 ms'] },
+      ? { t: 'Segment TTFB', d: 'Time to the first byte of each HLS segment from the server or CDN.', r: ['Under 1.5 s', 'Over 1.5 s', ''] }
+      : { t: 'Latency (round-trip time)', d: 'How long a packet takes to reach the server and come back. High or jumpy latency means the route is congested.', r: ['Under 300 ms', 'Over 300 ms', ''] },
     kLoss: () => isFf()
-      ? { t: 'TS errors (60 s)', d: 'Transport-stream continuity errors in the last minute: packets that went missing or arrived out of order.', r: ['0', '', 'Any'] }
+      ? { t: 'TS errors (60 s)', d: 'Transport-stream continuity errors in the last minute: packets that went missing or arrived out of order.', r: ['0', 'Any', ''] }
       : isHls()
         ? { t: 'Live latency', d: 'How far behind the live edge playback is, and segment download errors.', r: ['No segment errors', 'Segment errors', ''] }
-        : { t: 'Packet loss', d: 'Share of packets that never arrived. Loss causes blocky pictures and audio drop-outs.', r: ['Under 1%', '1–5%', 'Over 5%'] },
-    kDrop: () => ({ t: 'Dropped frames', d: 'Frames the decoder or display skipped because it couldn\'t keep up (CPU, graphics card or timing).', r: ['Under 1%', '1–5%', 'Over 5%'] }),
+        : { t: 'Packet loss', d: 'Share of packets that never arrived. Loss causes blocky pictures and audio drop-outs.', r: ['Under 1%', '1–10%', '10% or more'] },
+    kDrop: () => ({ t: 'Dropped frames', d: 'Frames the decoder or display skipped because it couldn\'t keep up (CPU, graphics card or timing).', r: ['Under 1%', '1–10%', '10% or more'] }),
     score: () => ({ t: 'Stream health', d: 'One score from 0 to 100 combining stalls, frame rate, dropped frames, loss and latency.', r: ['75 and above', '55–74', 'Under 55, or stalled'] }),
     picqNum: () => ({ t: 'Picture quality (estimate)', d: 'Estimated from blockiness, sharpness and noise in the decoded picture. The badge on the ring is picture noise (grain) in 8-bit levels.', r: ['75 and above · noise under 6', '55–74 · noise 6–10', 'Under 55 · noise over 10'] }),
     lM: () => ({ t: 'Momentary loudness', d: 'Loudness over the last 0.4 s (EBU R128 / ITU-R BS.1770). Jumps around with the programme.', r: [] }),
     lS: () => ({ t: 'Short-term loudness', d: 'Loudness over the last 3 s. Good for judging speech and music levels by eye.', r: [] }),
-    lI: () => ({ t: 'Integrated loudness', d: `Average loudness of the whole programme so far, compared with your target of ${loudT()} LUFS (Options › Audio monitoring).`, r: [`Within ±${loudTol()} LU of ${loudT()}`, `Up to ±3 LU off`, 'More than 3 LU off'] }),
+    lI: () => ({ t: 'Integrated loudness', d: `Average loudness of the whole programme so far, compared with your target of ${loudT()} LUFS (Options › Audio monitoring).`, r: [`Within ±1 LU of ${loudT()}`, `Further off`, ''] }),
     lR: () => ({ t: 'Loudness range (LRA)', d: 'How much the loudness varies, in LU. Speech is usually 3–8 LU; films and music can be wider.', r: [] }),
   };
   // rows in the panels, by their label
   const ROWS = {
-    'Round-trip time': { d: 'Time for a probe packet to reach the server and come back.', r: ['Under 300 ms', '300–800 ms', 'Over 800 ms'] },
+    'Round-trip time': { d: 'Time for a probe packet to reach the server and come back.', r: ['Under 300 ms', 'Over 300 ms', ''] },
     'Network jitter': { d: 'How much the round-trip time varies from packet to packet.', r: ['Under 40 ms', 'Over 40 ms', ''] },
-    'Packet loss (60 s)': { d: 'Share of packets lost in the last minute.', r: ['Under 1%', '1–5%', 'Over 5%'] },
-    'Dropped frames': { d: 'Frames skipped by the decoder or display.', r: ['Under 1%', '1–5%', 'Over 5%'] },
-    'Corrupted packets': { d: 'Packets that arrived damaged and were thrown away by the decoder.', r: ['0', '', 'Any, repeatedly'] },
-    'Discontinuities': { d: 'Breaks in the transport stream: missing packets or timestamp jumps.', r: ['0', 'Occasional', 'Frequent'] },
-    'Stalls / freezes': { d: 'Times the picture stopped because no data arrived in time.', r: ['0', '', 'Any during a live show'] },
-    'Rebuffer ratio': { d: 'Share of watching time spent waiting for data.', r: ['0%', '', 'Above 0%'] },
-    'Phase correlation': { d: 'How alike left and right are: +1 is mono, 0 is wide stereo, negative means the channels cancel out on mono speakers.', r: ['0 to +1', 'Around 0 to −0.3', 'Below −0.3'] },
+    'Packet loss (60 s)': { d: 'Share of packets lost in the last minute. Amber at most: the picture rows show when loss actually damages the picture.', r: ['Under 0.1%', '0.1% or more', ''] },
+    'Dropped frames': { d: 'Frames skipped by the decoder or display.', r: ['Under 0.5%', '0.5–10%', '10% or more'] },
+    'Corrupted packets': { d: 'Packets that arrived damaged and were thrown away by the decoder.', r: ['0', 'Any', ''] },
+    'Discontinuities': { d: 'Breaks in the transport stream: missing packets or timestamp jumps.', r: ['0', 'Any', ''] },
+    'Stalls / freezes': { d: 'Times the picture stopped because no data arrived in time. The Frozen picture row and the stall alert go red while it happens.', r: ['0', 'Any', ''] },
+    'Rebuffer ratio': { d: 'Share of watching time spent waiting for data.', r: ['Under 1%', '1–10%', '10% or more'] },
+    'Phase correlation': { d: 'How alike left and right are: +1 is mono, 0 is wide stereo, negative means the channels cancel out on mono speakers.', r: ['0 to +1', 'Below 0', ''] },
     'Clipping': { d: 'Samples at full scale: audible distortion.', r: ['None', '', 'Any'] },
-    'Sample peak (max)': { d: 'The loudest single sample so far, in dBFS.', r: ['Below −1 dBFS', '', '0 dBFS (clipping)'] },
+    'Sample peak (max)': { d: 'The loudest single sample so far, in dBFS. Clipping itself shows red on the Clipping row.', r: ['Below −6 dBFS', '−6 dBFS and above', ''] },
     'Silence': () => ({ d: `Audio quieter than the silence threshold you set (Options › Audio monitoring, now ${st.settings?.silenceDb ?? -60} dBFS).`, r: [] }),
   };
   // the guide section for each tile

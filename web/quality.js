@@ -696,7 +696,7 @@ function qRender(s) {
     const want = (pro.cfg.langs || '').split(/[,\s]+/).filter(Boolean).map(norm), have = new Set(langs.map(norm));
     d.langMissing = want.filter(w => !have.has(w));
     setRow('Languages', `${langs.length ? 'audio ' + langs.join(', ') : 'one audio track'}${subL.length ? ' · subtitles ' + subL.map(x => x.lang || x.name).join(', ') : ''}${d.langMissing.length ? ' · MISSING ' + d.langMissing.join(', ') : ''}`,
-      d.langMissing.length ? 'bad' : want.length ? 'good' : '', 'Audio and subtitle languages offered by the playlist. Set the languages you expect in Options → Performance to be alerted when one is missing.');
+      d.langMissing.length ? 'warn' : want.length ? 'good' : '', 'Audio and subtitle languages offered by the playlist. Set the languages you expect in Options → Performance to be alerted when one is missing.');
   }
   const miss = g.recent.filter(x => !x).length;
   setRow('Keyframes at segment start', g.checked ? `${g.checked - g.noKey} of ${g.checked} segments start with a keyframe${miss ? ` · ${miss} of the last ${g.recent.length} do not` : ''}` : g.fmp4 ? 'n/a (fMP4 segments)' : '—',
@@ -783,11 +783,11 @@ function qPicTile(qs) {
 
 // ------------------------------------------------------------ alerts
 RULES.push(
-  { id: 'stale', cat: 'delivery', sev: 'bad', onset: 0, text: () => `Live playlist stale: no new segment for ${Math.round((Date.now() - Q.d.lastChange) / 1000)} s`, test: () => Q.d.stale === 'bad' },
+  { id: 'stale', cat: 'delivery', sev: 'warn', onset: 0, text: () => `Live playlist stale: no new segment for ${Math.round((Date.now() - Q.d.lastChange) / 1000)} s`, test: () => Q.d.stale === 'bad' },
   { id: 'variants', cat: 'delivery', sev: 'warn', onset: 0, text: () => 'Quality level failing: ' + ((Q.d.varRound && Q.d.varRound.results) || []).filter(x => !x.ok).map(x => `${x.name} (${x.why})`).join(', '), test: () => Q.d.varFailRounds >= 2 },
   { id: 'keyframes', cat: 'delivery', sev: 'warn', onset: 0, text: () => `Segments not starting with a keyframe (${Q.seg.recent.filter(x => !x).length} of the last ${Q.seg.recent.length})`, test: () => Q.seg.recent.filter(x => !x).length >= 3 },
   { id: 'httperr', cat: 'delivery', sev: 'warn', onset: 0, text: () => `HTTP errors: ${Q.d.httpErr.filter(e => Date.now() - e.t < 120000).length} in 2 minutes`, test: () => Q.d.httpErr.filter(e => Date.now() - e.t < 120000).length >= 3 },
-  { id: 'keyfail', cat: 'delivery', sev: 'bad', onset: 0, text: () => 'Encryption key could not be fetched', test: () => Q.d.keyErr },
+  { id: 'keyfail', cat: 'delivery', sev: 'warn', onset: 0, text: () => 'Encryption key could not be fetched', test: () => Q.d.keyErr },
   { id: 'cert', cat: 'delivery', sev: 'warn', onset: 0, text: () => { const n = Q.d.net; return n.certDays < 0 ? 'Server certificate EXPIRED' : n.certError ? `Server certificate problem (${n.certError})` : `Server certificate expires in ${Math.floor(n.certDays)} days`; }, test: () => { const n = Q.d.net; return !!n && n.certDays != null && (n.certDays < 14 || !!n.certError); } },
   { id: 'adover', cat: 'delivery', sev: 'warn', onset: 0, text: () => 'Ad break without a return marker (CUE-IN missing)', test: () => Q.d.adOver },
   { id: 'lang', cat: 'delivery', sev: 'warn', onset: 5, text: () => 'Expected language missing: ' + Q.d.langMissing.join(', '), test: () => Q.d.isHls && Q.d.langMissing.length > 0 },
@@ -795,7 +795,7 @@ RULES.push(
   { id: 'levels', cat: 'quality', sev: 'warn', onset: 0, text: () => `Picture over-exposed: ${Math.round(Q.p.lvlClip)}% at full white`, test: () => pic.enabled && Q.p.clipSec >= 30 },
   { id: 'noise', cat: 'quality', sev: 'warn', onset: 0, text: () => `Picture very noisy (noise ${Q.p.noise.toFixed(1)})`, test: () => pic.enabled && Q.p.noiseSec >= 20 },
   { id: 'combing', cat: 'quality', sev: 'warn', onset: 0, text: () => `Interlace combing visible (${Q.p.comb.toFixed(1)}%)`, test: () => pic.enabled && Q.p.combSec >= 20 },
-  { id: 'flash', cat: 'quality', sev: 'bad', onset: 0, text: () => `Hazardous flashing: ${Q.p.flash.rate} flashes per second`, test: () => Q.p.flash.on && Q.p.flash.rate > 3 },
+  { id: 'flash', cat: 'quality', sev: 'warn', onset: 0, text: () => `Hazardous flashing: ${Q.p.flash.rate} flashes per second`, test: () => Q.p.flash.on && Q.p.flash.rate > 3 },
   { id: 'hdr', cat: 'quality', sev: 'warn', onset: 5, text: () => 'HDR labelling mismatch between playlist and stream', test: () => /Mismatch/.test((rowEls['HDR signalling'] || {}).textContent || '') },
   { id: 'avdrift', cat: 'quality', sev: 'warn', onset: 10, text: () => `A/V timing drifted ${Math.round(Q.a.avDrift)} ms (lip sync)`, test: () => Q.a.avDrift != null && Math.abs(Q.a.avDrift) > 120 },
   { id: 'tone', cat: 'quality', sev: 'warn', onset: 0, text: () => `Steady test tone instead of programme (≈ ${Math.round(Q.a.tone.hz)} Hz)`, test: () => Q.a.toneHits >= 3 },

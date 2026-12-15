@@ -456,8 +456,15 @@ function kpiLevel(sel, lvl) {
   const box = $(sel) && $(sel).closest('.kpi, .health'); if (!box) return;
   if (box.dataset.lvl !== lvl) { box.dataset.lvl = lvl; box.classList.toggle('issue-warn', lvl === 'warn'); box.classList.toggle('issue-bad', lvl === 'bad'); }
 }
+// Red is kept for what degrades what the viewer sees or hears: the picture (stalls, freezes, black, blocking, dropped
+// frames, judder, a low quality score, no picture at all) and sound that is missing or distorted (silence, a silent
+// channel, dropouts, clipping). Everything else (network, transport errors, loudness, compliance, captions, encoding,
+// this PC, delivery) tops out at amber. Percentages only go red from 10%.
+const RED_ROWS = new Set(['State', 'Dropped frames', 'Rebuffer ratio', 'Black picture', 'Frozen picture', 'Blockiness', 'Frame cadence',
+  'Bars / no signal', 'Picture quality (est.)', 'PSNR (est.)', 'Silence', 'Audio alerts', 'Clipping', 'Channels', 'Audio loss', 'Clicks / dropouts']);
 function setRow(k, text, lvl = '', title) {
   const dd = rowEls[k]; if (!dd) return;
+  if (lvl === 'bad' && !RED_ROWS.has(k)) lvl = 'warn';
   const v = dd.lastElementChild;
   if (v.textContent !== text) v.textContent = text;
   // only touch the DOM when something changed (about 60 rows are refreshed every second)
@@ -1466,9 +1473,9 @@ function render() {
   const nomFps = v && +v.fps;
   kpiLevel('#kBitrate', active && m.inStall ? 'bad' : '');
   kpiLevel('#kFps', s && v && nomFps && s.fpsShown > 0 ? lv(1 - s.fpsShown / nomFps, .15, .4) : '');
-  kpiLevel('#kRtt', !s ? '' : s.engine === 'hls' ? lv(s.hls.loadMs, 1500, 4000) : lv(s.rttMs, 300, 800));
-  kpiLevel('#kLoss', !s ? '' : s.engine === 'ffmpeg' ? (s.ff.cc60 ? 'bad' : '') : s.engine === 'hls' ? (s.hls.errors ? 'warn' : '') : lv(loss, 1, 5));
-  kpiLevel('#kDrop', s && v ? lv(m.dropPct, 1, 5) : '');
+  kpiLevel('#kRtt', !s ? '' : (s.engine === 'hls' ? s.hls.loadMs > 1500 : s.rttMs > 300) ? 'warn' : '');   // latency alone doesn't hurt the picture: amber at most
+  kpiLevel('#kLoss', !s ? '' : s.engine === 'ffmpeg' ? (s.ff.cc60 ? 'warn' : '') : s.engine === 'hls' ? (s.hls.errors ? 'warn' : '') : lv(loss, 1, 10));
+  kpiLevel('#kDrop', s && v ? lv(m.dropPct, 1, 10) : '');
   kpiLevel('#scoreLabel', !active ? '' : m.inStall ? 'bad' : m.score < 55 ? 'bad' : m.score < 75 ? 'warn' : '');
 
   // HLS-specific
@@ -1557,13 +1564,13 @@ function render() {
     vw ? (vw.pcrLate + vw.deadlock > 0 ? 'bad' : vw.late > 30 ? 'warn' : 'good') : '', 'From VLC\'s log: pictures too late to display / input (PCR) arriving too late');
   setRow('Rendered FPS', s && v ? s.fpsShown.toFixed(1) : '—');
   setRow('Decoded FPS', s && v ? s.fpsDecoded.toFixed(1) : '—');
-  setRow('Dropped frames', s && v ? `${fmt.num(m.dropped)} (${fmt.pct(m.dropPct, 2)})` : '—', s && v ? level(m.dropPct, 0.5, 3) : '');
-  setRow('Audio loss', s && au ? `${fmt.pct(m.audioLossPct, 2)}${s.engine === 'whep' ? ' concealed' : ' buffers lost'}` : '—', s && au ? level(m.audioLossPct, 0.1, 1) : '');
+  setRow('Dropped frames', s && v ? `${fmt.num(m.dropped)} (${fmt.pct(m.dropPct, 2)})` : '—', s && v ? level(m.dropPct, 0.5, 10) : '');
+  setRow('Audio loss', s && au ? `${fmt.pct(m.audioLossPct, 2)}${s.engine === 'whep' ? ' concealed' : ' buffers lost'}` : '—', s && au ? level(m.audioLossPct, 0.1, 10) : '');
   setRow('Corrupted packets', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.corrupt) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.recent('corrupt', m.corrupt) ? 'bad' : 'good') : '');
   setRow('Discontinuities', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? fmt.num(m.disc) : s ? `n/a (${engName(s.engine)})` : '—', s && (s.engine === 'vlc' || s.engine === 'ffmpeg') ? (m.recent('disc', m.disc) ? 'warn' : 'good') : '');
   setRow('Stalls / freezes', s ? String(m.stallCount) : '—', s ? (m.stallCount ? 'warn' : 'good') : '');
   setRow('Stall time', s ? fmt.dur(m.stallSec) : '—');
-  setRow('Rebuffer ratio', s ? fmt.pct(m.rebufferPct, 2) : '—', s ? level(m.rebufferPct, 1, 5) : '');
+  setRow('Rebuffer ratio', s ? fmt.pct(m.rebufferPct, 2) : '—', s ? level(m.rebufferPct, 1, 10) : '');
 
   // overlay (WebRTC only; VLC uses its native marquee)
   const osdOn = st.settings.showOsd && active && s;
@@ -2271,7 +2278,7 @@ function buildAudioRows() {
 function loudLevel(v) {
   if (!isFinite(v)) return '';
   const d = Math.abs(v - (st.settings.loudTarget ?? -23));
-  return d <= 1 ? 'good' : d <= 3 ? 'warn' : 'bad';
+  return d <= 1 ? 'good' : 'warn';   // loudness off target is amber at most: the sound is there and undistorted
 }
 function setLoud(id, v, lvl) {
   const el = $(id), cls = 'loud-val ' + (lvl || ''), html = (lvl ? '<span class="dot"></span>' : '') + v;

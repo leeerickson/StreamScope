@@ -138,6 +138,18 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.7: Red means the viewer is affected
+
+- **Red only for what the viewer sees or hears:** a stalled, frozen or black picture, visible blocking, judder,
+  dropped frames, a low picture-quality or PSNR score, no picture (bars / slate), and audio that is missing or
+  distorted (silence, a silent channel, dropouts, clipping). Everything else is amber at most: network and SRT,
+  transport-stream (ETR 290) errors, FFmpeg, HLS and delivery, loudness and compliance, captions (including a
+  missing language code), encoding, and this PC. This applies to the panel rows, the Active alerts badges, the top
+  tiles and the alerts in Events, the crawl and notifications.
+- **10% before red:** dropped frames, rebuffering and audio loss go red only from 10% (they were red from 3%, 5% and
+  1%). The packet-loss and dropped-frames tiles likewise.
+- Loudness away from the target is amber, however far off; round-trip time and segment load time are amber at most.
+
 ## 1.17.6: Crawl in wall mode on one screen too
 
 - The crawl of active alerts and figures now also runs along the bottom of the in-window wall mode (one monitor, or
