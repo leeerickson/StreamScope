@@ -1,6 +1,6 @@
 /* Data view "Monitoring" layout (monitor.js). body.dash.mon:
    top band: video | KPI tiles + one row of graphs
-   below:    scopes, picture, lip sync, loudness, meters | signal, captions, service + active alerts | no alerts | events */
+   below:    scopes, picture, lip sync, loudness, meters | signal, captions & service | alerts (active, then the rest) | events */
 .mon-media, .mon-col { display: none; }
 body.dash.mon .dash-mid { display: none; }
 
@@ -17,12 +17,10 @@ body.dash.mon #slotCharts .chart.collapsed { align-self: stretch; }
 /* under the video: the media column only */
 body.dash.mon .dash-bottom { grid-column: 1; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr); padding: 10px 6px 12px 12px; border-top: 0; background: none; }
 body.dash.mon .dash-cards-scroll { display: none; }
-/* the three columns under the graphs (two when No alerts is folded into the first one) */
+/* the three columns under the graphs; L (large video) hides the panels without alerts */
 .mon-cols { display: none; }
 body.dash.mon .mon-cols { display: grid; flex: 1 1 0; min-height: 0; margin-top: 10px; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-body.dash.mon.mon-merged .mon-cols, body.dash.mon[data-dv-video="l"] .mon-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-body.dash.mon.mon-merged #monQuiet, body.dash.mon[data-dv-video="l"] #monQuiet { display: none; }
-body.dash.mon[data-dv-video="l"] #monAlerts .mon-sub, body.dash.mon[data-dv-video="l"] #monAlerts .mon-sub ~ .card { display: none; }
+body.dash.mon[data-dv-video="l"] #monAlerts :is(.mon-qsub, .mon-qsub ~ .card) { display: none; }
 
 /* media column */
 body.dash.mon .mon-media {
@@ -60,11 +58,7 @@ body.dash.mon .mon-col { display: flex; flex-direction: column; min-height: 0; m
 .mon-n.good { color: var(--good, #46d39a); } .mon-n.warn { color: var(--warning); } .mon-n.bad { color: var(--critical); }
 body.dash.mon .mon-body { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 4px; container-type: inline-size; }
 body.dash.mon .mon-body > .card { margin: 0; flex: none; }
-.mon-sub { flex: none; margin-top: 6px; font: 700 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
-
-/* Signal path, Captions and Service sit at the top of the alerts column */
-body.dash.mon .mon-fixed { flex: none; display: flex; flex-direction: column; gap: 8px; }
-body.dash.mon .mon-fixed > .card { margin: 0; flex: none; }
+.mon-sub { flex: none; margin-top: 2px; font: 700 10.5px/1.2 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
 
 /* the media column, Signal path / Captions / Service and Events never fold */
 body.dash.mon :is(.mon-media, #monSignal, #monEvents) .card > h3 { cursor: default; }
@@ -89,7 +83,7 @@ body.dash.mon #monEvents .events-card .evlist { flex: 1 1 0; max-height: none; m
 @media (max-width: 1050px), (max-height: 620px) {
   body.dash.mon .dash-top { grid-row: 2; }
   body.dash.mon .dash-bottom { grid-row: 3; }
-  body.dash.mon .mon-cols, body.dash.mon.mon-merged .mon-cols, body.dash.mon[data-dv-video="l"] .mon-cols { grid-template-columns: 1fr; flex: none; }
+  body.dash.mon .mon-cols { grid-template-columns: 1fr; flex: none; }
   body.dash.mon #slotCharts { height: 190px; flex: none; }
   body.dash.mon .mon-media { grid-template-rows: max-content 220px 220px 200px; }
   body.dash.mon .mon-body { overflow: visible; }

@@ -140,10 +140,9 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 
 ## 1.17.1: Fewer columns in the Monitoring layout, fixes
 
-- **Monitoring layout, three columns instead of four:** Signal path, Captions and Service now sit at the top of the
-  alerts column (**Signal, captions & alerts**), with the panels that have alerts below them, worst first. **No alerts**
-  and **Events** get the extra width. On windows narrower than 1500 px, or with **L**, No alerts goes under the alerts
-  and there are two columns.
+- **Monitoring layout, three columns instead of four:** Signal, captions & service · **Alerts** · Events. The Alerts
+  column lists the panels with active alerts first (open, worst first), then the panels with no alerts (folded).
+  **L** hides the no-alert panels.
 - **Right side no longer cut off** on narrower windows (the top bar's buttons could make the page wider than the
   window, in both the Monitoring and Classic layouts).
 - **Splash screen text** is the right size with Windows display scaling above 100%.
