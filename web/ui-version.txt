@@ -1,2 +1,2 @@
-version=1.17.3
+version=1.17.4
 requiresApp=1.16.0

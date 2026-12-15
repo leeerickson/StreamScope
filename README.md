@@ -138,6 +138,13 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.4: Top bar fits narrower windows
+
+- **The URL box is no longer squeezed** on narrower windows. When it gets too narrow, the top bar's buttons show only
+  their icons (Play and Stop too; hover for the name). If that is not enough, the StreamScope name beside the logo is
+  hidden and the session box shrinks, and on very narrow windows the engine badge hides (the engine menu still shows
+  the engine). It is measured, so it works with every theme.
+
 ## 1.17.3: More alerts on screen, animated alerts, Events timeline
 
 - **Alerts in critical order:** red before amber, then by how critical the panel is (Playback health, Connection,

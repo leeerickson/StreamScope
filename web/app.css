@@ -1033,6 +1033,18 @@ body:not(.dash):not(.dv-compact) .health { padding: 18px 18px 12px; }
   .palette-btn kbd { display: none; }
 }
 
+/* top bar, narrow windows (topbar.js measures the URL field): every button shows only its icon, then the name beside
+   the logo goes too */
+.topbar.tb-icons .btn[data-icon] { font-size: 0 !important; letter-spacing: 0 !important; gap: 0; padding: 0 10px; min-width: 38px; }
+.topbar.tb-icons .btn[data-icon] .ico { width: 18px; height: 18px; }
+.topbar.tb-icons .btn[data-icon] .count { font-size: 11px; margin-left: 4px; }
+.topbar.tb-icons .palette-btn kbd { display: none; }
+.topbar.tb-tight > .brand { font-size: 0 !important; letter-spacing: 0 !important; gap: 0; margin-right: 2px; }
+.topbar.tb-tight > .brand::before, .topbar.tb-tight > .brand::after, .topbar.tb-tight .appver { display: none !important; }
+.topbar.tb-tight .sessbox { flex-basis: 90px; min-width: 70px; }
+.topbar.tb-min #engineBadge { display: none; }
+.topbar.tb-min .sessbox { flex-basis: 70px; min-width: 56px; }
+
 /* Options → Updates: release notes of the latest version */
 #updCard details { margin: 4px 0 6px; }
 #updCard summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
