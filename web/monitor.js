@@ -256,13 +256,27 @@ function monPeekFill() {
   const sevCls = bad.some(r => r.lvl === 'bad') ? 'bad' : bad.length ? 'warn' : 'clear';
   const pinned = mon.pin.has(c);
   const html = `<div class="mp-h ${sevCls}"><span class="mp-t">${esc(title)}</span><span class="mp-d">${bad.length ? `${bad.length} issue${bad.length > 1 ? 's' : ''}` : 'cleared'}${dur && dur !== 'now' ? ' · ' + esc(dur) : ''}</span></div>
-    ${bad.length ? `<ul class="mp-bad">${bad.map(r => `<li class="${r.lvl}"><div class="mp-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>${r.why && r.why !== r.v ? `<div class="mp-why">${esc(r.why)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="mp-none">No rows are amber or red right now.</div>'}
-    ${ok.length ? `<div class="mp-sub">Other readings</div><dl class="mp-ok">${ok.slice(0, 12).map(r => `<dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd>`).join('')}</dl>` : ''}
+    <div class="mp-c1">${bad.length ? `<ul class="mp-bad">${bad.map(r => `<li class="${r.lvl}"><div class="mp-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>${r.why && r.why !== r.v ? `<div class="mp-why">${esc(r.why)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="mp-none">No rows are amber or red right now.</div>'}</div>
+    ${ok.length ? `<div class="mp-c2"><div class="mp-sub">Other readings</div><dl class="mp-ok">${ok.slice(0, 12).map(r => `<dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd>`).join('')}</dl></div>` : '<div class="mp-c2"></div>'}
     <div class="mp-act">${pinned ? '<button type="button" data-act="unpin" class="btn ghost small">Stop watching</button>' : '<button type="button" data-act="pin" class="btn primary small">Keep open</button><span class="mp-hint">opens it here and keeps it open, even after it clears</span>'}</div>`;
   if (el.innerHTML !== html) el.innerHTML = html;
 }
+// Over the chart strip at the top of the Monitoring view when it's on screen (the card takes the strip's exact area,
+// laid out in columns); otherwise beside the Alerts column.
+function monPeekArea() {
+  const ch = document.getElementById('slotCharts'); if (!ch || !ch.offsetParent) return null;
+  const r = ch.getBoundingClientRect();
+  return r.width >= 480 && r.height >= 90 && r.top >= 0 && r.bottom <= innerHeight ? r : null;
+}
 function monPeekPlace() {
   const c = peek.card, el = peek.el; if (!c || !el) return;
+  const a = monPeekArea();
+  el.classList.toggle('wide', !!a);
+  if (a) {
+    Object.assign(el.style, { left: Math.round(a.left) + 'px', top: Math.round(a.top) + 'px', width: Math.round(a.width) + 'px', height: Math.round(a.height) + 'px', maxHeight: 'none' });
+    return;
+  }
+  Object.assign(el.style, { width: '', height: '', maxHeight: '' });
   const r = c.getBoundingClientRect(), col = mon.el.alerts.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 10;
   let x = col.left - w - gap; if (x < 8) x = Math.min(col.right + gap, innerWidth - w - 8);
   const y = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8));
@@ -288,7 +302,7 @@ document.addEventListener('mouseover', e => {
 document.addEventListener('mouseout', e => {
   if (!peek.card && !peek.showT) return;
   const card = e.target.closest && e.target.closest('#monAlerts .mon-body > .card');
-  if (card && !(e.relatedTarget && (card.contains(e.relatedTarget) || (peek.el && peek.el.contains(e.relatedTarget))))) monPeekHide(200);
+  if (card && !(e.relatedTarget && (card.contains(e.relatedTarget) || (peek.el && peek.el.contains(e.relatedTarget))))) monPeekHide(peek.el && peek.el.classList.contains('wide') ? 900 : 200);
 });
 document.addEventListener('mousedown', e => { if (peek.card && peek.el && !peek.el.contains(e.target)) monPeekHide(0); }, true);
 

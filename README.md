@@ -145,6 +145,9 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   administrator rights such as Program Files) the script quietly restarted the old version. Now the files are swapped
   before StreamScope closes (old → StreamScope.exe.previous), with retries; a folder that needs administrator rights
   asks for permission; and if it still can't be installed you're told why instead of getting a restart.
+- **Alert details over the graphs:** hovering an Active alert now shows its card over the row of graphs at the top
+  of the Monitoring view, in columns (issues, other readings, Keep open), instead of beside the Alerts column. If
+  the graphs are scrolled out of view it falls back to beside the column.
 - After an update, StreamScope says "Updated to StreamScope x.y.z", or explains what went wrong, including when the
   shortcut you used opens a different copy of StreamScope than the one that was updated.
 
