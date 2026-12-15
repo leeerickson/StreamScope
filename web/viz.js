@@ -504,7 +504,7 @@ function vizWallSend() {
     uptime: (day.m || '.'.repeat(1440)).slice(0, cur) + (V.min.mon ? (V.min.down >= 5 ? '3' : V.min.down ? '2' : '1') : '.'), cur,
     avail: day.mon >= 30 ? (100 * day.up / day.mon).toFixed(2) + '%' : '—', outages: day.outages || 0,
     heat: days, loud: { data: vizDown(V.loud, 300), target: spec.target, tol: spec.tol, name: spec.name },
-    alerts: RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).map(r => { try { return { sev: r.sev, t: r.text(), cat: AF_CAT[r.cat] || '' }; } catch { return null; } }).filter(Boolean),
+    alerts: RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).map(r => { try { return { id: r.id, sev: r.sev, t: r.text(), cat: AF_CAT[r.cat] || '', since: pro.active[r.id].since || 0 }; } catch { return null; } }).filter(Boolean),
     log: pro.events.slice(-8).reverse().map(ev => ({ t: new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), sev: ev.sev, text: ev.text }))
   } });
 }

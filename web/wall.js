@@ -82,7 +82,7 @@ function render() {
     x.globalAlpha = 1; x.fillStyle = c.fg;
     for (const ago of D.events) x.fillRect(Math.round(w - ago / per), 0, 2, 5);
   }
-  renderCharts(c); renderPath(); renderRadar(c); renderDial(c); renderAlerts(); renderUptime(c); renderHeat(c); renderLoud(c); renderLadder();
+  renderCharts(c); renderPath(); renderRadar(c); renderDial(c); renderAlerts(); renderCrawl(); renderUptime(c); renderHeat(c); renderLoud(c); renderLadder();
 }
 function renderCharts(c) {
   const box = $('#wCharts');
@@ -178,6 +178,57 @@ function renderLadder() {
     + (L.sw != null ? `<div class="f">${L.sw} quality switch${L.sw === 1 ? '' : 'es'} this session</div>` : ''));
   card.hidden = false;
 }
+
+// ------------------------------------------------------------ crawl along the bottom
+// Active alerts first (red before amber, then the longest-running), each with how long it has lasted; then the key
+// figures. It scrolls continuously (two copies side by side, so it loops without a gap); the content is only rebuilt
+// when the alerts or figures change, and the timers tick in place. With reduced motion it stands still.
+const CR = { x: 0, half: 0, key: '', last: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const crClock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+function crawlItems() {
+  const al = D.alerts.slice().sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1) || (a.since || 0) - (b.since || 0));
+  const items = al.map(a => `<span class="cr-a ${a.sev === 'bad' ? '' : 'warn'}"><i></i><em>${a.sev === 'bad' ? 'ALERT' : 'WARNING'}</em>${a.cat ? esc(a.cat) + ' · ' : ''}${esc(a.t)}${a.since ? ` <b class="cr-age" data-s="${a.since}"></b>` : ''}</span>`);
+  if (!al.length) items.push(`<span class="cr-ok">${D.playing ? '✓ All clear · no active alerts' : 'Nothing playing'}</span>`);
+  const v = (k, val, lvl) => `<span><b class="cr-k">${esc(k)}</b><b class="cr-v ${lvl || ''}">${esc(val)}</b></span>`;
+  if (D.playing) {
+    items.push(v('Stream health', `${D.health.v} ${D.health.label}`.trim(), D.health.score < 50 ? 'bad' : D.health.score < 75 ? 'warn' : ''));
+    if (D.picq && D.picq.score != null) items.push(v('Picture quality', `${D.picq.v} ${D.picq.label}`.trim()));
+    D.tiles.forEach(t => items.push(v(t.l, t.v, t.lvl)));
+  }
+  if (D.avail && D.avail !== '—') items.push(v('Availability today', `${D.avail} · ${D.outages} outage${D.outages === 1 ? '' : 's'}`));
+  const ev = D.log && D.log.find(l => l.sev !== 'info');
+  if (ev) items.push(v('Last event ' + ev.t, ev.text, ev.sev === 'bad' ? 'bad' : ev.sev === 'warn' ? 'warn' : ''));
+  if (D.url) items.push(v('Watching', D.url));
+  return { html: items.join(''), red: al.some(a => a.sev === 'bad'), n: al.length };
+}
+function renderCrawl() {
+  const { html, red, n } = crawlItems(), lab = $('#wCrawlLab'), tr = $('#wCrawlTrack'), win = $('#wCrawlWin');
+  lab.className = 'w-crawl-lab' + (red ? ' bad' : n ? ' warn' : '');
+  lab.textContent = n ? `${n} ACTIVE ALERT${n > 1 ? 'S' : ''}` : 'ALL CLEAR';
+  if (html !== CR.key) {
+    CR.key = html;
+    tr.innerHTML = `<div style="display:flex">${html}</div>`;
+    const one = tr.firstElementChild.offsetWidth || 1, reps = Math.max(1, Math.ceil(win.clientWidth / one));
+    const unit = html.repeat(reps);
+    tr.innerHTML = CR.still ? html : unit + unit;
+    CR.half = CR.still ? 0 : one * reps;
+    if (CR.half) CR.x = -((-CR.x) % CR.half);
+    else { CR.x = 0; tr.style.transform = ''; }
+  }
+  const now = Date.now();
+  tr.querySelectorAll('.cr-age').forEach(b => { b.textContent = crClock((now - +b.dataset.s) / 1000); });
+}
+function crawlFrame(t) {
+  const dt = CR.last ? Math.min(100, t - CR.last) : 0; CR.last = t;
+  if (CR.half) {
+    CR.x -= dt * Math.max(70, innerWidth / 18) / 1000;   // about 18 s to cross the screen
+    if (-CR.x >= CR.half) CR.x += CR.half;
+    $('#wCrawlTrack').style.transform = `translate3d(${CR.x.toFixed(1)}px,0,0)`;
+  }
+  requestAnimationFrame(crawlFrame);
+}
+requestAnimationFrame(crawlFrame);
+window.addEventListener('resize', () => { CR.key = ''; });
 
 // ------------------------------------------------------------ messages, clock, staleness
 if (host) host.addEventListener('message', e => {

@@ -145,6 +145,10 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   administrator rights such as Program Files) the script quietly restarted the old version. Now the files are swapped
   before StreamScope closes (old → StreamScope.exe.previous), with retries; a folder that needs administrator rights
   asks for permission; and if it still can't be installed you're told why instead of getting a restart.
+- **Crawl on the wall display:** the second-monitor wall display has a crawl along the bottom. A label on the
+  left counts the active alerts (red, amber, or green "All clear"); then each active alert scrolls past, red first,
+  with a timer for how long it has been going, followed by stream health, the tiles, today's availability, the last
+  event and the address. It stands still if Windows is set to reduce animations.
 - **Alert details over the graphs:** hovering an Active alert now shows its card over the row of graphs at the top
   of the Monitoring view, in columns (issues, other readings, Keep open), instead of beside the Alerts column. If
   the graphs are scrolled out of view it falls back to beside the column.
