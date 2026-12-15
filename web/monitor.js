@@ -2,7 +2,7 @@
 // Data view "Monitoring" layout (the default; Options → Appearance → Data view → Layout → Classic brings back the
 // panel wall). Under the video: scopes, picture quality, lip sync, loudness and the audio meters. To the right of the
 // video, from the top: the KPI tiles, one row of graphs, then three columns down to the bottom of the window:
-//   Signal, captions & service  ·  Alerts (active alerts open, worst first; then the other panels, folded)  ·  Events
+//   Signal, captions & service  ·  Alerts (active alerts worst first, then the other panels; all folded)  ·  Events
 // The media column, Signal path, Captions, Service and Events always stay open. A panel that raises an alert opens and moves into
 // Active alerts; 10 s after its alert clears it folds back into No alerts. L (large video) hides the No alerts column.
 
@@ -107,12 +107,12 @@ function monOff() {
   mon.since.clear(); mon.clearT.clear(); mon.user.clear();
 }
 
-/** Fold state in this layout: fixed columns open; alert panels open, quiet panels folded, unless the viewer changed one. */
+/** Fold state in this layout: fixed columns open; every panel in the Alerts column folded unless the viewer opened it. */
 function monRefold() {
   if (!mon.on) return;
   document.querySelectorAll('#monMedia > .card, #monSignal .mon-body > .card, #monEvents .mon-body > .card').forEach(c => { if (c.classList.contains('collapsed')) applyFold(c, false); });
   document.querySelectorAll('#monAlerts .mon-body > .card').forEach(c => {
-    const u = mon.user.get(c), want = u ? u === 'closed' : !mon.since.has(c);
+    const u = mon.user.get(c), want = u ? u === 'closed' : true;
     if (c.classList.contains('collapsed') !== want) applyFold(c, want);
   });
 }

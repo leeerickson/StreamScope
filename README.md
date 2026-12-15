@@ -141,7 +141,8 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 ## 1.17.2: Active alerts in their own column
 
 - **Monitoring layout:** Signal, captions & service · **Alerts** · Events. The Alerts
-  column lists the panels with active alerts first (open, worst first), then the panels with no alerts (folded).
+  column lists the panels with active alerts first (worst first, numbered), then the panels with no alerts. All of them
+  start folded; click a title to open one.
   **L** hides the no-alert panels.
   Signal path, Captions and Service are back in a column of their own.
 
