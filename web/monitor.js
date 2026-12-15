@@ -278,9 +278,11 @@ document.addEventListener('mouseout', e => {
 });
 document.addEventListener('mousedown', e => { if (peek.card && peek.el && !peek.el.contains(e.target)) monPeekHide(0); }, true);
 
-// ---------------------------------------------------------------- Events column extras (Monitoring layout only)
-// a 30-minute activity strip (one bar per minute, coloured by the worst event in it), filter chips with counts, and
-// "x min ago" next to each event's time
+// ---------------------------------------------------------------- Events column, "Incidents" (Monitoring layout only)
+// From the top: what is going wrong right now (ongoing alerts, with how long), a 30-minute activity strip (one bar per
+// minute, coloured by the worst event in it), filter chips with counts, then the events as incident cards: repeats of
+// the same message (numbers ignored) within 10 minutes become one card with a count, a tick for each time it happened
+// and a filmstrip of its pictures; clips have a play button and open on click. The Video view keeps the plain list.
 const EVF = [['all', 'All'], ['bad', 'Alerts'], ['warn', 'Warnings'], ['clip', 'Clips']];
 mon.evf = 'all';
 function monEvBar() {
@@ -290,22 +292,70 @@ function monEvBar() {
   bar.innerHTML = `<div class="mon-evact" title="Events in the last 30 minutes, one bar per minute"><div class="mon-evbars">${'<i></i>'.repeat(30)}</div><div class="mon-evaxis"><span>30 min</span><span>now</span></div></div>
     <div class="mon-evf" role="tablist">${EVF.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === mon.evf ? 'on' : ''}">${t}<b>0</b></button>`).join('')}</div>`;
   list.before(bar);
+  const now = document.createElement('div'); now.id = 'monNow'; now.className = 'mon-now'; bar.before(now);
+  const inc = document.createElement('div'); inc.id = 'monEvList'; inc.className = 'mon-inc'; bar.after(inc);
+  inc.addEventListener('click', e => { const b = e.target.closest('[data-path]'); if (b) send({ type: 'openPath', path: b.dataset.path }); });
   bar.querySelector('.mon-evf').onclick = e => {
     const b = e.target.closest('button[data-f]'); if (!b) return;
     mon.evf = b.dataset.f; bar.querySelectorAll('.mon-evf button').forEach(x => x.classList.toggle('on', x === b));
-    list.dataset.filter = mon.evf;
+    list.dataset.filter = mon.evf; monEvList();
   };
   list.dataset.filter = mon.evf;
   monEvTick();
 }
 const agoText = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 10 ? 'now' : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ago`; };
+const evClip = e => e.clip || (/\.ts$/i.test(e.file || '') ? e.file : null);
+const evKey = e => e.sev + '|' + (e.rule || '') + '|' + String(e.text).replace(/[−-]?\d+([.,]\d+)?/g, '#');
+function evGroups(evs) {   // newest first; a repeat within 10 minutes of the group's latest joins it
+  const out = [], open = new Map();
+  for (let i = evs.length - 1; i >= 0; i--) {
+    const e = evs[i], k = evKey(e), g = open.get(k);
+    if (g && g.items[g.items.length - 1].t - e.t <= 600000) g.items.push(e);
+    else { const ng = { key: k, items: [e] }; out.push(ng); open.set(k, ng); }
+  }
+  return out;
+}
+const spanText = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${Math.max(1, s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`; };
+function monEvList() {
+  const box = document.getElementById('monEvList'); if (!box || typeof pro === 'undefined') return;
+  const f = mon.evf, gs = evGroups(pro.events.slice(-100)).filter(g => {
+    const e = g.items[0]; return f === 'all' || (f === 'clip' ? g.items.some(evClip) : e.sev === f);
+  });
+  const html = gs.length ? gs.map(g => {
+    const e = g.items[0], n = g.items.length, last = g.items[n - 1], clip = g.items.find(evClip), isClipEv = !!evClip(e) && e.sev === 'info';
+    const span = e.t - last.t, frames = g.items.filter(x => x.thumb || evClip(x)).slice(0, 4);
+    const ticks = n > 1 ? `<div class="ia-ticks" title="When it happened">${g.items.slice(0, 40).map(x => `<i style="left:${span ? (100 * (x.t - last.t) / span).toFixed(1) : 100}%"></i>`).join('')}</div>` : '';
+    return `<div class="ia-card ${e.sev}${clip ? ' has-clip' : ''}" data-k="${esc(g.key)}">
+      <div class="ia-ic">${EV_ICON[isClipEv ? 'clip' : e.sev] || EV_ICON.info}</div>
+      <div class="ia-main">
+        <div class="ia-meta"><span class="ia-cat">${esc(evCategory(e, isClipEv))}</span>${n > 1 ? `<span class="ia-x">×${n}</span>` : ''}<time class="ia-t" title="${esc(e.t.toLocaleString())}">${e.t.toLocaleTimeString('en-GB')}</time></div>
+        <div class="ia-text">${esc(e.text)}</div>
+        ${ticks}<div class="ia-span">${n > 1 ? `${n}× in ${spanText(span)} · last ` : ''}<span class="ia-ago" data-t="${+e.t}"></span></div>
+        ${frames.length ? `<div class="ia-film">${frames.map(x => { const c = evClip(x); return `<${c ? 'button type="button"' : 'div'} class="ia-fr${c ? ' clip' : ''}"${c ? ` data-path="${esc(c)}" title="Open the clip (30 s before + 10 s after)"` : ` title="${esc(x.t.toLocaleTimeString('en-GB'))}"`}>${x.thumb ? `<img src="${x.thumb}" alt="">` : '<span class="ia-blank"></span>'}${c ? '<span class="ia-play"></span>' : ''}</${c ? 'button' : 'div'}>`; }).join('')}</div>` : ''}
+        ${e.file && !evClip(e) ? `<button type="button" class="btn ghost small ia-open" data-path="${esc(e.file)}">Open</button>` : ''}
+      </div></div>`;
+  }).join('') : `<div class="ia-empty">${f === 'all' ? 'No events yet. Alerts, format changes and clips appear here.' : 'Nothing here yet.'}</div>`;
+  if (box.innerHTML !== html) {
+    const top = gs[0] ? gs[0].key + '#' + gs[0].items.length : '';
+    box.innerHTML = html;
+    if (top && mon.evTop && top !== mon.evTop && !monReduce()) box.firstElementChild?.classList.add('ia-new');
+    mon.evTop = top;
+  }
+  monEvAgo();
+}
+function monEvAgo() {
+  const now = Date.now();
+  document.querySelectorAll('#monEvList .ia-ago[data-t]').forEach(a => { const t = agoText(now - +a.dataset.t); if (a.textContent !== t) a.textContent = t; });
+  const box = document.getElementById('monNow'); if (!box || typeof RULES === 'undefined') return;
+  const on = RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).sort((a, b) => (b.sev === 'bad') - (a.sev === 'bad') || pro.active[a.id].since - pro.active[b.id].since);
+  const row = r => { let t = ''; try { t = r.text().split(' (')[0]; } catch { } return `<div class="ia-now ${r.sev}"><span class="ia-live"></span><b>${esc(t)}</b><span>ongoing · ${spanText(now - pro.active[r.id].since)}</span></div>`; };
+  const html = on.slice(0, 2).map(row).join('') + (on.length > 2 ? `<div class="ia-more">+${on.length - 2} more ongoing</div>` : '');
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
 function monEvTick() {
   if (!mon.on || typeof pro === 'undefined') return;
   const now = Date.now(), evs = pro.events.slice(-100);
-  document.querySelectorAll('#monEvents .evlist time[data-t]').forEach(t => {
-    const a = t.nextElementSibling, txt = agoText(now - +t.dataset.t);
-    if (a && a.textContent !== txt) a.textContent = txt;
-  });
+  monEvList();
   const bar = document.getElementById('monEvBar'); if (!bar) return;
   const n = { all: evs.length, bad: 0, warn: 0, clip: 0 };
   evs.forEach(e => { if (e.sev === 'bad') n.bad++; else if (e.sev === 'warn') n.warn++; if (e.clip || /\.ts$/i.test(e.file || '')) n.clip++; });
@@ -321,6 +371,7 @@ function monEvTick() {
   });
 }
 setInterval(monEvTick, 5000);
+setInterval(() => { if (mon.on) monEvAgo(); }, 1000);
 setInterval(() => monTick(false), 1000);
 
 function monApply() {

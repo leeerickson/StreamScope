@@ -138,8 +138,13 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
-## 1.17.4: Alert details on hover, top bar fits narrower windows, fold the caption transcript
+## 1.17.4: Events as incidents, alert details on hover, top bar fits narrower windows, fold the caption transcript
 
+- **Events as incidents** (Monitoring layout): repeats of the same message within 10 minutes become one card with
+  a count (×6), a tick for each time it happened ("6× in 7 min · last 18 s ago") and a filmstrip of up to four
+  pictures; clips have a play button and open on click. Ongoing alerts show at the top with how long they have
+  lasted, above a taller activity strip and the All / Alerts / Warnings / Clips filters. The Video view keeps the
+  plain list.
 - **Alert details on hover:** hover a folded panel in Active alerts to see its readings beside the column, live:
   the amber / red rows first with what each one means, then the other readings. **Keep open** opens the panel in
   place and keeps it open (and in Active alerts) even after the alert clears, so you can watch it; a pin in its
