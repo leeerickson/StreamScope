@@ -256,9 +256,9 @@ function monPeekFill() {
   const sevCls = bad.some(r => r.lvl === 'bad') ? 'bad' : bad.length ? 'warn' : 'clear';
   const pinned = mon.pin.has(c);
   const html = `<div class="mp-h ${sevCls}"><span class="mp-t">${esc(title)}</span><span class="mp-d">${bad.length ? `${bad.length} issue${bad.length > 1 ? 's' : ''}` : 'cleared'}${dur && dur !== 'now' ? ' · ' + esc(dur) : ''}</span></div>
-    <div class="mp-c1">${bad.length ? `<ul class="mp-bad">${bad.map(r => `<li class="${r.lvl}"><div class="mp-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>${r.why && r.why !== r.v ? `<div class="mp-why">${esc(r.why)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="mp-none">No rows are amber or red right now.</div>'}</div>
+    <div class="mp-c1">${bad.length ? `<ul class="mp-bad">${bad.map(r => `<li class="${r.lvl}"><div class="mp-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>${r.why && r.why !== r.v ? `<div class="mp-why">${esc(r.why)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="mp-none">Nothing amber or red now.</div>'}</div>
     ${ok.length ? `<div class="mp-c2"><div class="mp-sub">Other readings</div><dl class="mp-ok">${ok.slice(0, 12).map(r => `<dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd>`).join('')}</dl></div>` : '<div class="mp-c2"></div>'}
-    <div class="mp-act">${pinned ? '<button type="button" data-act="unpin" class="btn ghost small">Stop watching</button>' : '<button type="button" data-act="pin" class="btn primary small">Keep open</button><span class="mp-hint">opens it here and keeps it open, even after it clears</span>'}</div>`;
+    <div class="mp-act">${pinned ? '<button type="button" data-act="unpin" class="btn ghost small">Stop watching</button>' : '<button type="button" data-act="pin" class="btn primary small">Keep open</button><span class="mp-hint">stays open here after the alert clears</span>'}</div>`;
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 // Over the chart strip at the top of the Monitoring view when it's on screen (the card takes the strip's exact area,

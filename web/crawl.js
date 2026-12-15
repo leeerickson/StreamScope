@@ -16,7 +16,7 @@
     const al = (D.alerts || []).slice().sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1) || (a.since || 0) - (b.since || 0));
     const out = al.map(a => ({ k: 'a:' + (a.id || a.t), cls: 'cr-a' + (a.sev === 'bad' ? '' : ' warn'),
       head: `<i></i><em>${a.sev === 'bad' ? 'ALERT' : 'WARNING'}</em>${a.cat ? e(a.cat) + ' · ' : ''}`, v: a.t, vcls: 'cr-t', since: a.since }));
-    if (!al.length) out.push({ k: 'ok', cls: 'cr-ok', head: D.playing ? '✓ All clear · no active alerts' : 'Nothing playing' });
+    if (!al.length) out.push({ k: 'ok', cls: 'cr-ok', head: D.playing ? '✓ No active alerts' : 'Nothing playing' });
     const v = (k, val, lvl) => out.push({ k: 'v:' + k, cls: '', head: `<b class="cr-k">${e(k)}</b>`, v: val, vcls: 'cr-v ' + (lvl || '') });
     if (D.playing && D.health) {
       v('Stream health', `${D.health.v} ${D.health.label}`.trim(), D.health.score < 50 ? 'bad' : D.health.score < 75 ? 'warn' : '');
