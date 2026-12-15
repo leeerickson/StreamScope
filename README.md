@@ -145,6 +145,9 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   pictures; clips have a play button and open on click. Ongoing alerts show at the top with how long they have
   lasted, above a taller activity strip and the All / Alerts / Warnings / Clips filters. The Video view keeps the
   plain list.
+- **Alert timers:** each panel in Active alerts shows how long its alert has been going (0:42, 12:05, 1:02:33). If
+  the alert clears and then comes back, it counts as a new alert and the timer starts again from 0:00; while a
+  cleared panel is held for 10 s it shows "cleared".
 - **Alert details on hover:** hover a folded panel in Active alerts to see its readings beside the column, live:
   the amber / red rows first with what each one means, then the other readings. **Keep open** opens the panel in
   place and keeps it open (and in Active alerts) even after the alert clears, so you can watch it; a pin in its

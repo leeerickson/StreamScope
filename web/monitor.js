@@ -12,6 +12,7 @@ const MON_HOLD = 10000;
 const MON_CRIT = ['Playback health', 'Connection', 'Stream', 'HLS', 'SRT link', 'Transport stream', 'Delivery', 'Bandwidth',
   'Network path', 'Audio levels', 'Picture', 'Encoding', 'Audio compliance', 'FFmpeg', 'This PC', 'Ad markers & metadata'];
 const monCrit = c => { const i = MON_CRIT.indexOf(c.dataset.sec); return i < 0 ? MON_CRIT.length : i; };
+const monClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const monReduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mon = {
   on: false, built: false,
@@ -117,6 +118,7 @@ function monOff() {
   document.querySelectorAll('#monAlerts .mon-body > .card').forEach(c => { c.querySelector('.mon-rank')?.remove(); cards.appendChild(c); });
   (mon.classic || []).forEach(c => { if (c.parentElement === cards) cards.appendChild(c); });
   mon.pin.forEach(c => c.querySelector(':scope > h3 > .mon-pin')?.remove()); mon.pin.clear();
+  document.querySelectorAll('.card > h3 > .mon-age').forEach(a => a.remove());
   if (typeof monPeekHide === 'function') monPeekHide(0);
   mon.since.clear(); mon.clearT.clear(); mon.user.clear();
 }
@@ -140,6 +142,7 @@ function monTick(force) {
     const s = monSev(c);
     if (s.bad + s.warn) {
       if (!mon.since.has(c)) { mon.since.set(c, now); mon.user.delete(c); }
+      else if (mon.clearT.has(c)) mon.since.set(c, now);   // it had cleared and is back: a new alert, so its timer starts again
       mon.clearT.delete(c);
     } else if (mon.since.has(c)) {
       if (!mon.clearT.has(c)) mon.clearT.set(c, now);
@@ -186,6 +189,17 @@ function monTick(force) {
     if (r.textContent !== txt) { r.textContent = txt; if (!monReduce()) r.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); }
   });
   quiet.forEach(c => c.querySelector(':scope > h3 > .mon-rank')?.remove());
+  // how long each alert has been going (resets when an alert clears and comes back); "cleared" while it is held
+  alerting.forEach(c => {
+    const h = c.querySelector(':scope > h3'); if (!h) return;
+    let a = h.querySelector(':scope > .mon-age');
+    if (!a) { a = document.createElement('span'); a.className = 'mon-age'; h.appendChild(a); }
+    const cleared = !(sev.get(c).bad + sev.get(c).warn), txt = cleared ? 'cleared' : monClock(now - mon.since.get(c));
+    if (a.textContent !== txt) a.textContent = txt;
+    const cls = 'mon-age' + (cleared ? ' clear' : ''); if (a.className !== cls) a.className = cls;
+    a.title = cleared ? 'The alert has cleared' : 'Alert active for ' + txt + ' (since ' + new Date(mon.since.get(c)).toLocaleTimeString('en-GB') + ')';
+  });
+  quiet.forEach(c => c.querySelector(':scope > h3 > .mon-age')?.remove());
   const n = (col, text, cls) => { const el = col.querySelector('.mon-n'); if (el.textContent !== text) el.textContent = text; if (el.className !== 'mon-n ' + cls) el.className = 'mon-n ' + cls; };
   const issues = alerting.reduce((t, c) => t + sev.get(c).bad + sev.get(c).warn, 0);
   n(mon.el.alerts, alerting.length ? `${alerting.length} panel${alerting.length > 1 ? 's' : ''} · ${issues}` : 'none', alerting.length ? (alerting.some(c => sev.get(c).bad) ? 'bad' : 'warn') : 'good');

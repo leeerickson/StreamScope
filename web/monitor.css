@@ -290,6 +290,13 @@ button.ia-fr:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px var(--ac
 @media (prefers-reduced-motion: reduce) { .ia-live, .ia-card.ia-new { animation: none; } }
 body.dash.mon #monEvents .events-card { overflow: hidden; }
 
+/* how long each active alert has been going (monitor.js) */
+.mon-age { order: 98; margin-left: auto; flex: none; padding: 1px 7px; border-radius: 999px; font: 600 11px/1.4 var(--mono); letter-spacing: 0; text-transform: none;
+  color: var(--text-secondary); background: color-mix(in srgb, var(--text) 8%, transparent); font-variant-numeric: tabular-nums; }
+.card:has(dd.bad) > h3 > .mon-age { color: color-mix(in srgb, var(--critical) 55%, var(--text)); background: color-mix(in srgb, var(--critical) 16%, transparent); }
+.mon-age.clear { color: var(--good, #46d39a); background: color-mix(in srgb, var(--good, #46d39a) 14%, transparent); font-family: var(--font); }
+.card > h3:has(> .mon-age) .ic { margin-left: 6px; }
+
 /* rank badge in Active alerts: worst first */
 .mon-rank {
   display: inline-grid; place-items: center; flex: none; min-width: 18px; height: 18px; padding: 0 4px; margin-right: 6px; border-radius: 9px;
