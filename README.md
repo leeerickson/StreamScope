@@ -138,6 +138,13 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.8: Audio compliance checked against the EBU test signals
+
+- **Audio compliance verified:** `tools/loudness-test.js` runs the real meter on EBU Tech 3341 / 3342 style signals
+  (momentary, short-term and integrated loudness within 0.03 LU, loudness range exact, true peak within 0.1 dB, at
+  48 and 44.1 kHz, 5.1 channel weights with LFE excluded) and runs in CI on every build. 7.1 audio now weights the
+  rear pair like the surrounds (it counted them at 1.0).
+
 ## 1.17.7: Red means the viewer is affected
 
 - **Red only for what the viewer sees or hears:** a stalled, frozen or black picture, visible blocking, judder,
@@ -149,11 +156,6 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **10% before red:** dropped frames, rebuffering and audio loss go red only from 10% (they were red from 3%, 5% and
   1%). The packet-loss and dropped-frames tiles likewise.
 - Loudness away from the target is amber, however far off; round-trip time and segment load time are amber at most.
-- **Audio compliance verified:** `tools/loudness-test.js` runs the real meter on EBU Tech 3341 / 3342 style signals
-  (momentary, short-term and integrated loudness within 0.03 LU, loudness range exact, true peak within 0.1 dB, at
-  48 and 44.1 kHz, 5.1 channel weights with LFE excluded) and runs in CI on every build. 7.1 audio now weights the
-  rear pair like the surrounds (it counted them at 1.0).
-
 ## 1.17.6: Crawl in wall mode on one screen too
 
 - The crawl of active alerts and figures now also runs along the bottom of the in-window wall mode (one monitor, or
