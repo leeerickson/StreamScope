@@ -265,8 +265,8 @@ function monPeekFill() {
 // laid out in columns); otherwise beside the Alerts column.
 function monPeekArea() {
   const ch = document.getElementById('slotCharts'); if (!ch || !ch.offsetParent) return null;
-  const r = ch.getBoundingClientRect();
-  return r.width >= 480 && r.height >= 90 && r.top >= 0 && r.bottom <= innerHeight ? r : null;
+  const r = ch.getBoundingClientRect(), top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);   // the part on screen
+  return r.width >= 480 && bottom - top >= 90 ? { left: r.left, top, width: r.width, height: bottom - top } : null;
 }
 function monPeekPlace() {
   const c = peek.card, el = peek.el; if (!c || !el) return;

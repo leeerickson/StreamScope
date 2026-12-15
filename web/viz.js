@@ -65,7 +65,9 @@ const vizLvlColor = (l, c) => l === 3 ? c.critical : l === 2 ? c.warning : l ===
   wb.title = 'Wall display: the figures, graphs and charts full screen on your second monitor (W). With one monitor, or on the Mac, the key figures fill this window instead.';
   (document.getElementById('btnKiosk') || document.getElementById('btnLayout')).after(wb);
   wb.onclick = () => vizWallToggle();
-  const wall = document.createElement('div'); wall.id = 'vizWall'; wall.hidden = true; document.body.appendChild(wall);
+  const wall = document.createElement('div'); wall.id = 'vizWall'; wall.hidden = true;
+  wall.innerHTML = '<div class="vw-body" id="vwBody"></div><div class="w-crawl" id="vwCrawl"><span class="w-crawl-lab">LIVE</span><div class="w-crawl-win"><div class="w-crawl-track"></div></div></div>';
+  document.body.appendChild(wall);
   document.getElementById('btnDaySum') && (document.getElementById('btnDaySum').onclick = () => vizSummary(qDay(), true));
 })();
 
@@ -391,9 +393,10 @@ function vizWallUpdate() {
     tile('kBitrate'), tile('kFps'), tile('kRtt'), tile('kDrop')
   ].filter(Boolean);
   const alerts = RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).map(r => { try { return { sev: r.sev, t: r.text() }; } catch { return null; } }).filter(Boolean);
+  if (typeof ssCrawl === 'function') ssCrawl(document.getElementById('vwCrawl'), vizCrawlData());
   const key = JSON.stringify([cells, alerts]);
   if (V.keys.wall === key) return; V.keys.wall = key;
-  el.innerHTML = `<div class="vw-grid">${cells.map(c => `<div class="vw-cell" data-lvl="${c.lvl}"><div class="vw-l">${esc(c.l)}</div><div class="vw-v${c.v.length > 7 ? ' long' : c.v.length > 5 ? ' mid' : ''}">${esc(c.v)}</div><div class="vw-s">${esc(c.s)}</div></div>`).join('')}</div>
+  document.getElementById('vwBody').innerHTML = `<div class="vw-grid">${cells.map(c => `<div class="vw-cell" data-lvl="${c.lvl}"><div class="vw-l">${esc(c.l)}</div><div class="vw-v${c.v.length > 7 ? ' long' : c.v.length > 5 ? ' mid' : ''}">${esc(c.v)}</div><div class="vw-s">${esc(c.s)}</div></div>`).join('')}</div>
     <div class="vw-alerts">${alerts.length ? alerts.map(a => `<span class="vw-a ${a.sev}">${esc(a.t)}</span>`).join('') : '<span class="vw-ok">No active alerts</span>'}</div>
     <div class="vw-hint">${esc(st.url || '')} · W or Esc to leave</div>`;
 }
@@ -482,6 +485,20 @@ if (host) host.addEventListener('message', e => {
   if (VW.open) { vizWallSend(); VW.timer = setInterval(vizWallSend, 1000); if (m.screen) toast('Wall display on ' + m.screen); }
 });
 const vizDown = (a, n) => { if (a.length <= n) return a.slice(); const out = [], step = a.length / n; for (let i = 0; i < n; i++) { const seg = a.slice(Math.floor(i * step), Math.floor((i + 1) * step)).filter(v => v != null); out.push(seg.length ? seg.reduce((x, y) => x + y, 0) / seg.length : null); } return out; };
+// what the crawl along the bottom of the wall display shows (crawl.js); also part of the second-monitor data
+function vizCrawlData() {
+  const tile = id => { const v = document.getElementById(id), k = v && v.closest('.kpi'); return k ? { l: k.querySelector('.kpi-label').textContent, v: v.textContent, lvl: k.classList.contains('issue-bad') ? 'bad' : k.classList.contains('issue-warn') ? 'warn' : '' } : null; };
+  const day = qToday(), pq = typeof qPicScore === 'function' && pic.enabled ? qPicScore() : null;
+  return {
+    url: st.url || '', playing: !!st.mode && !st.userStopped,
+    health: { v: $('#score').textContent, label: $('#scoreLabel').textContent, score: metrics.score },
+    picq: { v: $('#picqNum') ? $('#picqNum').textContent : '—', label: $('#picqLabel') ? $('#picqLabel').textContent : '', score: pq && pq.v },
+    tiles: ['kBitrate', 'kFps', 'kRtt', 'kLoss', 'kDrop'].map(tile).filter(Boolean),
+    avail: day.mon >= 30 ? (100 * day.up / day.mon).toFixed(2) + '%' : '—', outages: day.outages || 0,
+    alerts: RULES.filter(r => pro.active[r.id] && pro.active[r.id].on).map(r => { try { return { id: r.id, sev: r.sev, t: r.text(), cat: AF_CAT[r.cat] || '', since: pro.active[r.id].since || 0 }; } catch { return null; } }).filter(Boolean),
+    log: pro.events.slice(-8).reverse().map(ev => ({ t: new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), sev: ev.sev, text: ev.text }))
+  };
+}
 function vizWallSend() {
   if (!VW.open) return;
   const tile = id => { const v = document.getElementById(id), k = v && v.closest('.kpi'); return k ? { l: k.querySelector('.kpi-label').textContent, v: v.textContent, s: k.querySelector('.kpi-sub').textContent, lvl: k.classList.contains('issue-bad') ? 'bad' : k.classList.contains('issue-warn') ? 'warn' : '', spark: (V.spark[id] || []).slice(-120) } : null; };

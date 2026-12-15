@@ -904,6 +904,8 @@ body.fs .viz-strip, body.wall .viz-strip { display: none; }
 /* wall mode */
 #vizWall { position: fixed; left: 0; right: 0; bottom: 0; z-index: 300; background: var(--bg); display: flex; flex-direction: column; padding: 18px; gap: 14px; }
 #vizWall[hidden] { display: none; }
+.vw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+#vizWall > .w-crawl { margin: 0 -18px -18px; }
 .vw-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; min-height: 0; }
 .vw-cell { background: var(--surface-1); border: 2px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0; padding: 10px; }
 .vw-cell[data-lvl="good"] { border-color: var(--good); } .vw-cell[data-lvl="warn"] { border-color: var(--warning); } .vw-cell[data-lvl="bad"] { border-color: var(--critical); }

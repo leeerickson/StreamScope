@@ -138,6 +138,13 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.6: Crawl in wall mode on one screen too
+
+- The crawl of active alerts and figures now also runs along the bottom of the in-window wall mode (one monitor, or
+  the Mac), not only on the second-monitor wall display.
+- The alert card shown when hovering an Active alert uses the row of graphs even when that row is partly scrolled
+  out of view.
+
 ## 1.17.5: Updates that actually install
 
 - **Fixed: "Install" restarted the old version.** The new StreamScope.exe used to be copied in by a script after
