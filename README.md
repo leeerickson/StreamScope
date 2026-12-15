@@ -138,7 +138,7 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
-## 1.17.8: Loudness meter test, 7.1 weighting fix
+## 1.17.8: Loudness meter test, 7.1 weighting fix, UI fixes
 
 - **Loudness meter test:** `tools/loudness-test.js` feeds EBU Tech 3341 and 3342 style signals through the page's
   meter at 48 and 44.1 kHz and runs in CI on every build. Current results: momentary, short-term and integrated
@@ -146,6 +146,8 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   left out.
 - **7.1 weighting:** the rear pair of 7.1 audio now counts 1.41, like the surrounds. It counted 1.0, so 7.1
   programmes read slightly quiet.
+- **Smaller UI fixes:** the Events bars and the start-up progress bar animate without re-laying out the page; the
+  engine dropdown next to the address box shows its own focus ring; plainer wording on the alert card and crawl.
 
 ## 1.17.7: Red reserved for picture and sound problems
 
