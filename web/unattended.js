@@ -128,6 +128,11 @@ if (host) host.addEventListener('message', e => {
     case 'updInfo': if (!window.SS_MAC && !window.SS_MOBILE) updShow(m.info || {}, m.quiet); break;
     case 'updProgress': $('#uaUpdState').textContent = `Downloading… ${m.total ? Math.round(100 * m.got / m.total) + '%' : fmt.bytes(m.got)}`; break;
     case 'updReady': $('#uaUpdState').textContent = `Installing ${m.version}… StreamScope will restart`; break;
+    case 'updResult':
+      $('#uaUpdState').textContent = m.message;
+      if (typeof toast === 'function') toast(m.message, null, !m.ok);
+      if (typeof addEvent === 'function') addEvent(m.ok ? 'good' : 'bad', m.message);
+      break;
     case 'updError': $('#uaUpdState').textContent = 'Update failed: ' + m.message; $('#uaUpdInstall').disabled = false; break;
   }
 });

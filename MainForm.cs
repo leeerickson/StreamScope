@@ -307,6 +307,11 @@ public sealed class MainForm : Form
                     if (firstLoad && _previousCrash != null) ReportPreviousCrash(_previousCrash);
                     if (!firstLoad) PageLog("The UI was reloaded after the embedded browser's page process failed", "warn");
                     if (firstLoad) PageLog($"StreamScope {Application.ProductVersion.Split('+')[0]} · interface: {_uiSource}");
+                    if (firstLoad && Updater.CheckPendingUpdate() is { } upd)
+                    {
+                        PageLog(upd.message, upd.ok ? "" : "err");
+                        Post(new { type = "updResult", ok = upd.ok, message = upd.message });
+                    }
                     if (firstLoad) RunMemCheck(startup: true);
                     if (firstLoad) PageLog("WebRTC video decoding: " + (_webRtcSwAtStart ? "software" : "hardware (graphics card)"));
                     if (firstLoad) SplashForm.Finish();
@@ -1339,7 +1344,8 @@ public sealed class MainForm : Form
             PageLog($"Update {_updInfo.Latest} downloaded and verified; restarting StreamScope…");
             Post(new { type = "updReady", version = _updInfo.Latest });
             await Task.Delay(800);
-            Updater.ApplyAndRestart(file);
+            string why = Updater.ApplyAndRestart(file, _updInfo.Latest);
+            if (why != null) { Post(new { type = "updError", message = why }); PageLog("Update failed: " + why, "err"); return; }
             _exiting = true;
             Close();
         }

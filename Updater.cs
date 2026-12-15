@@ -87,7 +87,7 @@ public static class Updater
     /// <summary>Downloads the update, checks it, and returns the path of the verified file.</summary>
     public static async Task<string> Download(Info info, bool allowUnsigned, Action<long, long> progress)
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "update");
+        string dir = UpdateDir;
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "StreamScope.exe");
         string tmp = file + ".part";
@@ -166,20 +166,98 @@ public static class Updater
         catch (Exception ex) { return ex.Message; }
     }
 
-    /// <summary>Replaces the running exe with the downloaded one after StreamScope exits, then starts it again.</summary>
-    public static void ApplyAndRestart(string newExe)
+    private static string UpdateDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamScope", "update");
+    private static string PendingPath => Path.Combine(UpdateDir, "pending.txt");
+    private static string ResultPath => Path.Combine(UpdateDir, "result.txt");
+
+    /// <summary>
+    /// Replaces the running exe with the downloaded one and restarts. Windows lets a running exe be renamed, so the
+    /// swap is done here, before exiting (old file → StreamScope.exe.previous, new file → StreamScope.exe), and any
+    /// failure is reported instead of silently restarting the old version. Only when that isn't possible (a folder
+    /// that needs administrator rights, such as Program Files) does a script do the copy after exit, elevated.
+    /// </summary>
+    /// <returns>null when the restart is under way, otherwise why the update couldn't be installed.</returns>
+    public static string ApplyAndRestart(string newExe, string version)
     {
-        string target = Environment.ProcessPath;
-        string script = Path.Combine(Path.GetDirectoryName(newExe)!, "apply-update.cmd");
-        File.WriteAllText(script,
-            "@echo off\r\n" +
-            $"set PID={Environment.ProcessId}\r\n" +
-            ":wait\r\ntasklist /FI \"PID eq %PID%\" | find \"%PID%\" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n" +
-            $"copy /y \"{target}\" \"{target}.previous\" >nul\r\n" +
-            $"copy /y \"{newExe}\" \"{target}\" >nul || (timeout /t 2 /nobreak >nul & copy /y \"{newExe}\" \"{target}\" >nul)\r\n" +
-            $"start \"\" \"{target}\"\r\n" +
+        string target = Environment.ProcessPath!;
+        string prev = target + ".previous";
+        Directory.CreateDirectory(UpdateDir);
+        try { File.Delete(ResultPath); } catch { }
+        File.WriteAllText(PendingPath, version + "\n" + target);
+
+        bool swapped = false, needAdmin = false; string why = null;
+        for (int i = 0; i < 10 && !swapped && !needAdmin; i++)
+        {
+            try
+            {
+                if (File.Exists(prev)) File.Delete(prev);
+                File.Move(target, prev);
+                try { File.Copy(newExe, target, false); swapped = true; }
+                catch { try { File.Move(prev, target); } catch { } throw; }
+            }
+            catch (UnauthorizedAccessException ex) { why = ex.Message; needAdmin = !CanWrite(Path.GetDirectoryName(target)!); if (!needAdmin) Thread.Sleep(500); }
+            catch (Exception ex) { why = ex.Message; Thread.Sleep(500); }   // e.g. briefly locked by antivirus
+        }
+
+        string script = Path.Combine(UpdateDir, "apply-update.cmd");
+        string wait = "@echo off\r\n" + $"set PID={Environment.ProcessId}\r\n" +
+            ":wait\r\ntasklist /FI \"PID eq %PID%\" | find \"%PID%\" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n";
+        if (swapped)
+        {
+            File.WriteAllText(script, wait + $"start \"\" \"{target}\"\r\n" + "del \"%~f0\"\r\n");
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{script}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
+            return null;
+        }
+        if (!needAdmin) { try { File.Delete(PendingPath); } catch { } return $"couldn't replace {target} ({why})"; }
+
+        // Needs administrator rights: copy after exit (retrying for ~30 s), record the outcome, then start StreamScope
+        // through Explorer so it runs as the signed-in user rather than as administrator.
+        File.WriteAllText(script, wait +
+            "set N=0\r\n" +
+            ":copy\r\n" +
+            $"copy /y \"{target}\" \"{prev}\" >nul 2>&1\r\n" +
+            $"copy /y \"{newExe}\" \"{target}\" >nul 2>&1 && (echo ok> \"{ResultPath}\" & goto run)\r\n" +
+            "set /a N+=1\r\nif %N% lss 30 (timeout /t 1 /nobreak >nul & goto copy)\r\n" +
+            $"echo failed> \"{ResultPath}\"\r\n" +
+            ":run\r\n" +
+            $"explorer.exe \"{target}\"\r\n" +
             "del \"%~f0\"\r\n");
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{script}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
+        try
+        {
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{script}\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
+            return null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            try { File.Delete(PendingPath); } catch { }
+            return $"StreamScope is in a folder that needs administrator rights ({Path.GetDirectoryName(target)}) and the permission prompt was declined.";
+        }
+    }
+
+    private static bool CanWrite(string dir)
+    {
+        try { string f = Path.Combine(dir, ".ss-write-test-" + Environment.ProcessId); File.WriteAllText(f, ""); File.Delete(f); return true; }
+        catch { return false; }
+    }
+
+    /// <summary>After a restart from an update: null if there was none, otherwise (ok, message) describing how it went.</summary>
+    public static (bool ok, string message)? CheckPendingUpdate()
+    {
+        try
+        {
+            if (!File.Exists(PendingPath)) return null;
+            var lines = File.ReadAllLines(PendingPath);
+            string result = File.Exists(ResultPath) ? File.ReadAllText(ResultPath).Trim() : "";
+            File.Delete(PendingPath); try { File.Delete(ResultPath); } catch { }
+            string want = lines.Length > 0 ? lines[0].Trim() : "", path = lines.Length > 1 ? lines[1].Trim() : "";
+            string me = Environment.ProcessPath ?? "";
+            if (Version.TryParse(Pad(want), out var w) && Version.TryParse(Pad(CurrentVersion), out var c) && c >= w)
+                return (true, $"Updated to StreamScope {CurrentVersion}");
+            if (path.Length > 0 && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(me), StringComparison.OrdinalIgnoreCase))
+                return (false, $"StreamScope {want} was installed to {path}, but this is a different copy ({me}, version {CurrentVersion}). Open the updated copy, or point your shortcut at it.");
+            return (false, $"The update to {want} wasn't installed{(result == "failed" ? $": {path} couldn't be replaced" : "")}. Still on {CurrentVersion}. Try again from Options → Updates, or download it from the release page.");
+        }
+        catch { return null; }
     }
 
     // ---------------- WinVerifyTrust ----------------

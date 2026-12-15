@@ -138,6 +138,16 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.5: Updates that actually install
+
+- **Fixed: "Install" restarted the old version.** The new StreamScope.exe used to be copied in by a script after
+  StreamScope closed; if that copy failed (file briefly locked, e.g. by antivirus, or a folder that needs
+  administrator rights such as Program Files) the script quietly restarted the old version. Now the files are swapped
+  before StreamScope closes (old → StreamScope.exe.previous), with retries; a folder that needs administrator rights
+  asks for permission; and if it still can't be installed you're told why instead of getting a restart.
+- After an update, StreamScope says "Updated to StreamScope x.y.z", or explains what went wrong, including when the
+  shortcut you used opens a different copy of StreamScope than the one that was updated.
+
 ## 1.17.4: Events as incidents, alert details on hover, top bar fits narrower windows, fold the caption transcript
 
 - **Events as incidents** (Monitoring layout): repeats of the same message within 10 minutes become one card with
