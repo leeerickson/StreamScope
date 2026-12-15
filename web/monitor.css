@@ -129,12 +129,75 @@ body.dash.mon #monEvents .ev-body time { margin: 0; font-size: 10.5px; letter-sp
 body.dash.mon #monEvents li.bad .ev-text { color: color-mix(in srgb, var(--critical) 60%, var(--text)); }
 body.dash.mon #monEvents li.warn .ev-text { color: color-mix(in srgb, var(--warning) 70%, var(--text)); }
 body.dash.mon #monEvents li.good .ev-text { color: color-mix(in srgb, var(--good, #46d39a) 70%, var(--text)); }
-body.dash.mon #monEvents .evlist li img { order: 2; width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+body.dash.mon #monEvents .evlist li > img { order: 2; width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
 body.dash.mon #monEvents .evopen { align-self: flex-start; margin: 3px 0 0; }
 @keyframes monEvIn { from { opacity: 0; transform: translateY(-8px); background: color-mix(in srgb, var(--accent) 18%, transparent); } to { opacity: 1; transform: none; } }
 body.dash.mon #monEvents li.ev-new { animation: monEvIn .5s cubic-bezier(.2,.8,.2,1), monEvGlow 2.5s ease-out; }
 @keyframes monEvGlow { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { body.dash.mon #monEvents :is(li.ev-new, .ev-pill::before) { animation: none; } }
+
+/* Events, richer timeline: icon badges on the rail, a category line, "x min ago", clip tiles, filters, activity strip */
+.mon-evbar { display: none; }
+body.dash.mon #monEvents .mon-evbar { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; }
+.mon-evact { padding: 8px 10px 4px; border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--border); }
+.mon-evbars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; height: 34px; align-items: end; }
+.mon-evbars > i { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--text-muted) 30%, transparent); transition: height .4s ease; }
+.mon-evbars > i.bad { background: var(--critical); box-shadow: 0 0 6px color-mix(in srgb, var(--critical) 60%, transparent); }
+.mon-evbars > i.warn { background: var(--warning); } .mon-evbars > i.good { background: var(--good, #46d39a); } .mon-evbars > i.info { background: var(--accent); }
+.mon-evaxis { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+.mon-evf { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.mon-evf > button {
+  flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 999px;
+  background: none; color: var(--text-muted); font: 600 11.5px/1.2 var(--font); cursor: pointer; transition: background .15s, color .15s;
+}
+.mon-evf > button > b { font-weight: 700; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.mon-evf > button:hover { color: var(--text); }
+.mon-evf > button.on { background: var(--accent); color: #0b0d14; } .mon-evf > button.on > b { background: rgba(0,0,0,.18); }
+body.dash.mon #monEvents .evlist[data-filter="bad"] > li:not(.bad),
+body.dash.mon #monEvents .evlist[data-filter="warn"] > li:not(.warn),
+body.dash.mon #monEvents .evlist[data-filter="clip"] > li:not(.has-clip) { display: none; }
+body.dash.mon #monEvents .evlist::before { left: 10px; }
+body.dash.mon #monEvents .evlist li { padding-left: 32px; align-items: flex-start; }
+body.dash.mon #monEvents .ev-dot {
+  display: grid; place-items: center; left: 0; top: 7px; width: 22px; height: 22px; color: #0b0d14;
+}
+body.dash.mon #monEvents .ev-dot > svg { width: 13px; height: 13px; }
+body.dash.mon #monEvents li.bad .ev-dot > svg { width: 14px; height: 14px; }
+body.dash.mon #monEvents .ev-meta { display: flex; align-items: baseline; gap: 6px; font-size: 10.5px; }
+body.dash.mon #monEvents .ev-cat { display: inline; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+body.dash.mon #monEvents li.bad .ev-cat { color: var(--critical); } body.dash.mon #monEvents li.warn .ev-cat { color: var(--warning); }
+body.dash.mon #monEvents li.good .ev-cat { color: var(--good, #46d39a); }
+body.dash.mon #monEvents .ev-meta > time { margin: 0 0 0 auto; flex: none; }
+body.dash.mon #monEvents .ev-ago { flex: none; }
+body.dash.mon #monEvents .ev-ago { display: inline; color: var(--text-muted); opacity: .75; white-space: nowrap; }
+body.dash.mon #monEvents .ev-ago:not(:empty)::before { content: '· '; }
+body.dash.mon #monEvents .ev-text { font-size: 12.5px; }
+body.dash.mon #monEvents li.has-clip > .ev-thumb, body.dash.mon #monEvents .ev-old { display: none; }
+body.dash.mon #monEvents .ev-clip {
+  display: block; position: relative; width: 100%; max-width: 260px; aspect-ratio: 16 / 9; margin-top: 6px; padding: 0; overflow: hidden; cursor: pointer;
+  border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); background: #000;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: transform .15s, box-shadow .15s;
+}
+body.dash.mon #monEvents .ev-clip > img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .85; border: 0; border-radius: 0; }
+body.dash.mon #monEvents .ev-clip-blank { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #15182a 0 10px, #1b1f35 10px 20px); }
+body.dash.mon #monEvents .ev-play {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  background: color-mix(in srgb, #000 45%, transparent); border: 2px solid rgba(255,255,255,.85); backdrop-filter: blur(2px);
+}
+body.dash.mon #monEvents .ev-play::after { content: ''; position: absolute; left: 15px; top: 11px; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+body.dash.mon #monEvents .ev-cliplabel {
+  position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; font: 700 10.5px/1.3 var(--font); letter-spacing: .04em;
+  color: #fff; background: rgba(0,0,0,.6);
+}
+body.dash.mon #monEvents .ev-clip:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,.45), 0 0 0 1px var(--accent); }
+body.dash.mon #monEvents .ev-clip:hover > img { opacity: 1; }
+/* each event is a small grid: category line across the top, text with the picture beside it, then the clip tile */
+body.dash.mon #monEvents .evlist li.ev { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: start; }
+body.dash.mon #monEvents .evlist li.ev > .ev-body { display: contents; }
+body.dash.mon #monEvents .evlist li.ev .ev-meta { grid-column: 1 / -1; }
+body.dash.mon #monEvents .evlist li.ev .ev-text { grid-column: 1; line-height: 1.35; }
+body.dash.mon #monEvents .evlist li.ev > .ev-thumb { grid-column: 2; grid-row: 2 / span 2; margin-top: 2px; }
+body.dash.mon #monEvents .evlist li.ev :is(.ev-clip, .evopen) { grid-column: 1 / -1; justify-self: start; }
 
 /* rank badge in Active alerts: worst first */
 .mon-rank {

@@ -147,8 +147,10 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   line ("No alerts · N OK") that you click to open or close.
 - **Animated Alerts column:** new alerts slide in and glow briefly, rows slide to their new place when the order
   changes, and red alerts pulse gently. Off when Windows animations are turned off.
-- **Events timeline** (Monitoring layout): a coloured dot per event on a timeline, the time above the text,
-  smaller pictures, and new events slide in at the top.
+- **Events column redesigned** (Monitoring layout): a 30-minute activity strip (one bar per minute, coloured by the
+  worst event), filter chips with counts (All · Alerts · Warnings · Clips), and a timeline with an icon per event,
+  a category line (e.g. NETWORK · ALERT), the time and "x min ago". Saved clips show as a large picture with a play
+  button: click it to open the clip. New events slide in at the top.
 
 ## 1.17.2: Active alerts in their own column
 

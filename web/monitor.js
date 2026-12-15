@@ -99,6 +99,7 @@ function monOn() {
   [document.querySelector('.card[data-sec="Signal path"]'), document.querySelector('.caption-card'), document.querySelector('.card[data-sec="Service"]')]
     .forEach(c => { if (c && c.parentElement !== sig) sig.appendChild(c); });
   const ev = document.querySelector('.card[data-sec="Events"]'); if (ev && ev.parentElement !== monBody(mon.el.events)) monBody(mon.el.events).appendChild(ev);
+  monEvBar();
   monRefold(); monTick(true);
 }
 
@@ -192,6 +193,50 @@ function monTick(force) {
   n(mon.el.sig, sigN ? `${sigN} issue${sigN > 1 ? 's' : ''}` : 'OK', sigSev.bad ? 'bad' : sigN ? 'warn' : 'good');
 }
 mon.base = new Map(); mon.seen = new Set();
+
+// ---------------------------------------------------------------- Events column extras (Monitoring layout only)
+// a 30-minute activity strip (one bar per minute, coloured by the worst event in it), filter chips with counts, and
+// "x min ago" next to each event's time
+const EVF = [['all', 'All'], ['bad', 'Alerts'], ['warn', 'Warnings'], ['clip', 'Clips']];
+mon.evf = 'all';
+function monEvBar() {
+  const card = document.querySelector('.card[data-sec="Events"]'), list = document.getElementById('evList');
+  if (!card || !list || document.getElementById('monEvBar')) return;
+  const bar = document.createElement('div'); bar.id = 'monEvBar'; bar.className = 'mon-evbar';
+  bar.innerHTML = `<div class="mon-evact" title="Events in the last 30 minutes, one bar per minute"><div class="mon-evbars">${'<i></i>'.repeat(30)}</div><div class="mon-evaxis"><span>30 min</span><span>now</span></div></div>
+    <div class="mon-evf" role="tablist">${EVF.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === mon.evf ? 'on' : ''}">${t}<b>0</b></button>`).join('')}</div>`;
+  list.before(bar);
+  bar.querySelector('.mon-evf').onclick = e => {
+    const b = e.target.closest('button[data-f]'); if (!b) return;
+    mon.evf = b.dataset.f; bar.querySelectorAll('.mon-evf button').forEach(x => x.classList.toggle('on', x === b));
+    list.dataset.filter = mon.evf;
+  };
+  list.dataset.filter = mon.evf;
+  monEvTick();
+}
+const agoText = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 10 ? 'now' : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ago`; };
+function monEvTick() {
+  if (!mon.on || typeof pro === 'undefined') return;
+  const now = Date.now(), evs = pro.events.slice(-100);
+  document.querySelectorAll('#monEvents .evlist time[data-t]').forEach(t => {
+    const a = t.nextElementSibling, txt = agoText(now - +t.dataset.t);
+    if (a && a.textContent !== txt) a.textContent = txt;
+  });
+  const bar = document.getElementById('monEvBar'); if (!bar) return;
+  const n = { all: evs.length, bad: 0, warn: 0, clip: 0 };
+  evs.forEach(e => { if (e.sev === 'bad') n.bad++; else if (e.sev === 'warn') n.warn++; if (e.clip || /\.ts$/i.test(e.file || '')) n.clip++; });
+  bar.querySelectorAll('.mon-evf button').forEach(b => { const v = String(n[b.dataset.f]); const el = b.querySelector('b'); if (el.textContent !== v) el.textContent = v; });
+  const mins = Array.from({ length: 30 }, () => ({ c: 0, s: '' })), rank = { bad: 3, warn: 2, good: 1, info: 1 };
+  pro.events.forEach(e => { const m = Math.floor((now - e.t) / 60000); if (m < 0 || m >= 30) return; const x = mins[29 - m]; x.c++; if ((rank[e.sev] || 0) > (rank[x.s] || 0)) x.s = e.sev; });
+  const max = Math.max(3, ...mins.map(x => x.c));
+  [...bar.querySelectorAll('.mon-evbars > i')].forEach((el, i) => {
+    const x = mins[i], h = x.c ? Math.max(18, Math.round(100 * x.c / max)) + '%' : '';
+    if (el.style.height !== h) el.style.height = h;
+    const cls = x.c ? x.s || 'info' : ''; if (el.className !== cls) el.className = cls;
+    el.title = x.c ? `${x.c} event${x.c > 1 ? 's' : ''}, ${29 - i} min ago` : '';
+  });
+}
+setInterval(monEvTick, 5000);
 setInterval(() => monTick(false), 1000);
 
 function monApply() {

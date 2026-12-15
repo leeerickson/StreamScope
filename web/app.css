@@ -459,7 +459,8 @@ body.light .scope-card { display: none; }
 .evlist li time { color: var(--text-muted); font-family: var(--mono); margin-right: 4px; }
 .evlist li.bad { color: #ff9b9b; } .evlist li.warn { color: #f6cf7a; } .evlist li.good { color: #8fdc8f; }
 .evlist .ev-empty { color: var(--text-muted); font-style: italic; }
-.evlist .ev-dot { display: none; }   /* shown by the Monitoring layout's timeline (monitor.css) */
+.evlist :is(.ev-dot, .ev-cat, .ev-ago, .ev-clip) { display: none; }   /* shown by the Monitoring layout's timeline (monitor.css) */
+.evlist .ev-meta > time { margin-right: 4px; }
 .evlist .evopen { margin-left: 6px; padding: 0 6px; }
 body.alarm .stage { box-shadow: 0 0 0 3px var(--critical); }
 .rule-pick { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 4px; }

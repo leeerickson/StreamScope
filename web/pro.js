@@ -861,17 +861,35 @@ function clipSaved(file) {
   if (ev) ev.clip = file; else addEvent('info', 'Clip saved', { file });
   renderEvents();
 }
+// icons and a category line for each event (shown by the Monitoring layout's Events timeline)
+const EV_ICON = {
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M8.2 2.8h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.2z"/><path d="M12 7.5v6"/><circle cx="12" cy="16.8" r=".7" fill="currentColor"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.2 22 20.5H2z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.6" r=".7" fill="currentColor"/></svg>',
+  good: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 11v6"/><circle cx="12" cy="7.2" r=".8" fill="currentColor"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
+};
+function evCategory(e, isClip) {
+  const r = e.rule && RULES.find(x => x.id === e.rule), cat = r && AF_CAT[r.cat];
+  const kind = isClip && e.sev === 'info' ? 'Clip' : { bad: 'Alert', warn: 'Warning', good: 'Cleared', info: 'Info' }[e.sev] || 'Event';
+  return cat ? `${cat} · ${kind}` : kind;
+}
 function renderEvents() {
   const ol = $('#evList'); if (!ol) return;
   if (!pro.events.length) { ol.innerHTML = '<li class="ev-empty">No events yet. Alerts, format changes and clips appear here.</li>'; return; }
   const prev = renderEvents.top; renderEvents.top = pro.events[pro.events.length - 1];   // events newer than the last render get .ev-new
   const fresh = e => prev && e.t > prev.t;
-  ol.innerHTML = pro.events.slice(-100).reverse().map((e, i) => `<li class="ev ${e.sev}${fresh(e) ? ' ev-new' : ''}"><span class="ev-dot"></span>
-      ${e.thumb ? `<img src="${e.thumb}" alt="">` : ''}
-      <div class="ev-body"><time>${e.t.toLocaleTimeString('en-GB')}</time> <span class="ev-text">${esc(e.text)}</span>
-      ${e.clip ? `<button class="btn ghost small evopen" data-path="${esc(e.clip)}">clip</button>` : ''}
-      ${e.file ? `<button class="btn ghost small evopen" data-path="${esc(e.file)}">open</button>` : ''}</div></li>`).join('');
-  ol.querySelectorAll('.evopen').forEach(b => b.onclick = () => send({ type: 'openPath', path: b.dataset.path }));
+  ol.innerHTML = pro.events.slice(-100).reverse().map((e, i) => {
+    const isClip = !!e.clip || /\.ts$/i.test(e.file || ''), clip = e.clip || (isClip ? e.file : null);
+    return `<li class="ev ${e.sev}${fresh(e) ? ' ev-new' : ''}${isClip ? ' has-clip' : ''}"><span class="ev-dot">${EV_ICON[isClip && e.sev === 'info' ? 'clip' : e.sev] || EV_ICON.info}</span>
+      ${e.thumb ? `<img class="ev-thumb" src="${e.thumb}" alt="">` : ''}
+      <div class="ev-body"><span class="ev-meta"><span class="ev-cat">${esc(evCategory(e, isClip))}</span><time data-t="${+e.t}" title="${e.t.toLocaleString()}">${e.t.toLocaleTimeString('en-GB')}</time><span class="ev-ago"></span></span> <span class="ev-text">${esc(e.text)}</span>
+      ${clip ? `<button class="ev-clip" data-path="${esc(clip)}" title="Open the clip (30 s before + 10 s after)">${e.thumb ? `<img src="${e.thumb}" alt="">` : '<span class="ev-clip-blank"></span>'}<span class="ev-play"></span><span class="ev-cliplabel">Clip · 40 s</span></button>` : ''}
+      ${e.clip ? `<button class="btn ghost small evopen ev-old" data-path="${esc(e.clip)}">clip</button>` : ''}
+      ${e.file ? `<button class="btn ghost small evopen${isClip ? ' ev-old' : ''}" data-path="${esc(e.file)}">open</button>` : ''}</div></li>`;
+  }).join('');
+  ol.querySelectorAll('.evopen, .ev-clip').forEach(b => b.onclick = () => send({ type: 'openPath', path: b.dataset.path }));
+  if (typeof monEvTick === 'function') monEvTick();
 }
 function renderActive() {
   const box = $('#evActive'); if (!box) return;
