@@ -14,7 +14,7 @@ namespace StreamScope;
 /// </summary>
 public sealed class QpProbe
 {
-    /// <summary>Turned on and off from the page (Options › Picture checks › PSNR estimate).</summary>
+    /// <summary>Turned on and off from the page (Options › Performance › PSNR estimate).</summary>
     public static volatile bool Enabled;
 
     /// <summary>Set when this probe can't see the original video (e.g. the app re-encodes it for playback).</summary>
@@ -132,20 +132,33 @@ public sealed class QpProbe
     internal Action<Pic> PicAdded;   // tests
 
     /// <summary>
-    /// Expected PSNR (dB, luma, 8-bit scale) for pictures coded at this QP (H.264/HEVC scale). Fitted against FFmpeg's
-    /// measured PSNR for 115 encodes (x264, x265 and FFmpeg's MPEG-2 encoder at fixed QP, CRF and bitrate targets, five
-    /// kinds of content): H.264 RMSE 4.6 dB, HEVC 3.0 dB, MPEG-2 3.6 dB on that deliberately mixed set, mostly from the
-    /// content (the estimate runs low for computer graphics and high for grain and fine text). The H.264 line also matches published
-    /// reference-encoder results (QP 22 ≈ 41 dB … QP 37 ≈ 32 dB). The P-picture QP is used: encoders often code B-pictures
-    /// with a low slice QP and raise it block by block, so their slice QP understates their real quantiser.
-    /// QP means the same thing at every bit depth.
+    /// Expected PSNR (dB, luma, 8-bit scale) for pictures coded at this QP (H.264/HEVC scale).
+    /// H.264: fitted against FFmpeg's measured PSNR for 115 encodes (x264 at fixed QP, CRF and bitrate targets, five kinds
+    /// of content), RMSE 4.6 dB on that deliberately mixed set, mostly from the content (the estimate runs low for computer
+    /// graphics and high for grain and fine text). It also matches published reference-encoder results (QP 22 ≈ 41 dB …
+    /// QP 37 ≈ 32 dB).
+    /// HEVC and MPEG-2: the H.264 line moved by how much lower each codec measures at the same QP on the same clips
+    /// (tools/psnr-calibrate.sh: x265 median 1.5 dB lower, FFmpeg's MPEG-2 encoder 3.1 dB lower after Mpeg2ToQp). An
+    /// earlier separate fit per codec put HEVC about 2 dB above H.264, the wrong way round. Rerun the script on real
+    /// clips to refine these.
+    /// The P-picture QP is used: encoders often code B-pictures with a low slice QP and raise it block by block, so their
+    /// slice QP understates their real quantiser.
+    /// QP is relative to the sample range (QpBdOffset), so it means roughly the same at every bit depth, but the lines were
+    /// only calibrated on 8-bit SDR; the page says so for 10-bit and HDR streams.
     /// </summary>
     internal static double EstimatePsnr(string codec, double qp) => Math.Clamp(codec switch
     {
-        "HEVC" => 58.0 - 0.65 * qp,
-        "MPEG-2" => 59.6 - 0.78 * qp,
+        "HEVC" => 52.8 - 0.595 * qp,
+        "MPEG-2" => 51.2 - 0.595 * qp,
         _ => 54.3 - 0.595 * qp
     }, 15, 60);
+
+    /// <summary>Typical error of the estimate (dB), shown as ± in the page.</summary>
+    internal const double TypicalErrorDb = 4;
+
+    // picture height and bit depth from the newest sequence header, for the page's caveats
+    private int _height, _bitDepth = 8;
+    private void SetFormat(int height, int bitDepth) { if (height > 0) _height = height; if (bitDepth >= 8) _bitDepth = bitDepth; }
 
     /// <summary>MPEG-2 quantiser_scale (1–112) as the H.264-style QP with roughly the same step size.</summary>
     internal static double Mpeg2ToQp(double q) => 6 * Math.Log2(Math.Max(1, q) / 0.625);
@@ -188,7 +201,8 @@ public sealed class QpProbe
             return new
             {
                 codec = _codec, frames = _total, n,
-                psnr = Math.Round(est, 1), psnrMin = Math.Round(minPsnr, 1),
+                psnr = Math.Round(est, 1), psnrMin = Math.Round(minPsnr, 1), err = TypicalErrorDb,
+                height = _height > 0 ? _height : (int?)null, bitDepth = _bitDepth,
                 qp = R(qs, n), qpI = R(qi, ni), qpP = R(qpp, np), qpB = R(qb, nb),
                 scale = _codec == "MPEG-2" ? "quantiser" : "QP"
             };
@@ -291,7 +305,7 @@ public sealed class QpProbe
     // ------------------------------------------------------------------ H.264
     private sealed class H264 : EsParser
     {
-        private sealed class Sps { public bool SepColour, FrameMbsOnly, DeltaPocZero; public int ChromaArray = 1, Log2Frame, PocType, Log2Poc; }
+        private sealed class Sps { public bool SepColour, FrameMbsOnly, DeltaPocZero; public int ChromaArray = 1, Log2Frame, PocType, Log2Poc, BitDepth = 8; }
         private sealed class Pps { public int Sps, InitQp, L0, L1, WBiIdc; public bool Cabac, BottomPoc, WPred, Redundant, Fmo; }
         private readonly Sps[] _sps = new Sps[32];
         private readonly Pps[] _pps = new Pps[256];
@@ -325,7 +339,7 @@ public sealed class QpProbe
                 int cf = (int)b.Ue();
                 if (cf == 3) s.SepColour = b.F();
                 s.ChromaArray = s.SepColour ? 0 : cf;
-                b.Ue(); b.Ue(); b.Skip(1);
+                s.BitDepth = (int)b.Ue() + 8; b.Ue(); b.Skip(1);
                 if (b.F())
                     for (int i = 0; i < (cf != 3 ? 8 : 12); i++)
                         if (b.F())
@@ -342,9 +356,9 @@ public sealed class QpProbe
                 s.DeltaPocZero = b.F(); b.Se(); b.Se();
                 uint c = b.Ue(); for (uint i = 0; i < c && i < 256; i++) b.Se();
             }
-            b.Ue(); b.Skip(1); b.Ue(); b.Ue();
+            b.Ue(); b.Skip(1); b.Ue(); int hMap = (int)b.Ue() + 1;
             s.FrameMbsOnly = b.F();
-            if (b.Ok) _sps[id] = s;
+            if (b.Ok) { _sps[id] = s; Owner.SetFormat(hMap * 16 * (s.FrameMbsOnly ? 1 : 2), s.BitDepth); }
         }
 
         private void ParsePps(Bits b)
@@ -510,8 +524,9 @@ public sealed class QpProbe
             int cf = (int)b.Ue(); if (cf == 3) s.SepColour = b.F();
             s.ChromaArray = s.SepColour ? 0 : cf;
             int w = (int)b.Ue(), h = (int)b.Ue();
-            if (b.F()) { b.Ue(); b.Ue(); b.Ue(); b.Ue(); }
-            b.Ue(); b.Ue();
+            int cropH = 0;
+            if (b.F()) { b.Ue(); b.Ue(); cropH = (int)(b.Ue() + b.Ue()) * (cf == 1 ? 2 : 1); }
+            int depth = (int)b.Ue() + 8; b.Ue();
             s.Log2Poc = (int)b.Ue() + 4;
             bool subInfo = b.F();
             for (int i = subInfo ? 0 : maxSub; i <= maxSub; i++) { b.Ue(); b.Ue(); b.Ue(); }
@@ -533,7 +548,7 @@ public sealed class QpProbe
             s.Tmvp = b.F();
             int ctb = 1 << (minCb + diffCb);
             s.PicCtbs = ((w + ctb - 1) / ctb) * ((h + ctb - 1) / ctb);
-            if (b.Ok) _sps[id] = s;
+            if (b.Ok) { _sps[id] = s; Owner.SetFormat(h - cropH, depth); }
         }
 
         private void ParsePps(Bits b)
@@ -662,7 +677,11 @@ public sealed class QpProbe
                 if (qc == 0) return;
                 PicSlice(_qNonLinear ? NonLinear[qc] : 2 * qc, _type, fullLen);
             }
-            else if (code == 0xB3 || code == 0xB8) PicEnd();
+            else if (code == 0xB3 || code == 0xB8)
+            {
+                PicEnd();
+                if (code == 0xB3 && len >= 4) Owner.SetFormat(((d[2] & 0x0F) << 8) | d[3], 8);   // sequence header: vertical_size
+            }
         }
     }
 }

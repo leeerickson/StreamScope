@@ -3,8 +3,10 @@
 // Live PSNR estimate (Options › Performance › PSNR estimate). The app reads the quantiser (QP) the encoder chose for
 // each picture from the stream's own headers (QpProbe.cs) and turns it into an expected PSNR in dB. Without the
 // original we can't measure PSNR; this is a calibrated expectation, good for following a feed over time.
-// Where the QP can't be read (VLC engine, browser-only playback, codecs other than H.264 / HEVC / MPEG-2) a much
-// rougher figure from the picture checks is shown instead, labelled as such.
+// Where the QP can't be read (VLC engine, browser-only playback, codecs other than H.264 / HEVC / MPEG-2) it shows n/a:
+// the Picture quality row is the no-reference figure there. It is shown with its typical error (±4 dB) and only three
+// words, because finer bands would be narrower than the error. Calibrated on 8-bit SDR at the coded resolution, so the
+// row says when a stream is 10-bit, HDR or below HD.
 // ============================================================================================================
 
 const PSNR = { win: [], low: 0, last: null };
@@ -51,52 +53,57 @@ function psnrShow() {
   const c = document.getElementById('chPsnr'); if (c) c.hidden = !on;
 }
 
-/** Rough PSNR-like figure from the picture checks when no QP is available. Only a pointer; labelled "rough". */
-function psnrFromPicture() {
-  const qs = typeof qPicScore === 'function' ? qPicScore() : null;
-  if (!qs || qs.v == null) return null;
-  return 26 + qs.v * 0.16;   // 0 → 26 dB, 100 → 42 dB: the span typical broadcast feeds cover
-}
-
 /** "QP 28.6 (I 24 · P 28 · B 30.2) · H.264" for the Encoder QP row. */
 function psnrQpText(q) {
   const parts = [q.qpI != null ? `I ${q.qpI}` : '', q.qpP != null ? `P ${q.qpP}` : '', q.qpB != null ? `B ${q.qpB}` : ''].filter(Boolean).join(' · ');
   return `${q.scale === 'quantiser' ? 'quantiser' : 'QP'} ${q.qp}${parts ? ` (${parts})` : ''} · ${q.codec}`;
 }
 
-function psnrVerdict(v) { return v == null ? '' : v >= 38 ? 'good' : v >= pro.cfg.psnrMin ? 'warn' : 'bad'; }
-function psnrWord(v) { return v >= 42 ? 'excellent' : v >= 38 ? 'good' : v >= 33 ? 'fair' : v >= 28 ? 'visible artefacts' : 'poor'; }
+function psnrVerdict(v) { return v == null ? '' : v >= 40 ? 'good' : v >= pro.cfg.psnrMin ? 'warn' : 'bad'; }
+// three wide bands: with a typical error of ±4 dB, finer words would often be a band off
+function psnrWord(v) { return v >= 40 ? 'good' : v >= 32 ? 'fair' : 'low'; }
+
+/** HDR transfer (PQ / HLG) from the stream or the playlist, or null for SDR / unknown. */
+function psnrHdr(s) {
+  const t = s && s.ffInfo && s.ffInfo.colorTransfer;
+  if (t) return /2084/.test(t) ? 'PQ' : /b67|hlg/i.test(t) ? 'HLG' : null;
+  const d = typeof Q === 'object' && Q.d && Q.d.hdrDeclared;
+  return d === 'PQ' || d === 'HLG' ? d : null;
+}
 
 function psnrTick(s) {
   const on = !!pro.cfg.psnr && !!st.mode && !st.userStopped;
   const q = on && s ? s.qp : null;
-  let est = null, low = null, rough = false, text = '—', tip = '';
+  let est = null, low = null, text = '—', tip = '', alertable = false, verdict = '';
   if (on) {
     if (q && q.psnr != null) {
       est = q.psnr; low = q.psnrMin;
-      text = `${est.toFixed(1)} dB · ${psnrWord(est)}`;
+      const err = q.err || 4, hdr = psnrHdr(s), deep = q.bitDepth > 8, small = q.height && q.height < 1000;
+      const notes = [];
+      if (hdr) notes.push(`${hdr} HDR: not calibrated`); else if (deep) notes.push(`${q.bitDepth}-bit: not calibrated`);
+      if (small) notes.push(`at ${q.height}p`);
+      text = `${est.toFixed(1)} dB ±${err} · ${psnrWord(est)}${notes.length ? ' · ' + notes.join(' · ') : ''}`;
+      // HDR (PQ / HLG) PSNR isn't comparable with SDR figures: no colour or alert, just the trend
+      alertable = !hdr; verdict = hdr ? '' : psnrVerdict(est);
       tip = `Expected PSNR from the quantiser the encoder chose for each picture (${q.codec}), from the P pictures of the last 2 s; lowest single picture ${low.toFixed(1)} dB. ` +
-        'Without the original this is an estimate from typical content: in testing it was within about 3–5 dB of measured PSNR, too low for simple graphics and too high for grainy or very detailed pictures. Best for following one feed over time.';
+        `Without the original this is an estimate from typical content, typically within ±${err} dB of measured PSNR: too low for simple graphics and too high for grainy or very detailed pictures. Best for following one feed over time.` +
+        (small ? ` PSNR is measured at the coded size (${q.height} lines): on a large screen the upscaled picture looks softer than this figure suggests.` : '') +
+        (hdr ? ` This stream is ${hdr} HDR; the estimate was calibrated on SDR, and PSNR on HDR video isn't comparable with SDR figures, so it raises no alert.`
+          : deep ? ` This stream is ${q.bitDepth}-bit; the estimate was calibrated on 8-bit encodes, so treat the level as approximate.` : '');
     } else {
       const why = q && q.unavailable === 'converted' ? 'the app re-encodes this video for playback, so the stream\'s own QP isn\'t visible'
         : q && q.unavailable === 'unsupported' ? `${q.codec} doesn't expose a QP the app can read`
         : st.mode === 'vlc' ? 'not with the VLC engine' : st.mode === 'whep' ? 'not with WebRTC'
         : !s || !s.qp ? 'the app sees the transport stream only with the FFmpeg engine (desktop) or HLS/SRT (phone)' : 'waiting for video';
-      const r = psnrFromPicture();
-      if (r != null) {
-        est = r; rough = true;
-        text = `≈${r.toFixed(0)} dB (rough, from the picture)`;
-        tip = `No encoder QP here: ${why}. This rough figure comes from the picture checks (blockiness, sharpness, noise) and can be off by 5 dB or more.`;
-      } else { text = q && q.frames != null && q.psnr == null ? 'waiting for pictures…' : `n/a (${why})`; tip = 'PSNR estimate: ' + why; }
+      text = q && q.frames != null && q.psnr == null ? 'waiting for pictures…' : `n/a (${why})`;
+      tip = `PSNR estimate: ${why}. See Picture quality (est.) for the picture-based score.`;
     }
   }
-  if (on) {
-    setRow('PSNR (est.)', text, rough ? '' : psnrVerdict(est), tip);
-  }
-  if (charts.psnr) charts.psnr.push([on && !rough ? est : null, on && !rough ? low : null]);
-  // alert state: below the threshold for 10 s in a row (QP-based estimates only)
-  PSNR.low = on && !rough && est != null && est < pro.cfg.psnrMin ? PSNR.low + 1 : 0;
-  PSNR.last = on && !rough ? est : null;
+  if (on) setRow('PSNR (est.)', text, verdict, tip);
+  if (charts.psnr) charts.psnr.push([on ? est : null, on ? low : null]);
+  // alert state: below the threshold for 10 s in a row (QP-based SDR estimates only)
+  PSNR.low = on && alertable && est != null && est < pro.cfg.psnrMin ? PSNR.low + 1 : 0;
+  PSNR.last = on ? est : null;
 }
 
 // once a second with the other quality stats
@@ -106,5 +113,5 @@ if (typeof qIngest === 'function') {
 }
 
 RULES.push({ id: 'psnr', cat: 'quality', sev: 'warn', onset: 0,
-  text: () => `PSNR estimate low: ${PSNR.last != null ? PSNR.last.toFixed(1) : '?'} dB (below ${pro.cfg.psnrMin} dB for 10 s)`,
+  text: () => `PSNR estimate low: ${PSNR.last != null ? PSNR.last.toFixed(1) : '?'} dB ±4 (below ${pro.cfg.psnrMin} dB for 10 s)`,
   test: () => !!pro.cfg.psnr && PSNR.low >= 10 });

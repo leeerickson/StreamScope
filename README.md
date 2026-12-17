@@ -138,6 +138,18 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.9: PSNR estimate corrections
+
+- **HEVC and MPEG-2 lines corrected:** at the same QP, x265 measures about 1.5 dB below x264 and FFmpeg's MPEG-2
+  encoder about 3 dB below, but the estimate had HEVC about 2 dB above. `tools/psnr-calibrate.sh` measures this and
+  refits the lines from your own clips.
+- **Shown with its error:** the PSNR row reads like `36.4 dB ±4 · fair`, with three words (good from 40 dB, fair
+  from 32 dB, low) because finer bands were narrower than the error. The rough dB figure taken from the picture
+  score is gone; without a QP the row shows n/a.
+- **Caveats:** the row notes streams below HD (`at 720p`), 10-bit streams and HDR streams, which the estimate wasn't
+  calibrated for; HDR gets no colour or alert.
+- **Guide:** new PSNR (est.) entry; the Encoder QP row covers the slice-header QP.
+
 ## 1.17.8: Loudness meter test, 7.1 weighting fix, UI fixes
 
 - **Loudness meter test:** `tools/loudness-test.js` feeds EBU Tech 3341 and 3342 style signals through the page's
