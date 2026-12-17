@@ -56,7 +56,7 @@ public sealed class MainForm : Form
     public MainForm(string startUrl)
     {
         _startUrl = startUrl;
-        Text = "StreamScope " + Application.ProductVersion.Split('+')[0];
+        Text = "SI StreamScope " + Application.ProductVersion.Split('+')[0];
         Width = 1440; Height = 880;
         MinimumSize = new Size(820, 540);
         StartPosition = FormStartPosition.CenterScreen;
@@ -1257,7 +1257,7 @@ public sealed class MainForm : Form
     private void EnsureTray()
     {
         if (_tray != null) { _tray.Visible = true; return; }
-        _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "StreamScope", Visible = true };
+        _tray = new NotifyIcon { Icon = Program.AppIcon ?? SystemIcons.Application, Text = "SI StreamScope", Visible = true };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Show StreamScope", null, (_, _) => ShowFromTray());
         menu.Items.Add(new ToolStripSeparator());
@@ -1276,7 +1276,7 @@ public sealed class MainForm : Form
     {
         EnsureTray();
         Hide();
-        _tray.Text = "StreamScope (running)";
+        _tray.Text = "SI StreamScope (running)";
         if (why != null) _tray.ShowBalloonTip(3000, "StreamScope is still running", why, ToolTipIcon.Info);
     }
     protected override void OnResize(EventArgs e)

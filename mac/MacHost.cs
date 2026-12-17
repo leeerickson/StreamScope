@@ -43,7 +43,7 @@ public sealed class MacHost
         string webDir = ExtractWebAssets();
         _server = new WebServer(webDir);
         _win = new PhotinoWindow()
-            .SetTitle("StreamScope " + AppVersion)
+            .SetTitle("SI StreamScope " + AppVersion)
             .SetUseOsDefaultSize(false)
             .SetSize(1440, 880)
             .SetMinSize(820, 540)
