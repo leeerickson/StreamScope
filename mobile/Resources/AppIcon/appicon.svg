@@ -3,10 +3,8 @@
     <linearGradient id="streamscopeSgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
     <linearGradient id="streamscopeSbevel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
     <linearGradient id="streamscopeSstreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38c6ff" stop-opacity="0"/><stop offset="1" stop-color="#38c6ff" stop-opacity="1"/></linearGradient>
-    <filter id="streamscopeSblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
   </defs>
   <g transform="rotate(0 128.0 128.0)">
-    <rect x="8" y="20.0" width="240" height="240" rx="56" fill="#000" opacity=".35" filter="url(#streamscopeSblur)"/>
     <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#streamscopeSbg)"/>
     <rect x="10" y="10" width="236" height="115.19999999999999" rx="44.800000000000004" fill="url(#streamscopeSgloss)"/>
     <rect x="9" y="9" width="238" height="238" rx="56" fill="none" stroke="url(#streamscopeSbevel)" stroke-width="2"/>
