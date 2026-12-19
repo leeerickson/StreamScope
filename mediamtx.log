@@ -1,0 +1,10 @@
+2026/12/19 03:28:25 INF MediaMTX v1.9.3
+2026/12/19 03:28:25 INF configuration loaded from /home/runner/work/StreamScope/StreamScope/mediamtx.yml
+2026/12/19 03:28:25 INF [RTSP] listener opened on :8554 (TCP), :8000 (UDP/RTP), :8001 (UDP/RTCP)
+2026/12/19 03:28:25 INF [RTMP] listener opened on :1935
+2026/12/19 03:28:25 INF [HLS] listener opened on :8888
+2026/12/19 03:28:25 INF [WebRTC] listener opened on :8889 (HTTP), :8189 (ICE/UDP)
+2026/12/19 03:28:25 INF [SRT] listener opened on :8890 (UDP)
+2026/12/19 03:28:28 INF [RTSP] [conn 127.0.0.1:45660] opened
+2026/12/19 03:28:28 INF [RTSP] [session 72f6ad19] created by 127.0.0.1:45660
+2026/12/19 03:28:28 INF [RTSP] [session 72f6ad19] is publishing to path 'live', 2 tracks (H264, MPEG-4 Audio)
