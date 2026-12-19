@@ -1,18 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4b9bf2"/><stop offset="1" stop-color="#1b5fb8"/>
-    </linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
-  <!-- scope ring -->
-  <circle cx="128" cy="120" r="76" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="14"/>
-  <path d="M128 44 A76 76 0 0 1 199 147" fill="none" stroke="#9ff0b0" stroke-width="14" stroke-linecap="round"/>
-  <!-- play triangle -->
-  <path d="M106 82 L170 120 L106 158 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
-  <!-- signal bars -->
-  <rect x="62" y="206" width="22" height="20" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="96" y="194" width="22" height="32" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="130" y="182" width="22" height="44" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="164" y="170" width="22" height="56" rx="5" fill="#9ff0b0"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs>
+    <linearGradient id="streamscopeFbg" gradientUnits="userSpaceOnUse" x1="77.99999999999997" y1="53.0" x2="246.0" y2="143.0"><stop offset="0" stop-color="#38c6ff"/><stop offset="1" stop-color="#3a6bff"/></linearGradient>
+    <linearGradient id="streamscopeFgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+    <linearGradient id="streamscopeFbevel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="streamscopeFstreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38c6ff" stop-opacity="0"/><stop offset="1" stop-color="#38c6ff" stop-opacity="1"/></linearGradient>
+    <filter id="streamscopeFblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs><rect x="36.6" y="76.6" width="75.0" height="12.8" rx="6.4" fill="url(#streamscopeFstreak)" opacity="0.95"/><rect x="14.0" y="111.5" width="97.6" height="15.0" rx="7.5" fill="url(#streamscopeFstreak)" opacity="1"/><rect x="27.6" y="148.6" width="84.0" height="12.8" rx="6.4" fill="url(#streamscopeFstreak)" opacity="0.9"/><rect x="57.6" y="179.8" width="54.0" height="10.5" rx="5.3" fill="url(#streamscopeFstreak)" opacity="0.7"/><circle cx="41.0" cy="188.0" r="6.8" fill="#38c6ff" opacity=".8"/>
+  <g transform="rotate(-3.5 162.0 128.0)">
+    <rect x="77.99999999999997" y="60.5" width="168.00000000000003" height="150" rx="39.0" fill="#000" opacity=".35" filter="url(#streamscopeFblur)"/>
+    <rect x="77.99999999999997" y="53.0" width="168.00000000000003" height="150" rx="39.0" fill="url(#streamscopeFbg)"/>
+    <rect x="79.99999999999997" y="55.0" width="164.00000000000003" height="72.0" rx="31.200000000000003" fill="url(#streamscopeFgloss)"/>
+    <rect x="78.99999999999997" y="54.0" width="166.00000000000003" height="148" rx="39.0" fill="none" stroke="url(#streamscopeFbevel)" stroke-width="2"/>
+    <circle cx="109.49999999999997" cy="83.0" r="10.500000000000002" fill="#9be2ff" opacity=".95"/>
+    <g transform="translate(169.54 132.5) scale(1.05)" opacity=".28"><circle r="38" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" stroke-opacity=".38"/><path d="M0 -38 A38 38 0 0 1 35.7 13" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M-12 -21 L21 0 L-12 21 Z" fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round"/></g>
+    <g transform="translate(167.04 129.0) scale(1.05)"><circle r="38" stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" stroke-opacity=".38"/><path d="M0 -38 A38 38 0 0 1 35.7 13" stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M-12 -21 L21 0 L-12 21 Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></g>
+  </g></svg>
