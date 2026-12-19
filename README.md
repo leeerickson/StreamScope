@@ -152,6 +152,13 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
+## 1.17.10: installers
+
+- **Windows installer:** `StreamScope-Setup.exe` installs StreamScope for your user account (no admin prompt), with a
+  Start menu entry, an optional desktop shortcut and an uninstaller in Settings → Apps. In-app updates keep working.
+  The single-file `StreamScope.exe` is still published for portable use.
+- **Mac disk images:** a drag-to-Applications `.dmg` for Apple Silicon and for Intel, signed and notarized, next to the zips.
+
 ## 1.17.9: PSNR estimate corrections
 
 - **HEVC and MPEG-2 lines corrected:** at the same QP, x265 measures about 1.5 dB below x264 and FFmpeg's MPEG-2
