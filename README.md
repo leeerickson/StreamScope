@@ -12,9 +12,23 @@ StreamScope is a standalone Windows player with two playback engines:
 The engine is chosen automatically from the URL. The menu next to the URL can force Auto, VLC or Browser.
 In Auto, if the browser engine can't play an HLS stream, StreamScope falls back to VLC. It shows live statistics on stream quality and bandwidth quality.
 
+## Installing it
+
+Two downloads on the [releases page](https://github.com/leeerickson/StreamScope/releases), the same app either way:
+
+- **`StreamScope-Setup.exe`** (installer): run it and click through. It installs for your user account only, so it
+  doesn't ask for administrator rights (choose *Install for all users* in its first dialog to put it in Program Files).
+  It adds a Start menu entry, an optional desktop shortcut and an entry in **Settings → Apps** to uninstall it. In-app
+  updates keep working. Uninstalling removes the app and its unpacked engines; your settings, logs and recordings stay.
+  For a silent install (IT deployment): `StreamScope-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES` (add `/ALLUSERS` for
+  every user; needs admin).
+- **`StreamScope.exe`** (portable): a single file with nothing to install, described below.
+
+On a Mac, open the `.dmg` for your Mac (Apple Silicon or Intel) and drag StreamScope to Applications.
+
 ## Running it
 
-1. Copy `StreamScope.exe` anywhere and double-click it. It's a single file with nothing to install. The .NET runtime,
+1. Copy `StreamScope.exe` anywhere and double-click it (or install it with `StreamScope-Setup.exe`, above). It's a single file with nothing to install. The .NET runtime,
    the UI, hls.js and the VLC engine are all inside it.
 2. On the **first launch only**, a small "Preparing video engine" window shows for a few seconds. This is VLC's plugins
    being unpacked to `%LOCALAPPDATA%\StreamScope\libvlc`. VLC loads plugins from disk, so they can't run from
@@ -26,7 +40,7 @@ You can also pass a URL on the command line: `StreamScope.exe rtsp://192.168.1.1
 Requires Windows 10 or 11, 64-bit, with the Microsoft Edge WebView2 Runtime. Current Windows 10 and 11 already include it; if it's missing, StreamScope tells you where to get it.
 Windows SmartScreen may warn on first run because the exe isn't code-signed. Click *More info → Run anyway*.
 
-To remove StreamScope completely, delete the exe and the folder `%LOCALAPPDATA%\StreamScope`. Settings are in `%APPDATA%\StreamScope`.
+To remove StreamScope completely, delete the exe (or uninstall it in **Settings → Apps** if you used the installer) and the folder `%LOCALAPPDATA%\StreamScope`. Settings are in `%APPDATA%\StreamScope`.
 
 ### Supported inputs (anything VLC can open)
 
