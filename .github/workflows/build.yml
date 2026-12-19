@@ -94,6 +94,70 @@ jobs:
           "Status: $($s.Status)  Signer: $($s.SignerCertificate.Subject)  Issuer: $($s.SignerCertificate.Issuer)"
           if ($s.Status -ne 'Valid') { throw "StreamScope.exe is not validly signed" }
 
+      # Windows installer (StreamScope-Setup.exe, Inno Setup): wraps the signed StreamScope.exe with Start menu and
+      # desktop shortcuts, an Apps & features entry and an uninstaller. Per-user by default, so no admin prompt.
+      - name: Build the installer (StreamScope-Setup.exe)
+        shell: pwsh
+        run: |
+          $ver = ([xml](Get-Content StreamScope.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup (ISCC.exe) not found" }
+          & $iscc /Qp "/DAppVersion=$ver" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" installer\StreamScope.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          Get-Item dist\StreamScope-Setup.exe | Format-List Name, Length
+
+      - name: Sign StreamScope-Setup.exe (Azure Artifact Signing)
+        if: ${{ env.AZURE_CLIENT_ID != '' && github.event_name != 'pull_request' }}
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ env.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\StreamScope-Setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: SI StreamScope Setup
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+
+      - name: Check the installer's signature
+        if: ${{ env.AZURE_CLIENT_ID != '' && github.event_name != 'pull_request' }}
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature dist\StreamScope-Setup.exe
+          "Status: $($s.Status)  Signer: $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw "StreamScope-Setup.exe is not validly signed" }
+
+      - name: Test the installer (silent install, check, silent uninstall)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\StreamScope'
+          $p = Start-Process dist\StreamScope-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=desktopicon','/LOG=install.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "install exit code $($p.ExitCode)" }
+          $exe = Join-Path $dir 'StreamScope.exe'
+          if (-not (Test-Path $exe)) { throw "StreamScope.exe not installed to $dir" }
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash publish\StreamScope.exe).Hash) { throw "installed exe differs from the published one" }
+          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'SI StreamScope.lnk'
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut missing" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'SI StreamScope.lnk'))) { throw "desktop shortcut missing" }
+          $key = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Where-Object { $_.PSChildName -like '{6F1C2B8E-5A3D-4E7B-9C21-7D4E8A0F3B15}*' }
+          if (-not $key) { throw "no Apps & features entry" }
+          "installed: $((Get-ItemProperty $key.PSPath).DisplayName) $((Get-ItemProperty $key.PSPath).DisplayVersion)"
+          $p = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          # unins000.exe hands over to a copy of itself in %TEMP% and returns at once: wait for the files to go
+          for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
+          if (Test-Path $exe) { throw "StreamScope.exe still there after uninstall" }
+          if (Test-Path $lnk) { throw "Start menu shortcut still there after uninstall" }
+          "install and uninstall OK"
+
       # Fallback while Azure isn't configured: the self-signed StreamScope certificate (repository secrets
       # SIGNING_PFX_BASE64 and SIGNING_PFX_PASSWORD). Not publicly trusted.
       - name: Sign StreamScope.exe (self-signed certificate)
@@ -116,11 +180,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $sha = (Get-FileHash publish\StreamScope.exe -Algorithm SHA256).Hash
-          $notes = "StreamScope $($env:GITHUB_REF_NAME)`n`nSHA-256 (StreamScope.exe): $sha`n`nSee README.md for what's new."
+          $setupSha = (Get-FileHash dist\StreamScope-Setup.exe -Algorithm SHA256).Hash
+          $notes = "StreamScope $($env:GITHUB_REF_NAME)`n`nWindows: StreamScope-Setup.exe installs it (Start menu, uninstaller); StreamScope.exe is the same app as a single portable file.`n`nSHA-256 (StreamScope.exe): $sha`nSHA-256 (StreamScope-Setup.exe): $setupSha`n`nSee README.md for what's new."
           # a release made on github.com (Releases → Draft a new release) already exists: attach the signed files to it
           gh release view $env:GITHUB_REF_NAME *> $null
-          if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip --clobber }
-          else { gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip --title "StreamScope $($env:GITHUB_REF_NAME)" --notes $notes }
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip dist\StreamScope-Setup.exe --clobber }
+          else { gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip dist\StreamScope-Setup.exe --title "StreamScope $($env:GITHUB_REF_NAME)" --notes $notes }
 
       - uses: actions/upload-artifact@v5
         continue-on-error: true   # a full Actions storage quota must not fail an otherwise good (signed) build
@@ -130,6 +195,7 @@ jobs:
           path: |
             publish/StreamScope.exe
             publish/StreamScope-ui.zip
+            dist/StreamScope-Setup.exe
             README.md
 
   # macOS: StreamScope.app for Apple Silicon and Intel, ad-hoc signed (not notarized), plus a launch smoke test.
@@ -189,6 +255,13 @@ jobs:
           tools/make-mac-app.sh osx-arm64 "$(ls ff_macosx_11_0_arm64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
           tools/make-mac-app.sh osx-x64 "$(ls ff_macosx_10_9_x86_64/x/imageio_ffmpeg/binaries/ffmpeg-macos-*)" dist
 
+      - name: Make disk images (.dmg, drag StreamScope to Applications)
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: tools/make-mac-dmg.sh dist
+
       - name: Smoke test (launch the Apple Silicon app for 20 s)
         run: |
           mkdir -p smoke && unzip -q dist/*Apple-Silicon.zip -d smoke
@@ -207,7 +280,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
-          gh release upload "$GITHUB_REF_NAME" dist/*mac*.zip --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload "$GITHUB_REF_NAME" dist/*mac*.zip dist/*mac*.dmg --clobber -R "$GITHUB_REPOSITORY"
 
       - name: Remove the temporary keychain
         if: ${{ always() && env.HAS_MAC_CERT == 'true' }}
@@ -220,6 +293,7 @@ jobs:
           retention-days: 3   # each build is ~250 MB; keep the artifact storage from filling up
           path: |
             dist/*mac*.zip
+            dist/*mac*.dmg
             smoke/*.log
 
   # StreamScope Mobile for Android (mobile/): .NET MAUI + LibVLC. Signed with the release keystore when the
