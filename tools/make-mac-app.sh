@@ -30,8 +30,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>StreamScope</string>
-  <key>CFBundleDisplayName</key><string>StreamScope</string>
+  <key>CFBundleName</key><string>SI StreamScope</string>
+  <key>CFBundleDisplayName</key><string>SI StreamScope</string>
   <key>CFBundleIdentifier</key><string>com.streamscope.app</string>
   <key>CFBundleExecutable</key><string>StreamScope</string>
   <key>CFBundleIconFile</key><string>StreamScope</string>

@@ -14,7 +14,7 @@
     <Version>1.17.10</Version>
     <FileVersion>1.17.10.0</FileVersion>
     <AssemblyVersion>1.17.10.0</AssemblyVersion>
-    <Product>StreamScope</Product>
+    <Product>SI StreamScope</Product>
     <Company>StreamScope</Company>
     <Copyright>Copyright © 2026 StreamScope</Copyright>
     <SelfContained>true</SelfContained>

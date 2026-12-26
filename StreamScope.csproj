@@ -11,8 +11,8 @@
     <Version>1.17.10</Version>
     <FileVersion>1.17.10.0</FileVersion>
     <AssemblyVersion>1.17.10.0</AssemblyVersion>
-    <Product>StreamScope</Product>
-    <AssemblyTitle>StreamScope Stream Player and Analyzer</AssemblyTitle>
+    <Product>SI StreamScope</Product>
+    <AssemblyTitle>SI StreamScope Stream Player and Analyzer</AssemblyTitle>
     <Description>StreamScope: stream player with live stream, network, audio and caption monitoring</Description>
     <Company>StreamScope</Company>
     <Copyright>Copyright © 2026 StreamScope</Copyright>

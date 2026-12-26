@@ -185,7 +185,7 @@ jobs:
           # a release made on github.com (Releases → Draft a new release) already exists: attach the signed files to it
           gh release view $env:GITHUB_REF_NAME *> $null
           if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip dist\StreamScope-Setup.exe --clobber }
-          else { gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip dist\StreamScope-Setup.exe --title "StreamScope $($env:GITHUB_REF_NAME)" --notes $notes }
+          else { gh release create $env:GITHUB_REF_NAME publish\StreamScope.exe publish\StreamScope-ui.zip dist\StreamScope-Setup.exe --title "SI StreamScope $($env:GITHUB_REF_NAME)" --notes $notes }
 
       - uses: actions/upload-artifact@v5
         continue-on-error: true   # a full Actions storage quota must not fail an otherwise good (signed) build
@@ -279,7 +279,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "SI StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
           gh release upload "$GITHUB_REF_NAME" dist/*mac*.zip dist/*mac*.dmg --clobber -R "$GITHUB_REPOSITORY"
 
       - name: Remove the temporary keychain
@@ -354,7 +354,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "SI StreamScope $GITHUB_REF_NAME" --notes "See README.md for what's new."
           gh release upload "$GITHUB_REF_NAME" dist/StreamScope-android.apk --clobber -R "$GITHUB_REPOSITORY"
 
       - uses: actions/upload-artifact@v5
