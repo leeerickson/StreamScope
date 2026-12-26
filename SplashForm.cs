@@ -49,7 +49,7 @@ internal sealed class SplashForm : Form
         BackColor = Bg;
         ShowInTaskbar = true;
         TopMost = true;
-        Text = "StreamScope";
+        Text = "SI StreamScope";
         if (Program.AppIcon != null) Icon = Program.AppIcon;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
         _anim.Tick += (_, _) => Tick();
@@ -139,7 +139,7 @@ internal sealed class SplashForm : Form
 
         int x = 26, y = 22;
         if (Icon != null) { int px = (int)Math.Round(28 * sc); if (_icon == null || _icon.Width != px) { _icon?.Dispose(); _icon = new Icon(Icon, px, px); } g.DrawIcon(_icon, new Rectangle(x, y + 1, 28, 28)); x += 38; }
-        using (var b = new SolidBrush(Text1)) g.DrawString("StreamScope", _title, b, x - 2, y - 3);
+        using (var b = new SolidBrush(Text1)) g.DrawString("SI StreamScope", _title, b, x - 2, y - 3);
         using (var b = new SolidBrush(Text2)) g.DrawString("Version " + Updater.CurrentVersion + "  ·  opening", _small, b, x, y + 23);
 
         y = 84;

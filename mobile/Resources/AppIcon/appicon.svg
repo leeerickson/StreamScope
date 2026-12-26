@@ -1,18 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4b9bf2"/><stop offset="1" stop-color="#1b5fb8"/>
-    </linearGradient>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs>
+    <linearGradient id="streamscopeSbg" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="248" y2="152.0"><stop offset="0" stop-color="#38c6ff"/><stop offset="1" stop-color="#3a6bff"/></linearGradient>
+    <linearGradient id="streamscopeSgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+    <linearGradient id="streamscopeSbevel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="streamscopeSstreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38c6ff" stop-opacity="0"/><stop offset="1" stop-color="#38c6ff" stop-opacity="1"/></linearGradient>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
-  <!-- scope ring -->
-  <circle cx="128" cy="120" r="76" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="14"/>
-  <path d="M128 44 A76 76 0 0 1 199 147" fill="none" stroke="#9ff0b0" stroke-width="14" stroke-linecap="round"/>
-  <!-- play triangle -->
-  <path d="M106 82 L170 120 L106 158 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
-  <!-- signal bars -->
-  <rect x="62" y="206" width="22" height="20" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="96" y="194" width="22" height="32" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="130" y="182" width="22" height="44" rx="5" fill="#ffffff" fill-opacity=".9"/>
-  <rect x="164" y="170" width="22" height="56" rx="5" fill="#9ff0b0"/>
-</svg>
+  <g transform="rotate(0 128.0 128.0)">
+    <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#streamscopeSbg)"/>
+    <rect x="10" y="10" width="236" height="115.19999999999999" rx="44.800000000000004" fill="url(#streamscopeSgloss)"/>
+    <rect x="9" y="9" width="238" height="238" rx="56" fill="none" stroke="url(#streamscopeSbevel)" stroke-width="2"/>
+    <circle cx="58.4" cy="56.0" r="16.8" fill="#9be2ff" opacity="0"/>
+    <g transform="translate(137.7 132.5) scale(1.7)" opacity=".28"><circle r="38" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" stroke-opacity=".38"/><path d="M0 -38 A38 38 0 0 1 35.7 13" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M-12 -21 L21 0 L-12 21 Z" fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round"/></g>
+    <g transform="translate(135.2 129.0) scale(1.7)"><circle r="38" stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" stroke-opacity=".38"/><path d="M0 -38 A38 38 0 0 1 35.7 13" stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/><path d="M-12 -21 L21 0 L-12 21 Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></g>
+  </g></svg>

@@ -15,7 +15,7 @@
     <AssemblyName>StreamScope</AssemblyName>
     <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
 
-    <ApplicationTitle>StreamScope</ApplicationTitle>
+    <ApplicationTitle>SI StreamScope</ApplicationTitle>
     <ApplicationId>com.streamingidiot.streamscope</ApplicationId>
     <ApplicationDisplayVersion>1.17.10</ApplicationDisplayVersion>
     <ApplicationVersion>11710</ApplicationVersion>

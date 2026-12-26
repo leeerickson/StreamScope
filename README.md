@@ -1,4 +1,6 @@
-# StreamScope: stream player and analyzer for Windows
+# SI StreamScope: stream player and analyzer for Windows
+
+<img src="assets/icon_256.png" width="96" alt="SI StreamScope icon">
 
 StreamScope is a standalone Windows player with two playback engines:
 
@@ -337,6 +339,14 @@ allow installing from that source when asked). It's the same interface in a phon
 Not on the phone: the FFmpeg engine, so no pixel format, colour or scan type, and no recording or clips. Multiview, the wall
 display, the tray and the status page aren't available either. Broadcast timing checks that don't apply to HLS segments are skipped for
 HLS: the PAT/PMT 0.5 s interval and PCR arrival jitter. The source is in `mobile/` (.NET MAUI with LibVLC).
+
+## Broadcast Tools family look
+
+StreamScope now carries the shared Broadcast Tools identity: its shown name is **SI StreamScope** (window, tray, splash,
+Mac and mobile titles; file names, folders and the repo stay "StreamScope"), and its icon is the SI emblem every tool uses,
+a tilted sky-to-blue tile with speed streaks and a scope-and-play glyph (simpler art at 16 to 48 px). The Standard theme's
+header shows the emblem with "SI" in white and "STREAMSCOPE" in the sky-to-blue gradient, set in Bai Jamjuree SemiBold
+(`web/font-bai-jamjuree.ttf`, SIL OFL), the wordmark face of the SI plugins.
 
 ## 1.14.1: Standard theme in the SI plugin look
 
