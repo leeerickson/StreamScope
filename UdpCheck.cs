@@ -71,7 +71,7 @@ public static class UdpCheck
     }
 
     /// <summary>The address of the connection the system picks for this group by itself.</summary>
-    private static IPAddress DefaultAddress(IPAddress group, int port)
+    internal static IPAddress DefaultAddress(IPAddress group, int port)
     {
         try
         {
@@ -82,7 +82,7 @@ public static class UdpCheck
         catch { return null; }
     }
 
-    private static List<Nic> Nics()
+    internal static List<Nic> Nics()
     {
         var list = new List<Nic>();
         foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
