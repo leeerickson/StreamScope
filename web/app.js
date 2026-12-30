@@ -559,7 +559,7 @@ function play(isReconnect = false, forceEngine = null) {
   }
   st.url = url; st.userStopped = false; st.paused = false; st.playT0 = performance.now(); st.session = (st.session || 0) + 1;
   // a stream whose audio needed FFmpeg keeps using it (reconnects, replays) while Auto is selected
-  st.mode = forceEngine || (st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
+  st.mode = forceEngine || (st.udpNicUrl === url && st.ffAvailable !== false ? 'ffmpeg' : st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
   if (st.mode === 'vlc' && window.SS_MAC) st.mode = 'ffmpeg';   // the Mac version has no VLC engine: FFmpeg plays everything VLC would
   st.vlcState = 'Opening'; st.udpHelp = false;
   $('#stage').classList.toggle('web', st.mode !== 'vlc');
@@ -1799,7 +1799,8 @@ function onHost(m) {
     case 'audioBlock': if (st.mode === 'vlc' && !st.userStopped) audioStats.push(m); break;
     case 'udpRetry':
       if (st.url !== m.url || st.userStopped) break;
-      log(`The stream is on ${m.nic}, not the connection Windows chose: switching to it`, 'warn');
+      log(`The stream is on ${m.nic}, not the connection Windows chose: switching to it` + (st.mode === 'vlc' ? ' (with the FFmpeg engine, as VLC can\'t choose a connection)' : ''), 'warn');
+      st.udpNicUrl = m.url;
       play(true);
       break;
     case 'udpHelp': if (st.url === m.url && !st.userStopped) showUdpHelp(m); break;

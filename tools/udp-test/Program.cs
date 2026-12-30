@@ -1,8 +1,7 @@
 // CI test (Windows, administrator): udp-test.exe <ffmpeg.exe>
-// Sends a multicast stream and checks that UdpCheck finds it, and that VLC and FFmpeg play it with the option StreamScope
-// passes to pick a network connection. Windows hands multicast sent on the same PC to every connection that joined, so a
-// single machine can't show a stream that is on one connection only; this checks that VLC uses the number we give it.
-// Then checks
+// Sends a multicast stream and checks that UdpCheck finds it, that VLC plays it, and that FFmpeg plays it on the connection
+// StreamScope chooses. Windows hands multicast sent on the same PC to every connection that joined, so a single machine
+// can't show a stream that is on one connection only; an address this PC doesn't have shows the option is used. Checks
 // WinFirewall's verdicts against real firewall rules, and that the elevated fix turns a block into an allow.
 using System.Diagnostics;
 using System.Net;
@@ -38,10 +37,9 @@ try
 
     Core.Initialize();
     using var vlc = new LibVLC();
-    int Read(string option)
+    int Read()
     {
         using var media = new Media(vlc, Url, FromType.FromLocation);
-        if (option != null) media.AddOption(option);
         using var player = new MediaPlayer(vlc);
         player.Play(media);
         Thread.Sleep(4000);
@@ -49,16 +47,17 @@ try
         player.Stop();
         return n;
     }
-    bool refused = false;
-    vlc.Log += (_, e) => { if (e.Message?.Contains("multicast") == true) { Console.WriteLine("      vlc: " + e.Message); refused = true; } };
-    int nic = Read(":miface=" + target.VlcName);
-    Check(nic > 0 && !refused, $"VLC with miface={target.VlcName} gets the stream ({nic} bytes)");
-    int bogus = Read(":miface=9999");
-    Check(refused, $"VLC refuses a connection number that doesn't exist, so the option is really used ({bogus} bytes)");
+    int bytes = Read();
+    Check(bytes > 0, $"VLC gets the stream ({bytes} bytes)");
 
-    using var rx = Process.Start(new ProcessStartInfo(ffmpeg, $"-nostdin -loglevel error -i \"{Url}?localaddr={target.Address}\" -t 1 -c copy -f null -") { UseShellExecute = false });
-    bool done = rx.WaitForExit(15000); if (!done) rx.Kill();
-    Check(done && rx.ExitCode == 0, "FFmpeg with localaddr gets the stream");
+    bool Receives(string address)
+    {
+        using var rx = Process.Start(new ProcessStartInfo(ffmpeg, $"-nostdin -loglevel error -i \"{Url}?localaddr={address}\" -t 1 -c copy -f null -") { UseShellExecute = false });
+        bool done = rx.WaitForExit(10000); if (!done) rx.Kill();
+        return done && rx.ExitCode == 0;
+    }
+    Check(Receives(target.Address.ToString()), "FFmpeg gets the stream on " + target.Name);
+    Check(!Receives("192.0.2.1"), "FFmpeg gets nothing on a connection that doesn't exist (so the option is really used)");
 }
 finally { try { sender.Kill(); } catch { } }
 

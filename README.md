@@ -165,6 +165,7 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   (Windows asks for an administrator). Security software with its own firewall can't be checked from here.
 - **Finds the right network connection:** on a PC with several (Ethernet, Wi-Fi, VPN), a multicast stream is looked
   for on each one, and StreamScope switches to the one it arrives on.
+  It plays with the FFmpeg engine then, because VLC can't choose a connection.
 
 ## 1.17.9: PSNR estimate corrections
 

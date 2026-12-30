@@ -549,7 +549,6 @@ public sealed class MainForm : Form
             media.AddOption($":live-caching={Math.Max(caching, 1500)}");
             media.AddOption(":clock-jitter=0");
         }
-        if (_udpNic.TryGetValue(url, out var nic)) media.AddOption(":miface=" + nic.VlcName);
         _wLate = _wPcrLate = _wDeadlock = _wDisc = _wHw = 0;
         _logRepeat.Clear();
         if (srt != null)
