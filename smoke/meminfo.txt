@@ -1,0 +1,50 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 321166 Realtime: 321166
+
+** MEMINFO in pid 2578 [com.streamingidiot.streamscope] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   137470   137416        0        0   140608   164008   154460     5269
+  Dalvik Heap     2454     2300        0        0    10252     7358     3679     3679
+ Dalvik Other     2004     1952        0        0     2744                           
+        Stack     2024     2024        0        0     2032                           
+       Ashmem      587      168        0        0     1556                           
+    Other dev      278      260       16        0      524                           
+     .so mmap    45278     2624    39028        0    86104                           
+    .jar mmap     1830        0        0        0    32144                           
+    .apk mmap    31007      364     6892        0    71736                           
+    .ttf mmap       14        0        0        0      192                           
+    .dex mmap    10849        8    10792        0    11772                           
+    .oat mmap      663        0        0        0    14148                           
+    .art mmap     1238      692        0        0    27072                           
+   Other mmap     1597        8      152        0     5656                           
+      Unknown    51696    51692        0        0    52208                           
+        TOTAL   288989   199508    56880        0   458748   171366   158139     8948
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2992                          37324
+         Native Heap:   137416                         140608
+                Code:    59708                         216192
+               Stack:     2024                           2032
+            Graphics:        0                              0
+       Private Other:    54248
+              System:    32601
+             Unknown:                                   62592
+ 
+           TOTAL PSS:   288989            TOTAL RSS:   458748      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:       22         ViewRootImpl:        1
+         AppContexts:        6           Activities:        1
+              Assets:        9        AssetManagers:        0
+       Local Binders:       47        Proxy Binders:       43
+       Parcel memory:       14         Parcel count:       56
+    Death Recipients:        3             WebViews:        1
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 
