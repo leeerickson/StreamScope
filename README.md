@@ -154,12 +154,18 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
 - **Clicks and dropouts**: sudden sample jumps, and short runs of exact digital silence inside audio (lost packets or sync slips).
 - **Phase scope (goniometer) and spectrum** in the Audio tab.
 
-## 1.17.10: installers
+## 1.17.10: installers, UDP streams that never arrive
 
 - **Windows installer:** `StreamScope-Setup.exe` installs StreamScope for your user account (no admin prompt), with a
   Start menu entry, an optional desktop shortcut and an uninstaller in Settings → Apps. In-app updates keep working.
   The single-file `StreamScope.exe` is still published for portable use.
 - **Mac disk images:** a drag-to-Applications `.dmg` for Apple Silicon and for Intel, signed and notarized, next to the zips.
+- **Says why:** when a UDP or RTP stream sends nothing for 7 seconds, StreamScope checks Windows Firewall and shows
+  what it found instead of waiting on a black picture. **Allow in firewall** adds the rule for you
+  (Windows asks for an administrator). Security software with its own firewall can't be checked from here.
+- **Finds the right network connection:** on a PC with several (Ethernet, Wi-Fi, VPN), a multicast stream is looked
+  for on each one, and StreamScope switches to the one it arrives on.
+  It plays with the FFmpeg engine then, because VLC can't choose a connection.
 
 ## 1.17.9: PSNR estimate corrections
 

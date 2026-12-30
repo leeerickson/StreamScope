@@ -198,6 +198,26 @@ jobs:
             dist/StreamScope-Setup.exe
             README.md
 
+  # UDP multicast with a real stream, VLC and FFmpeg on Windows, and the Windows Firewall check
+  udp-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: UDP and firewall test
+        shell: pwsh
+        run: |
+          python -m pip download imageio-ffmpeg==0.8.1 --platform win_amd64 --only-binary=:all: --no-deps -d ffwheel
+          Expand-Archive (Get-ChildItem ffwheel/*.whl | Select-Object -First 1).FullName -DestinationPath ffwheel/x
+          $ff = (Get-ChildItem ffwheel/x/imageio_ffmpeg/binaries/*.exe | Select-Object -First 1).FullName
+          dotnet build tools/udp-test -c Release -o udp-test-out
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+          & .\udp-test-out\udp-test.exe $ff
+          if ($LASTEXITCODE -ne 0) { throw "UDP test failed" }
+
   # macOS: StreamScope.app for Apple Silicon and Intel, ad-hoc signed (not notarized), plus a launch smoke test.
   # macOS: runs for releases (version tags) and when started by hand (Actions → Build StreamScope → Run workflow).
   # With the Apple secrets below it signs with the Developer ID certificate and notarizes; otherwise ad-hoc only.

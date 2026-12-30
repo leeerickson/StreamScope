@@ -559,9 +559,9 @@ function play(isReconnect = false, forceEngine = null) {
   }
   st.url = url; st.userStopped = false; st.paused = false; st.playT0 = performance.now(); st.session = (st.session || 0) + 1;
   // a stream whose audio needed FFmpeg keeps using it (reconnects, replays) while Auto is selected
-  st.mode = forceEngine || (st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
+  st.mode = forceEngine || (st.udpNicUrl === url && st.ffAvailable !== false ? 'ffmpeg' : st.ffForUrl === url && (st.settings.engine || 'auto') === 'auto' ? 'ffmpeg' : resolveEngine(url));
   if (st.mode === 'vlc' && window.SS_MAC) st.mode = 'ffmpeg';   // the Mac version has no VLC engine: FFmpeg plays everything VLC would
-  st.vlcState = 'Opening';
+  st.vlcState = 'Opening'; st.udpHelp = false;
   $('#stage').classList.toggle('web', st.mode !== 'vlc');
   $('#stage').classList.toggle('rtc', st.mode === 'whep');
   $('#stageEmpty').hidden = true;
@@ -659,6 +659,25 @@ function showStageMsg(text) {
   const el = $('#stageMsg');
   el.hidden = !text;
   if (text) el.textContent = text;
+}
+/** Windows: a UDP stream sent nothing. Says why, with a button when Windows Firewall is the cause. */
+function showUdpHelp(m) {
+  const fw = m.firewall, blocked = fw === 'Blocked' || fw === 'NoRule';
+  const text = blocked
+    ? 'No data is arriving. Windows Firewall ' + (fw === 'Blocked' ? 'is set to block UDP streams to StreamScope.' : 'has no rule that lets StreamScope receive UDP streams.')
+      + (m.managed ? ' Your organisation manages the firewall, so you may need to ask your IT team.' : '')
+    : 'No data is arriving. ' + (fw === 'Unknown' ? 'Windows Firewall couldn\'t be checked.' : 'Windows Firewall isn\'t blocking it.')
+      + ' Check that the stream is being sent to this network. Other security software on this PC may also be blocking StreamScope.';
+  log(text, 'err');
+  st.udpHelp = true;   // VLC's window is drawn above the page: layoutVideo hides it while this shows
+  showStageMsg(text);
+  if (blocked) {
+    const b = document.createElement('button');
+    b.className = 'btn primary'; b.textContent = 'Allow in firewall'; b.title = 'Windows asks for an administrator';
+    b.onclick = () => { b.disabled = true; send({ type: 'firewallAllow' }); };
+    $('#stageMsg').append(document.createElement('br'), b);
+  }
+  layoutVideo();
 }
 
 // Counts frames the WebRTC element actually paints (not just decodes), so "decoded but not displayed"
@@ -1644,7 +1663,7 @@ function layoutVideo(fromScroll) {
     const tb = $('.topbar'), barBottom = tb ? tb.getBoundingClientRect().bottom : 0;
     onScreen = r.top >= barBottom - 1 && r.top + r.height <= window.innerHeight + 1;
   }
-  const visible = onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error';
+  const visible = onScreen && !document.body.classList.contains('mv') && !document.body.classList.contains('help') && !document.body.classList.contains('menu-open') && st.mode === 'vlc' && !st.userStopped && st.vlcState !== 'Stopped' && st.vlcState !== 'Error' && !st.udpHelp;
   if (window.SS_MOBILE) placeNativeOverlays(st.mode === 'vlc' && !st.userStopped);
   const msg = { type: 'videoRect', x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1, visible };
   // phones: scrolling calls this every frame; while the video is pinned nothing changes, so don't resend it.
@@ -1770,7 +1789,7 @@ function onHost(m) {
     case 'vlcFrame': if (st.mode === 'vlc' && !st.userStopped) { pic.vlcFrame = m; pic.vlcThumb = m.small; } break;
     case 'vlcEvent':
       if (st.mode !== 'vlc' || st.userStopped) break;
-      if (m.ev === 'playing') { st.vlcState = 'Playing'; markPlaying(); showStageMsg(null); log('Playing'); }
+      if (m.ev === 'playing') { st.udpHelp = false; st.vlcState = 'Playing'; markPlaying(); showStageMsg(null); log('Playing'); }
       else if (m.ev === 'error') { st.vlcState = 'Error'; log('Playback error', 'err'); showStageMsg('Playback error'); maybeReconnect('playback error'); }
       else if (m.ev === 'end') { st.vlcState = 'Ended'; log('End of stream', 'warn'); showStageMsg('End of stream'); maybeReconnect('end of stream'); }
       else if (m.ev === 'restart') { play(true); return; }
@@ -1778,6 +1797,18 @@ function onHost(m) {
       layoutVideo(); render();
       break;
     case 'audioBlock': if (st.mode === 'vlc' && !st.userStopped) audioStats.push(m); break;
+    case 'udpRetry':
+      if (st.url !== m.url || st.userStopped) break;
+      log(`The stream is on ${m.nic}, not the connection Windows chose: switching to it` + (st.mode === 'vlc' ? ' (with the FFmpeg engine, as VLC can\'t choose a connection)' : ''), 'warn');
+      st.udpNicUrl = m.url;
+      play(true);
+      break;
+    case 'udpHelp': if (st.url === m.url && !st.userStopped) showUdpHelp(m); break;
+    case 'firewallDone': {
+      const b = $('#stageMsg button'); if (b) b.disabled = false;
+      if (m.ok && st.udpHelp && !st.userStopped) play(true);
+      break;
+    }
     case 'ffReady': if (st.mode === 'ffmpeg' && ffS.active) { log(`FFmpeg relay ready (${m.version || 'ffmpeg'})`); ffAttach(m.streamUrl); } break;
     case 'ffStats': if (st.mode === 'ffmpeg' && ffS.active) { ffS.host = m; ffCaptions(m); } break;
     case 'ffExit':
