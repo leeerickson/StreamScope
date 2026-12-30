@@ -673,7 +673,7 @@ function showUdpHelp(m) {
   showStageMsg(text);
   if (blocked) {
     const b = document.createElement('button');
-    b.className = 'btn primary'; b.textContent = 'Allow through Windows Firewall'; b.title = 'Windows asks for an administrator';
+    b.className = 'btn primary'; b.textContent = 'Allow in firewall'; b.title = 'Windows asks for an administrator';
     b.onclick = () => { b.disabled = true; send({ type: 'firewallAllow' }); };
     $('#stageMsg').append(document.createElement('br'), b);
   }

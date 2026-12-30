@@ -161,7 +161,7 @@ Levels are measured *before* the volume control, so the volume slider doesn't ch
   The single-file `StreamScope.exe` is still published for portable use.
 - **Mac disk images:** a drag-to-Applications `.dmg` for Apple Silicon and for Intel, signed and notarized, next to the zips.
 - **Says why:** when a UDP or RTP stream sends nothing for 7 seconds, StreamScope checks Windows Firewall and shows
-  what it found instead of waiting on a black picture. **Allow through Windows Firewall** adds the rule for you
+  what it found instead of waiting on a black picture. **Allow in firewall** adds the rule for you
   (Windows asks for an administrator). Security software with its own firewall can't be checked from here.
 - **Finds the right network connection:** on a PC with several (Ethernet, Wi-Fi, VPN), a multicast stream is looked
   for on each one, and StreamScope switches to the one it arrives on.
