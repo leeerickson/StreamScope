@@ -383,6 +383,7 @@ public sealed class MainForm : Form
                     PostFolder();
                     break;
                 case "vlcStop": VlcStop(); break;
+                case "firewallAllow": await FirewallAllow(); break;
                 case "vlcPause": _player.Pause(); break;
                 case "volume": _player.Volume = Math.Clamp((int?)m["v"] ?? 80, 0, 100); break;
                 case "osd": SetOsd((string)m["text"]); break;
@@ -548,6 +549,7 @@ public sealed class MainForm : Form
             media.AddOption($":live-caching={Math.Max(caching, 1500)}");
             media.AddOption(":clock-jitter=0");
         }
+        if (_udpNic.TryGetValue(url, out var nic)) media.AddOption(":miface=" + nic.VlcName);
         _wLate = _wPcrLate = _wDeadlock = _wDisc = _wHw = 0;
         _logRepeat.Clear();
         if (srt != null)
@@ -572,6 +574,70 @@ public sealed class MainForm : Form
         _player.Play(media);
         _lastTick = DateTime.UtcNow;
         _vlcTimer.Start();
+        if (UdpCheck.IsUdp(url))
+            _ = UdpWatch(url, Environment.ProcessPath, () => _media == media, () => media.Statistics.ReadBytes > 0);
+    }
+
+    // ================================================================= UDP streams that never arrive
+    private readonly Dictionary<string, UdpCheck.Nic> _udpNic = new();   // streams found on another connection than Windows' choice
+
+    /// <summary>UDP has no connection to fail: when nothing arrives the players just wait. After a few seconds without
+    /// data, look for the stream on every network connection and check whether Windows Firewall lets it in.</summary>
+    private async Task UdpWatch(string url, string exe, Func<bool> current, Func<bool> hasData)
+    {
+        try
+        {
+            await Task.Delay(7000);
+            if (IsDisposed || !current() || hasData()) return;
+            PageLog("No data has arrived in 7 s: checking the network connections and Windows Firewall…", "warn");
+            bool multicast = UdpCheck.TryParseMulticast(url, out var group, out int port);
+            if (!multicast) port = Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Port > 0 ? u.Port : 1234;
+            // unicast isn't listened for: a second reader on the port could take the packets away from the player
+            var (net, fw) = await Task.Run(() => (multicast ? UdpCheck.Run(group, port) : null, WinFirewall.Check(exe, port)));
+            if (IsDisposed || !current() || hasData()) return;
+            if (net?.Error != null) PageLog("The network connections couldn't be checked: " + net.Error, "warn");
+            else if (net != null) PageLog($"Listened for {group}:{port} on {string.Join(", ", net.Tried)}: " + (net.Best == null ? "nothing arrived" : $"{net.Packets} packets on {net.Best.Name}"));
+            PageLog($"Windows Firewall for {Path.GetFileName(exe)}: {fw.State}{(fw.Managed ? " (managed by your organisation)" : "")}");
+            if (net?.Best != null && !net.OnDefault && !(_udpNic.TryGetValue(url, out var used) && used.Index == net.Best.Index))
+            {
+                _udpNic[url] = net.Best;
+                Post(new { type = "udpRetry", url, nic = net.Best.Name });
+                return;
+            }
+            bool blocked = fw.State is WinFirewall.State.Blocked or WinFirewall.State.NoRule;
+            // our own test socket got the stream, so for the VLC engine (same program) the firewall isn't the problem
+            if (net?.Best != null && (!blocked || exe == Environment.ProcessPath))
+            {
+                PageLog($"The stream is arriving on {net.Best.Name}, but the player hasn't been able to read it yet", "warn");
+                return;
+            }
+            Post(new { type = "udpHelp", url, firewall = fw.State.ToString(), managed = fw.Managed });
+        }
+        catch (Exception ex) { PageLog("UDP check: " + ex.Message, "warn"); }
+    }
+
+    /// <summary>The page's "Allow" button: Windows asks for an administrator, then a second StreamScope changes the rules and exits.</summary>
+    private async Task FirewallAllow()
+    {
+        try
+        {
+            string ff = await Task.Run(EnsureFfmpeg);
+            var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = true, Verb = "runas" };
+            psi.ArgumentList.Add(WinFirewall.AllowSwitch);
+            psi.ArgumentList.Add(Environment.ProcessPath);
+            if (ff != null) psi.ArgumentList.Add(ff);
+            using var p = System.Diagnostics.Process.Start(psi);
+            await p.WaitForExitAsync();
+            bool ok = p.ExitCode == 0;
+            PageLog(ok ? "Windows Firewall now lets StreamScope receive UDP streams" : "Windows Firewall couldn't be changed", ok ? "" : "err");
+            Post(new { type = "firewallDone", ok });
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)   // "No" in the administrator prompt
+        {
+            PageLog("Windows Firewall wasn't changed: the administrator prompt was declined", "warn");
+            Post(new { type = "firewallDone", ok = false });
+        }
+        catch (Exception ex) { PageLog("Windows Firewall: " + ex.Message, "err"); Post(new { type = "firewallDone", ok = false }); }
     }
 
     private void VlcStop()
@@ -845,6 +911,7 @@ public sealed class MainForm : Form
             session.Proxy = ps;
             input = local;
         }
+        if (_udpNic.TryGetValue(url, out var nic)) input = url + (url.Contains('?') ? "&" : "?") + "localaddr=" + nic.Address;
         try { eng.Start(exe, input, opts); }
         catch (Exception ex) { eng.Dispose(); session.Srt?.Dispose(); if (session.Proxy != null) HlsRelay.Close(session.Proxy); Post(new { type = "ffUnavailable", id, reason = ex.Message }); return; }
         if (session.Proxy != null) _ = Task.Delay(4000).ContinueWith(_ => Ui(() => { if (!session.Stopped && session.Proxy.Variant != null) PageLog($"HLS quality: {session.Proxy.Variant}"); }));
@@ -860,6 +927,8 @@ public sealed class MainForm : Form
         session.Probe = NetProbe.TryCreate(url);
         if (_ffs.ContainsKey(id)) FfStop(id, keepGen: true);   // never two sessions for one view
         _ffs[id] = session;
+        if (id == "main" && UdpCheck.IsUdp(url))
+            _ = UdpWatch(url, exe, () => _ffs.TryGetValue(id, out var cur) && cur == session, () => eng.BytesOut > 0);
         RefreshFfPids();
         // a recording that was waiting for this stream to come back carries on in the new session
         if (id == "main" && _recMode == "tee" && _rec != null)

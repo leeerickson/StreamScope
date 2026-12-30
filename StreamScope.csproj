@@ -54,6 +54,8 @@
     <!-- and so is the phone version (mobile/) -->
     <Compile Remove="mobile/**" />
     <None Remove="mobile/**" />
+    <!-- and the UDP test CI runs -->
+    <Compile Remove="tools/**" />
     <Content Remove="mobile/**" />
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <None Remove="mac/**" />

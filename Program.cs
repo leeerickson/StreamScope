@@ -27,6 +27,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // started elevated by the "Allow through Windows Firewall" button: change the rules and leave
+        if (args.Length > 0 && args[0] == WinFirewall.AllowSwitch) { Environment.Exit(WinFirewall.AllowElevated(args.Skip(1))); return; }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
