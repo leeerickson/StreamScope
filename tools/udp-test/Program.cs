@@ -1,7 +1,7 @@
 // CI test (Windows, administrator): udp-test.exe <ffmpeg.exe>
 // Sends a multicast stream and checks that UdpCheck finds it, and that VLC and FFmpeg play it with the option StreamScope
 // passes to pick a network connection. Windows hands multicast sent on the same PC to every connection that joined, so a
-// single machine can't show a stream that is on one connection only; this checks that VLC knows the name we give it.
+// single machine can't show a stream that is on one connection only; this checks that VLC uses the number we give it.
 // Then checks
 // WinFirewall's verdicts against real firewall rules, and that the elevated fix turns a block into an allow.
 using System.Diagnostics;
@@ -49,12 +49,12 @@ try
         player.Stop();
         return n;
     }
-    bool unknownNic = false;
-    vlc.Log += (_, e) => { if (e.Message?.Contains("invalid multicast interface") == true) unknownNic = true; };
+    bool refused = false;
+    vlc.Log += (_, e) => { if (e.Message?.Contains("multicast") == true) { Console.WriteLine("      vlc: " + e.Message); refused = true; } };
     int nic = Read(":miface=" + target.VlcName);
-    Check(nic > 0 && !unknownNic, $"VLC with miface={target.VlcName} gets the stream ({nic} bytes) and knows the connection");
-    Read(":miface=nosuch_1");
-    Check(unknownNic, "VLC reports a connection name it doesn't know (so the option is really used)");
+    Check(nic > 0 && !refused, $"VLC with miface={target.VlcName} gets the stream ({nic} bytes)");
+    int bogus = Read(":miface=9999");
+    Check(refused, $"VLC refuses a connection number that doesn't exist, so the option is really used ({bogus} bytes)");
 
     using var rx = Process.Start(new ProcessStartInfo(ffmpeg, $"-nostdin -loglevel error -i \"{Url}?localaddr={target.Address}\" -t 1 -c copy -f null -") { UseShellExecute = false });
     bool done = rx.WaitForExit(15000); if (!done) rx.Kill();

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 
 namespace StreamScope;
 
@@ -12,7 +11,7 @@ namespace StreamScope;
 /// </summary>
 public static class UdpCheck
 {
-    /// <summary>A network connection: <see cref="VlcName"/> is what VLC's miface option takes, <see cref="Address"/> what FFmpeg's localaddr takes.</summary>
+    /// <summary>A network connection: <see cref="VlcName"/> is what VLC's miface option takes (on Windows the connection's number, not its name), <see cref="Address"/> what FFmpeg's localaddr takes.</summary>
     public sealed record Nic(int Index, string Name, string VlcName, IPAddress Address);
     /// <summary><see cref="Best"/> is null when nothing arrived anywhere; <see cref="OnDefault"/> = it arrived on the connection the players use by themselves.</summary>
     public sealed record Result(Nic Best, int Packets, bool OnDefault, IReadOnlyList<string> Tried, string Error);
@@ -93,18 +92,9 @@ public static class UdpCheck
                 var ip = p.UnicastAddresses.FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
                 if (ip == null) continue;
                 int index = n.NetworkInterfaceType == NetworkInterfaceType.Loopback ? NetworkInterface.LoopbackInterfaceIndex : p.GetIPv4Properties().Index;
-                list.Add(new Nic(index, n.Name, VlcNameOf(index) ?? n.Name, ip));
+                list.Add(new Nic(index, n.Name, OperatingSystem.IsWindows() ? index.ToString() : n.Name, ip));
             }
             catch { }
         return list;
     }
-
-    // Windows' own short name ("ethernet_32769"), which is what VLC looks interfaces up by, not the name shown in Settings
-    private static string VlcNameOf(int index)
-    {
-        if (!OperatingSystem.IsWindows()) return null;
-        var b = new byte[257];
-        return if_indextoname((uint)index, b) == IntPtr.Zero ? null : System.Text.Encoding.ASCII.GetString(b).TrimEnd('\0').Split('\0')[0];
-    }
-    [DllImport("iphlpapi.dll")] private static extern IntPtr if_indextoname(uint index, byte[] name);
 }
